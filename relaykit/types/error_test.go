@@ -38,3 +38,38 @@ func TestBalanceRefusalErrorBodies(t *testing.T) {
 	upstream := WithOpenAIError(OpenAIError{Message: "no credit", Type: "billing_hard_limit_reached", Code: "billing_hard_limit_reached"}, http.StatusPaymentRequired)
 	assert.Equal(t, "billing_hard_limit_reached", upstream.ToOpenAIError().Type)
 }
+
+// An Anthropic-shaped upstream error carries error.type and no code. Claude
+// clients must get that type; formatting the absent code produced "<nil>". A
+// genuinely missing type is named after the status.
+func TestClaudeErrorTypeComesFromTheUpstreamOrTheStatus(t *testing.T) {
+	upstream := WithOpenAIError(OpenAIError{
+		Message: "Claude upstream request failed with status 400: messages.1.content.0: Invalid `signature` in `thinking` block",
+		Type:    "invalid_request_error",
+	}, http.StatusBadRequest)
+	assert.Equal(t, "invalid_request_error", upstream.ToClaudeError().Type)
+
+	for _, tc := range []struct {
+		name         string
+		statusCode   int
+		upstreamType string
+		want         string
+	}{
+		{name: "400", statusCode: http.StatusBadRequest, want: "invalid_request_error"},
+		{name: "401", statusCode: http.StatusUnauthorized, want: "authentication_error"},
+		{name: "403", statusCode: http.StatusForbidden, want: "permission_error"},
+		{name: "404", statusCode: http.StatusNotFound, want: "not_found_error"},
+		{name: "413", statusCode: http.StatusRequestEntityTooLarge, want: "request_too_large"},
+		{name: "429", statusCode: http.StatusTooManyRequests, want: "rate_limit_error"},
+		{name: "500", statusCode: http.StatusInternalServerError, want: "api_error"},
+		{name: "529", statusCode: 529, want: "overloaded_error"},
+		{name: "gateway placeholder", statusCode: http.StatusBadGateway, upstreamType: "upstream_error", want: "api_error"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			err := WithOpenAIError(OpenAIError{Message: "boom", Type: tc.upstreamType}, tc.statusCode)
+			claude := err.ToClaudeError()
+			assert.Equal(t, tc.want, claude.Type)
+			assert.NotEqual(t, "<nil>", claude.Type)
+		})
+	}
+}

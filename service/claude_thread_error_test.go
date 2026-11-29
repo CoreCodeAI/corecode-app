@@ -1,7 +1,6 @@
 package service
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -25,7 +24,7 @@ func TestRelayErrorHandlerForwardsClaudeThreadCode(t *testing.T) {
 			body := `{"type":"error","error":{"type":"not_found_error","message":"No thread state was found"` + test.details + `}}`
 			resp := &http.Response{StatusCode: http.StatusNotFound, Body: io.NopCloser(strings.NewReader(body))}
 
-			out, err := json.Marshal(RelayErrorHandler(context.Background(), resp, false).ToClaudeError())
+			out, err := json.Marshal(RelayErrorHandler(relayErrorContext(""), resp, false).ToClaudeError())
 			require.NoError(t, err)
 
 			var payload struct {
