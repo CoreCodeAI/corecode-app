@@ -43,6 +43,9 @@ type QuotaDataLogParams struct {
 	TokenID             int
 	ChannelID           int
 	NodeName            string
+	// Refund takes Quota back off the hour and adds no request: the request
+	// was counted when it was charged.
+	Refund bool
 }
 
 func UpdateQuotaData() {
@@ -87,6 +90,10 @@ func logQuotaDataCache(quotaData *QuotaData) {
 func LogQuotaData(params QuotaDataLogParams) {
 	// 只精确到小时
 	createdAt := params.CreatedAt - (params.CreatedAt % 3600)
+	count, quota := 1, params.Quota
+	if params.Refund {
+		count, quota = 0, -params.Quota
+	}
 	quotaData := &QuotaData{
 		UserID:              params.UserID,
 		Username:            params.Username,
@@ -96,8 +103,8 @@ func LogQuotaData(params QuotaDataLogParams) {
 		TokenID:             params.TokenID,
 		ChannelID:           params.ChannelID,
 		NodeName:            params.NodeName,
-		Count:               1,
-		Quota:               params.Quota,
+		Count:               count,
+		Quota:               quota,
 		TokenUsed:           params.TokenUsed,
 		CacheReadTokens:     max(0, params.CacheReadTokens),
 		CacheCreationTokens: max(0, params.CacheCreationTokens),

@@ -321,3 +321,29 @@ func TestSaveQuotaDataCacheDropsAFailedRowOlderThanADay(t *testing.T) {
 		require.Equal(t, 100, row.Quota)
 	}
 }
+
+func TestTaskRefundIsTakenOffTheSpendBreakdown(t *testing.T) {
+	truncateTables(t)
+	resetQuotaDataCache()
+	t.Cleanup(resetQuotaDataCache)
+	oldConsume, oldExport := common.LogConsumeEnabled, common.DataExportEnabled
+	common.LogConsumeEnabled, common.DataExportEnabled = true, true
+	t.Cleanup(func() { common.LogConsumeEnabled, common.DataExportEnabled = oldConsume, oldExport })
+	require.NoError(t, DB.Create(&User{Id: 12, Username: "video"}).Error)
+
+	billing := RecordTaskBillingLogParams{UserId: 12, ChannelId: 1, ModelName: "seedance-2.5-720p-fixed", Quota: 4400000, Group: "default"}
+	charge, refund := billing, billing
+	charge.LogType, refund.LogType = LogTypeConsume, LogTypeRefund
+	// Three videos are charged and the first one fails and is refunded.
+	RecordTaskBillingLog(charge)
+	RecordTaskBillingLog(refund)
+	RecordTaskBillingLog(charge)
+	RecordTaskBillingLog(charge)
+	SaveQuotaDataCache()
+
+	rows, err := GetFlowQuotaData(0, common.GetTimestamp()+3600, "", 12, common.RoleCommonUser)
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, 8800000, rows[0].Quota, "the refunded video is not spend")
+	require.Equal(t, 3, rows[0].Count, "the refunded video was still a request")
+}
