@@ -485,7 +485,10 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 	if err != nil {
 		common.SysLog(common.LogText("failed to record task billing log: %s", err.Error()))
 	}
-	if params.LogType == LogTypeConsume && common.DataExportEnabled {
+	// A refund is taken back off the dashboard data, so the spend there matches
+	// the logs. Without consume logs there is no charge to take it off.
+	refund := params.LogType == LogTypeRefund
+	if (params.LogType == LogTypeConsume || refund) && common.LogConsumeEnabled && common.DataExportEnabled {
 		nodeName := params.NodeName
 		if nodeName == "" {
 			nodeName = common.NodeName
@@ -500,6 +503,7 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 			TokenID:   params.TokenId,
 			ChannelID: params.ChannelId,
 			NodeName:  nodeName,
+			Refund:    refund,
 		})
 	}
 }
