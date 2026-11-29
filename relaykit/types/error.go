@@ -278,6 +278,42 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 	return result
 }
 
+// claudeErrorTypeForStatus names the error type a Claude client reads when the
+// upstream named none. Anthropic uses its own names, not the OpenAI ones, and
+// reports overload as 529 rather than 503.
+func claudeErrorTypeForStatus(statusCode int) string {
+	switch statusCode {
+	case http.StatusBadRequest:
+		return "invalid_request_error"
+	case http.StatusUnauthorized:
+		return "authentication_error"
+	case http.StatusForbidden:
+		return "permission_error"
+	case http.StatusNotFound:
+		return "not_found_error"
+	case http.StatusRequestEntityTooLarge:
+		return "request_too_large"
+	case http.StatusTooManyRequests:
+		return "rate_limit_error"
+	case 529:
+		return "overloaded_error"
+	}
+	if statusCode >= 500 {
+		return "api_error"
+	}
+	return "invalid_request_error"
+}
+
+// claudeErrorType keeps the type an upstream sent. A missing type, or this
+// gateway's own upstream_error placeholder, becomes the type of the status:
+// formatting the absent code instead produced error.type "<nil>".
+func (e *NewAPIError) claudeErrorType(upstreamType string) string {
+	if upstreamType == "" || upstreamType == "upstream_error" {
+		return claudeErrorTypeForStatus(e.StatusCode)
+	}
+	return upstreamType
+}
+
 // ToClaudeError masks the upstream addresses like ToOpenAIError.
 func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 	var result ClaudeError
@@ -286,17 +322,18 @@ func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 		if openAIError, ok := e.RelayError.(OpenAIError); ok {
 			result = ClaudeError{
 				Message: e.Error(),
-				Type:    fmt.Sprintf("%v", openAIError.Code),
+				Type:    e.claudeErrorType(openAIError.Type),
 			}
 		}
 	case ErrorTypeClaudeError:
 		if claudeError, ok := e.RelayError.(ClaudeError); ok {
 			result = claudeError
+			result.Type = e.claudeErrorType(claudeError.Type)
 		}
 	default:
 		result = ClaudeError{
 			Message: e.Error(),
-			Type:    string(e.errorType),
+			Type:    e.claudeErrorType(string(e.errorType)),
 		}
 	}
 	if e.isBalanceRefusal() {

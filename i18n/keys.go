@@ -72,7 +72,7 @@ const (
 
 	// English one-line summaries of the quota refusals, appended in brackets
 	// to the Chinese text for a reader who stated no language
-	// (TranslateBilingual). Every locale carries the English text.
+	// (TBilingual). Every locale carries the English text.
 	MsgQuotaUserInsufficientGloss                  = "quota.user_insufficient_gloss"
 	MsgQuotaPreConsumeInsufficientGloss            = "quota.pre_consume_insufficient_gloss"
 	MsgQuotaShortfallAboveCapGloss                 = "quota.shortfall_above_cap_gloss"
@@ -93,6 +93,12 @@ const (
 	MsgRelayRequestRejected                        = "relay.request_rejected"
 	MsgRelayRequestPluginFailed                    = "relay.request_plugin_failed"
 	MsgRelayResponseRejected                       = "relay.response_rejected"
+
+	// The hint appended to Anthropic's 400 for a thinking signature it cannot
+	// verify, and its English form for a reader who stated no language
+	// (TBilingual).
+	MsgRelayThinkingSignatureHint      = "relay.thinking_signature_hint"
+	MsgRelayThinkingSignatureHintGloss = "relay.thinking_signature_hint_gloss"
 )
 
 // Emails and the name of the token created at registration, in the
