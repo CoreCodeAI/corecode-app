@@ -52,7 +52,7 @@ export function RunCard(props: {
   const time = formatRunTime(props.run.at, locale)
 
   return (
-    <Card className='hover:ring-foreground/20 relative gap-0 overflow-hidden py-0 transition-shadow'>
+    <Card className='hover:ring-foreground/20 relative h-full gap-0 overflow-hidden py-0 transition-shadow'>
       <button
         type='button'
         onClick={() => props.onSelect(props.run)}

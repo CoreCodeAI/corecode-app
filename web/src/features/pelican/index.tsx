@@ -34,7 +34,7 @@ import { formatNumber, formatTimestampRelative } from '@/lib/format'
 import { PELICAN_QUERY_KEY, getPelicanData } from './api'
 import { GroupSection } from './components/group-section'
 import { RunDialog } from './components/run-dialog'
-import { PELICAN_LATEST_RUNS } from './lib/format'
+import { PELICAN_CARD_STYLE, PELICAN_LATEST_RUNS } from './lib/format'
 import type { PelicanGroup, PelicanRun } from './types'
 
 const ALL_GROUPS = 'all'
@@ -83,9 +83,13 @@ export function Pelican() {
   let body: ReactNode
   if (dataQuery.isPending) {
     body = (
-      <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'>
+      <div className='flex gap-4 overflow-hidden'>
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className='aspect-[4/3] w-full rounded-xl' />
+          <Skeleton
+            key={index}
+            className='aspect-[4/3] shrink-0 rounded-xl'
+            style={PELICAN_CARD_STYLE}
+          />
         ))}
       </div>
     )
@@ -133,75 +137,78 @@ export function Pelican() {
   }
 
   return (
-    <SectionPageLayout>
-      <SectionPageLayout.Title>{t('Pelican Test')}</SectionPageLayout.Title>
-      <SectionPageLayout.Actions>
-        <div className='flex items-center gap-2'>
-          {updated > 0 && (
-            <span className='text-muted-foreground text-xs'>
-              {t('Updated {{time}}', {
-                time: formatTimestampRelative(updated, 'seconds', locale),
-              })}
-            </span>
-          )}
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => void dataQuery.refetch()}
-            disabled={dataQuery.isFetching}
-          >
-            <RefreshCw className='size-4' aria-hidden />
-            {t('Refresh')}
-          </Button>
-        </div>
-      </SectionPageLayout.Actions>
-      <SectionPageLayout.Content>
-        <div className='flex flex-col gap-6'>
-          <div className='flex flex-col gap-2'>
-            <p className='text-muted-foreground max-w-3xl text-sm'>
-              {t(
-                "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork."
-              )}
-            </p>
-            <p className='text-muted-foreground max-w-3xl text-xs leading-relaxed'>
-              {t(
-                "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing."
-              )}
-            </p>
-          </div>
-          {groups.length === 0 ? null : (
-            <div className='flex flex-wrap items-center justify-between gap-3'>
-              <Tabs
-                value={active}
-                onValueChange={handleGroupChange as (value: string) => void}
-              >
-                <TabsList>
-                  <TabsTrigger value={ALL_GROUPS} className='gap-1.5'>
-                    {t('All groups')}
-                    <TabCount value={totalShown} locale={locale} />
-                  </TabsTrigger>
-                  {groups.map((group) => (
-                    <TabsTrigger
-                      key={group.slug}
-                      value={group.slug}
-                      className='gap-1.5'
-                    >
-                      {group.name}
-                      <TabCount value={group.runs.length} locale={locale} />
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </Tabs>
-              <p className='text-muted-foreground text-xs'>
-                {t('Latest {{count}} per group', {
-                  count: PELICAN_LATEST_RUNS,
+    <>
+      <SectionPageLayout>
+        <SectionPageLayout.Title>{t('Pelican Test')}</SectionPageLayout.Title>
+        <SectionPageLayout.Actions>
+          <div className='flex items-center gap-2'>
+            {updated > 0 && (
+              <span className='text-muted-foreground text-xs'>
+                {t('Updated {{time}}', {
+                  time: formatTimestampRelative(updated, 'seconds', locale),
                 })}
+              </span>
+            )}
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => void dataQuery.refetch()}
+              disabled={dataQuery.isFetching}
+            >
+              <RefreshCw className='size-4' aria-hidden />
+              {t('Refresh')}
+            </Button>
+          </div>
+        </SectionPageLayout.Actions>
+        <SectionPageLayout.Content>
+          <div className='flex flex-col gap-6'>
+            <div className='flex flex-col gap-2'>
+              <p className='text-muted-foreground max-w-3xl text-sm'>
+                {t(
+                  "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork."
+                )}
+              </p>
+              <p className='text-muted-foreground max-w-3xl text-xs leading-relaxed'>
+                {t(
+                  "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing."
+                )}
               </p>
             </div>
-          )}
-          {body}
-        </div>
-      </SectionPageLayout.Content>
+            {groups.length === 0 ? null : (
+              <div className='flex flex-wrap items-center justify-between gap-3'>
+                <Tabs
+                  value={active}
+                  onValueChange={handleGroupChange as (value: string) => void}
+                >
+                  <TabsList>
+                    <TabsTrigger value={ALL_GROUPS} className='gap-1.5'>
+                      {t('All groups')}
+                      <TabCount value={totalShown} locale={locale} />
+                    </TabsTrigger>
+                    {groups.map((group) => (
+                      <TabsTrigger
+                        key={group.slug}
+                        value={group.slug}
+                        className='gap-1.5'
+                      >
+                        {group.name}
+                        <TabCount value={group.runs.length} locale={locale} />
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+                <p className='text-muted-foreground text-xs'>
+                  {t('Latest {{count}} per group', {
+                    count: PELICAN_LATEST_RUNS,
+                  })}
+                </p>
+              </div>
+            )}
+            {body}
+          </div>
+        </SectionPageLayout.Content>
+      </SectionPageLayout>
+      {/* SectionPageLayout renders only its slot children, so the dialog sits beside it. */}
       <RunDialog
         open={selected !== null}
         onOpenChange={(open) => {
@@ -214,7 +221,7 @@ export function Pelican() {
         model={selected?.run.model ?? selected?.group.model ?? ''}
         run={selected?.run ?? null}
       />
-    </SectionPageLayout>
+    </>
   )
 }
 
