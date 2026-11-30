@@ -345,6 +345,8 @@ func CountClaudeTokens(c *gin.Context) {
 		return
 	}
 
+	// No Distribute runs ahead of this route, so the model comes from the body.
+	common.SetContextKey(c, constant.ContextKeyOriginalModel, request.Model)
 	info := relaycommon.GenRelayInfoClaude(c, request)
 	inputTokens, err := service.CountRequestToken(c, request.GetTokenCountMeta(), info)
 	if err != nil {

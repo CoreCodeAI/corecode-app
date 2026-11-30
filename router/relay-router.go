@@ -80,6 +80,11 @@ func SetRelayRouter(router *gin.Engine) {
 		// Responses WebSocket route. Channel selection happens after the first
 		// response.create event; each event runs the ordinary request limiter.
 		relayV1Router.GET("/responses", controller.ResponsesWebSocket)
+		// Claude Code sizes prompts with bursts of count_tokens calls. The answer is
+		// a local estimate, so it skips the concurrency and per-model limiters,
+		// which guard upstream capacity, and stays out of the web fallback's
+		// per-IP limit.
+		relayV1Router.POST("/messages/count_tokens", controller.CountClaudeTokens)
 	}
 	relayV1Router.Use(middleware.TokenDailyQuota(), middleware.UserConcurrencyLimit(), middleware.ModelRequestRateLimit(),
 		middleware.LargeRequestBodyLimit())
@@ -97,8 +102,6 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.Use(middleware.Distribute())
 
 		// claude related routes
-		// TODO: /messages/count_tokens is disabled. The current controller.CountClaudeTokens
-		// httpRouter.POST("/messages/count_tokens", controller.CountClaudeTokens)
 		httpRouter.POST("/messages", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatClaude)
 		})
