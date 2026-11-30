@@ -66,6 +66,7 @@ var reservedRouteNamespaces = []string{
 	"/invitations",
 	"/invoice",
 	"/invoice-management",
+	"/pelican",
 	"/risk-control",
 	"/service-status",
 	"/site-insights",

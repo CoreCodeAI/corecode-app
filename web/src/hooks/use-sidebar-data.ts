@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import {
   Activity,
+  Bird,
   Box,
   Building2,
   ClipboardList,
@@ -54,8 +55,8 @@ import { useTranslation } from 'react-i18next'
 
 import type { SidebarBadges, SidebarData } from '@/components/layout/types'
 import { usePendingWithdrawalCount } from '@/features/affiliates/hooks/use-pending-withdrawal-count'
-import { useFeedbackUnreadCount } from '@/features/feedback/hooks/use-feedback-unread'
 import { useOpenFeedbackCount } from '@/features/feedback-admin/hooks/use-open-feedback-count'
+import { useFeedbackUnreadCount } from '@/features/feedback/hooks/use-feedback-unread'
 import { useInvoiceReviewCount } from '@/features/invoice/hooks/use-invoice-review-count'
 import { useStatus } from '@/hooks/use-status'
 import { ROLE } from '@/lib/roles'
@@ -120,6 +121,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             title: t('Service Status'),
             url: '/service-status',
             icon: HeartPulse,
+          },
+          {
+            title: t('Pelican Test'),
+            url: '/pelican',
+            icon: Bird,
           },
         ],
       },

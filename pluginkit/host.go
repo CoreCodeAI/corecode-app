@@ -40,7 +40,7 @@ var newAPIReservedKeys = []string{
 	"chat", "chat2link", "console", "dashboard", "email-login", "enterprise",
 	"enterprise-applications", "errors", "feedback", "feedback-admin", "forbidden",
 	"forgot-password", "invitations", "invoice", "invoice-management", "keys", "login", "mj", "models",
-	"oauth", "otp", "pg", "playground", "pricing", "privacy-policy", "profile", "rankings",
+	"oauth", "otp", "pelican", "pg", "playground", "pricing", "privacy-policy", "profile", "rankings",
 	"redemption-codes", "register", "request-processing", "reset", "risk-control", "security",
 	"service-status", "setup", "sign-in", "sign-up", "site-insights", "subscriptions", "suno",
 	"system-info", "system-settings", "task-plugins", "topups", "usage-logs", "user",
