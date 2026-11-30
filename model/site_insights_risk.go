@@ -210,6 +210,7 @@ type riskUserRow struct {
 	Username     string
 	Email        string
 	Quota        int64
+	UsedQuota    int64
 	RequestCount int
 	CreatedAt    int64
 	GitHubId     string `gorm:"column:github_id"`
@@ -224,7 +225,7 @@ type riskUserRow struct {
 
 func readRiskUsers(query func(tx *gorm.DB) *gorm.DB) ([]riskUserRow, error) {
 	var rows []riskUserRow
-	tx := DB.Model(&User{}).Select("id, username, email, quota, request_count, created_at, github_id, oidc_id, linux_do_id, wechat_id, telegram_id, discord_id, inviter_id, deleted_at")
+	tx := DB.Model(&User{}).Select("id, username, email, quota, used_quota, request_count, created_at, github_id, oidc_id, linux_do_id, wechat_id, telegram_id, discord_id, inviter_id, deleted_at")
 	if query != nil {
 		tx = query(tx)
 	}

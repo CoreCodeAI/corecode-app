@@ -5,6 +5,8 @@ import (
 	"slices"
 	"time"
 
+	"github.com/QuantumNous/new-api/common"
+
 	"gorm.io/gorm"
 )
 
@@ -58,6 +60,21 @@ type GrowthInsights struct {
 	// Topups is the money paid on each day of the range, by the day the order
 	// was paid, whoever signed up on it. Additive: an older console ignores it.
 	Topups []GrowthTopupDay `json:"topups"`
+	// Acquisition groups the cohort by the first touch the cc_ft cookie
+	// carried at sign-up. Accounts from before the cookie existed, or whose
+	// cookie could not be read, are unknown.
+	Acquisition []AcquisitionRow `json:"acquisition"`
+}
+
+// AcquisitionRow is one first-touch channel of the cohort: how many accounts
+// arrived through it, and what they went on to pay and consume. Paid and the
+// amounts follow the whole cohort up to now, like Funnel.
+type AcquisitionRow struct {
+	Channel        string  `json:"channel"`
+	Registered     int64   `json:"registered"`
+	Paid           int64   `json:"paid"`
+	PaidAmount     float64 `json:"paid_amount"`
+	ConsumptionUSD float64 `json:"consumption_usd"`
 }
 
 // PaymentTiming is the time from sign-up to first payment over the cohort's
@@ -116,12 +133,17 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 	if err != nil {
 		return nil, err
 	}
+	acquisitions, err := readUserAcquisitionsByID(ids)
+	if err != nil {
+		return nil, err
+	}
 	firstPaid := firstPaidTimes(orders)
 	cohort := make(map[int]bool, len(ids))
 	for _, id := range ids {
 		cohort[id] = true
 	}
 	paidOrders := make(map[int]int)
+	paidMoney := make(map[int]float64)
 	boughtPlan := make(map[int]bool)
 	toppedUp := make(map[int]bool)
 	for _, order := range orders {
@@ -129,6 +151,7 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 			continue
 		}
 		paidOrders[order.UserId]++
+		paidMoney[order.UserId] += order.Money
 		if order.Subscription {
 			boughtPlan[order.UserId] = true
 		} else {
@@ -140,6 +163,7 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 	result := &GrowthInsights{Funnel: FunnelRow{Segment: "all"}}
 	sources := make(map[string]*FunnelRow)
 	invites := map[string]*FunnelRow{"invited": {Segment: "invited"}, "organic": {Segment: "organic"}}
+	channels := make(map[string]*AcquisitionRow)
 	days := make(map[int64]*GrowthDay)
 	for _, day := range r.days() {
 		days[day] = &GrowthDay{Day: day}
@@ -176,6 +200,21 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 			invite = "invited"
 		}
 		add(invites[invite], activated, paid, repeat)
+		var touch *UserAcquisition
+		if row, ok := acquisitions[user.Id]; ok {
+			touch = &row
+		}
+		channel := AcquisitionChannel(touch)
+		if channels[channel] == nil {
+			channels[channel] = &AcquisitionRow{Channel: channel}
+		}
+		acquisition := channels[channel]
+		acquisition.Registered++
+		if paid {
+			acquisition.Paid++
+		}
+		acquisition.PaidAmount += paidMoney[user.Id]
+		acquisition.ConsumptionUSD += float64(user.UsedQuota)
 		if day := days[r.DayStart(user.CreatedAt)]; day != nil {
 			day.Registered++
 			if activated {
@@ -223,6 +262,14 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 		return cmp.Or(cmp.Compare(b.Registered, a.Registered), cmp.Compare(a.Segment, b.Segment))
 	})
 	result.ByInvite = []FunnelRow{*invites["organic"], *invites["invited"]}
+	for _, row := range channels {
+		row.PaidAmount = roundTo(row.PaidAmount, 2)
+		row.ConsumptionUSD = roundTo(max(row.ConsumptionUSD, 0)/common.QuotaPerUnit, 4)
+		result.Acquisition = append(result.Acquisition, *row)
+	}
+	slices.SortFunc(result.Acquisition, func(a, b AcquisitionRow) int {
+		return cmp.Or(cmp.Compare(b.Registered, a.Registered), cmp.Compare(a.Channel, b.Channel))
+	})
 	for _, day := range days {
 		result.Daily = append(result.Daily, *day)
 	}

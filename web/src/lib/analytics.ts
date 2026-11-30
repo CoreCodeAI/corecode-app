@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect } from 'react'
 
 import { api } from '@/lib/api'
+import { firstTouchEventParams, initFirstTouch } from '@/lib/first-touch'
 import { useAuthStore } from '@/stores/auth-store'
 
 // Conversion events for Google Analytics 4. new-api injects gtag.js into
@@ -31,7 +32,10 @@ import { useAuthStore } from '@/stores/auth-store'
 
 declare global {
   interface Window {
-    gtag?: (command: 'event', name: string, params: object) => void
+    gtag?: {
+      (command: 'event', name: string, params: object): void
+      (command: 'set', name: 'user_properties', params: object): void
+    }
   }
 }
 
@@ -83,7 +87,30 @@ export function trackSignUp(
   if (!window.gtag || !user.created_at) return
   if (now - user.created_at > SIGN_UP_WINDOW_SECONDS) return
   if (!claimReport(`sign_up:${user.id}`)) return
-  window.gtag('event', 'sign_up', { method })
+  window.gtag('event', 'sign_up', { method, ...firstTouchEventParams() })
+}
+
+// gtag config sends the page_view of the document load. The console is a SPA,
+// so every later route change sends its own; GA's enhanced measurement must
+// have its history-change page_view turned off or it counts them twice.
+export function trackPageView(pagePath: string, pageLocation: string): void {
+  if (!window.gtag) return
+  window.gtag('event', 'page_view', {
+    page_path: pagePath,
+    page_location: pageLocation,
+    ...firstTouchEventParams(),
+  })
+}
+
+// The first-touch source and medium as GA4 user properties, set once per page
+// load. GA admin registers first_source and first_medium as custom dimensions;
+// until then they are event parameters only.
+export function setFirstTouchUserProperties(): void {
+  if (!window.gtag) return
+  const params = firstTouchEventParams(initFirstTouch())
+  if (Object.keys(params).length > 0) {
+    window.gtag('set', 'user_properties', params)
+  }
 }
 
 // Balance-paid orders spend money already counted at its top-up.
@@ -103,6 +130,7 @@ export function trackPurchases(
       transaction_id: record.trade_no,
       value: record.money,
       currency: PAYMENT_CURRENCY,
+      ...firstTouchEventParams(),
     })
   }
 }

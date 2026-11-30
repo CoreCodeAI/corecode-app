@@ -227,3 +227,55 @@ func TestRetentionCohortsSplitActivatedAndPaid(t *testing.T) {
 		})
 	}
 }
+
+func TestGrowthAcquisitionChannels(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useInsightsTestDB(t, dialect)
+			const day1 = int64(1759248000)
+			r := InsightsRange{Start: day1, End: day1 + 10*86400}
+			dollar := int64(common.QuotaPerUnit)
+			signup := func(name string, usedQuota int64) *User {
+				user := registerAffiliateTestUser(t, name, "")
+				require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Updates(map[string]any{
+					"created_at": day1 + 100, "request_count": 1, "used_quota": usedQuota,
+				}).Error)
+				return user
+			}
+			pay := func(userID int, money float64, tradeNo string) {
+				require.NoError(t, DB.Create(&TopUp{UserId: userID, Amount: int64(money), Money: money, PaymentMethod: "alipay",
+					Status: common.TopUpStatusSuccess, TradeNo: tradeNo, CreateTime: day1 + 3600}).Error)
+			}
+			touch := func(userID int, source, host string) {
+				require.NoError(t, DB.Create(&UserAcquisition{UserId: userID, Source: source, ReferrerHost: host, LandingPath: "/"}).Error)
+			}
+
+			linux := signup("linux", dollar)
+			pay(linux.Id, 19.9, "T-linux")
+			touch(linux.Id, "linux", "")
+			google := signup("google", dollar/2)
+			pay(google.Id, 9.9, "T-google")
+			touch(google.Id, "", "www.google.com")
+			v2ex := signup("v2ex", 0)
+			touch(v2ex.Id, "", "v2ex.com")
+			direct := signup("direct", 0)
+			pay(direct.Id, 5, "T-direct")
+			touch(direct.Id, "", "")
+			newsletter := signup("newsletter", 0)
+			touch(newsletter.Id, "newsletter", "")
+			unknown := signup("unknown", 0)
+			pay(unknown.Id, 7, "T-unknown")
+
+			growth, err := GetGrowthInsights(r)
+			require.NoError(t, err)
+			assert.Equal(t, []AcquisitionRow{
+				{Channel: "direct", Registered: 1, Paid: 1, PaidAmount: 5, ConsumptionUSD: 0},
+				{Channel: "google", Registered: 1, Paid: 1, PaidAmount: 9.9, ConsumptionUSD: 0.5},
+				{Channel: "linux", Registered: 1, Paid: 1, PaidAmount: 19.9, ConsumptionUSD: 1},
+				{Channel: "newsletter", Registered: 1},
+				{Channel: "unknown", Registered: 1, Paid: 1, PaidAmount: 7},
+				{Channel: "v2ex.com", Registered: 1},
+			}, growth.Acquisition)
+		})
+	}
+}

@@ -10243,7 +10243,11 @@
     "Every large customer has a persona block": "大客户都有画像块",
     "Spend of {{floor}} and up, with no persona block.": "消费 {{floor}} 及以上且没有画像块。",
     "Each customer with a persona block in the admin remark, grouped by the sector the block names. Customers whose block names no sector count as unidentified. Spend is the 30 days that end at the page’s end, in yuan.": "管理员备注中带有画像块的每位客户，按画像块所写的行业分组。画像块未写行业的客户计入未识别。消费为截至页面结束时间的 30 天，以元计。",
-    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "按截至页面结束时间的 30 天消费排序。备注是画像块之前的人工备注，标签是画像块中的其余内容。"
+    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "按截至页面结束时间的 30 天消费排序。备注是画像块之前的人工备注，标签是画像块中的其余内容。",
+    "Where sign-ups first came from": "注册用户最初从哪里来",
+    "Paid amount": "实付金额",
+    "Direct": "直接访问",
+    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "首次落地访问的 utm source，或带来这次访问的站点。开始统计前创建的账号记为未知；两者都没有的首次访问记为直接访问。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

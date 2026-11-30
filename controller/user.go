@@ -222,6 +222,17 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 	})
 }
 
+// firstTouchAcquisition reads the first touch the static site or the console
+// wrote to the cc_ft cookie. A missing, malformed or oversized cookie leaves
+// the acquisition unknown and never fails the sign-up.
+func firstTouchAcquisition(c *gin.Context) *model.UserAcquisition {
+	cookie, err := c.Request.Cookie(model.FirstTouchCookieName)
+	if err != nil {
+		return nil
+	}
+	return model.ParseFirstTouchCookie(cookie.Value)
+}
+
 func Register(c *gin.Context) {
 	if !common.RegisterEnabled {
 		common.ApiErrorT(c, "New user registration has been disabled by administrator")
@@ -287,6 +298,7 @@ func Register(c *gin.Context) {
 		InviterId:   inviterId,
 		Role:        common.RoleCommonUser, // 明确设置角色为普通用户
 	}
+	cleanUser.Acquisition = firstTouchAcquisition(c)
 	if common.EmailVerificationEnabled {
 		cleanUser.Email = user.Email
 	}

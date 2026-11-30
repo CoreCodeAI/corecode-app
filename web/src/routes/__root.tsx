@@ -23,6 +23,7 @@ import {
   Outlet,
   redirect,
   useNavigate,
+  useRouter,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtools } from '@tanstack/react-router-devtools'
 import { useEffect } from 'react'
@@ -36,21 +37,38 @@ import { takeSetupStatus } from '@/features/setup/api'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { loadLocaleParts } from '@/i18n/config'
 import { localePartsFor } from '@/i18n/core-routes'
+import { setFirstTouchUserProperties, trackPageView } from '@/lib/analytics'
 import {
   bootstrapAuthentication,
   clearAuthenticatedClientState,
   clearAuthentication,
 } from '@/lib/auth-session'
 import { subscribeAuthSessionEvents } from '@/lib/auth-session-sync'
+import { initFirstTouch } from '@/lib/first-touch'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
 import { useAuthStore } from '@/stores/auth-store'
 
 function RootComponent() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const router = useRouter()
 
   // Load system configuration (logo, system name, etc.) from backend
   useSystemConfig({ autoLoad: true })
+
+  // First touch is read before the affiliate capture rewrites the URL, and
+  // before any sign-up can happen.
+  useEffect(() => {
+    initFirstTouch()
+    setFirstTouchUserProperties()
+    let lastPath = window.location.pathname
+    return router.subscribe('onResolved', (event) => {
+      const path = event.toLocation.pathname
+      if (path === lastPath) return
+      lastPath = path
+      trackPageView(path, event.toLocation.href)
+    })
+  }, [router])
 
   useEffect(() => {
     captureAffiliateCodeFromUrl(window.location.search)
