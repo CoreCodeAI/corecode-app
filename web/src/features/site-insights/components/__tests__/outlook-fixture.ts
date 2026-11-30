@@ -241,6 +241,7 @@ export function outlook(overrides: Partial<EngineOutlook> = {}): EngineOutlook {
       smart,
     ],
     growth_per_day: 0.031,
+    drift: 1.08,
     momentum: 1.12,
     band_forecasts: 40,
     history_hours: 168,

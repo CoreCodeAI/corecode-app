@@ -77,10 +77,13 @@ type EngineOutlook struct {
 	// Models are the demand forecasts with the pool run forward under each.
 	Models []EngineOutlookModel `json:"models"`
 	// GrowthPerDay is the daily growth the smart model carries on, damped;
-	// Momentum the multiple the latest hours put on its level now, which
-	// fades within hours; BandForecasts the past forecasts its range is
-	// drawn from, 0 without one.
+	// Drift the multiple the latest hours' level stands at over the last
+	// week's, which fades within a day; Momentum the multiple the last two
+	// hours put on the latest hours' level, which fades within hours;
+	// BandForecasts the past forecasts its range is drawn from, 0 without
+	// one.
 	GrowthPerDay  float64 `json:"growth_per_day"`
+	Drift         float64 `json:"drift"`
 	Momentum      float64 `json:"momentum"`
 	BandForecasts int     `json:"band_forecasts"`
 	// HistoryHours is the hours of use the history model averages, 0 when
@@ -552,9 +555,10 @@ type outlookModelSpec struct {
 //     move it by how the last 12 hours and the last hour ran against the day.
 //   - history gives each hour of the day its mean over the last
 //     outlookHistoryDays days, at the last day's dollars per unit of use.
-//   - smart is the runway's trend forecast: the level the latest hours hold,
-//     moved through the day by the last week's shape and grown by the damped
-//     trend, with the momentum of the latest hours fading out of it.
+//   - smart is the runway's trend forecast: the level the last week held,
+//     moved through the day by its shape and grown by the damped trend, with
+//     the drift of the latest hours and the momentum of the last two fading
+//     out of it.
 func (demand outlookDemand) models(nowMS int64) []outlookModelSpec {
 	constant := func(perHour float64) func(int64) float64 {
 		return func(int64) float64 { return perHour }
@@ -593,7 +597,7 @@ func (demand outlookDemand) models(nowMS int64) []outlookModelSpec {
 	hourMS := float64(time.Hour.Milliseconds())
 	smart := outlookModelSpec{id: OutlookSmart, rate: func(ms int64) float64 {
 		ahead := float64(ms-nowMS) / hourMS
-		return level * demand.profile.at(ms) * demand.profile.growthAt(ahead/24) * demand.profile.momentumAt(ahead)
+		return level * demand.profile.at(ms) * demand.profile.growthAt(ahead/24) * demand.profile.driftAt(ahead) * demand.profile.momentumAt(ahead)
 	}}
 	return append(specs, history, smart)
 }
@@ -638,6 +642,7 @@ func poolOutlook(pool EnginePool, channel string, nowMS int64, demand outlookDem
 		SampleHours:           outlookSampleHours(),
 		Models:                []EngineOutlookModel{},
 		GrowthPerDay:          demand.profile.growthPerDay(),
+		Drift:                 demand.profile.driftAt(0),
 		Momentum:              demand.profile.momentumAt(0),
 		BandForecasts:         demand.profile.origins,
 		HistoryHours:          demand.historyHours(),

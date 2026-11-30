@@ -473,7 +473,13 @@ export type EngineOutlook = {
   sample_hours: number[]
   models: EngineOutlookModel[]
   growth_per_day: number
-  /** The multiple the latest hours put on the smart model's level now. */
+  /**
+   * The latest hours' level over the last week's, which the smart model
+   * starts from and fades within a day. Absent from servers released before
+   * the weekly level.
+   */
+  drift?: number
+  /** The multiple the last two hours put on the latest hours' level. */
   momentum: number
   band_forecasts: number
   history_hours: number
