@@ -795,7 +795,7 @@ func (m *Message) ParseContent() []MediaContent {
 		if !ok {
 			continue
 		}
-
+		parsedCount := len(contentList)
 		switch contentType {
 		case ContentTypeText:
 			if text, ok := contentItem["text"].(string); ok {
@@ -875,6 +875,13 @@ func (m *Message) ParseContent() []MediaContent {
 						Url: videoUrl,
 					},
 				})
+			}
+		}
+		// A cache breakpoint (the OpenRouter/LiteLLM extension) stays on the part
+		// it marks, so a conversion to Claude can keep it.
+		if cacheControl, ok := contentItem["cache_control"]; ok && cacheControl != nil && len(contentList) > parsedCount {
+			if raw, err := kitutil.Marshal(cacheControl); err == nil {
+				contentList[len(contentList)-1].CacheControl = raw
 			}
 		}
 	}
