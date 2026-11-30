@@ -6,7 +6,9 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	relaymedia "github.com/QuantumNous/new-api/relaykit/relayconvert/internal/media"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -269,4 +271,46 @@ func TestOpenAIChatRequestToClaudeMessagesMergesAdjacentAssistantToolCalls(t *te
 			assert.Equal(t, tt.wantToolUses, toolUses)
 		})
 	}
+}
+
+// A client that marks cache breakpoints on OpenAI content parts (the
+// OpenRouter/LiteLLM extension) must find them on the matching Claude blocks;
+// without them every request rewrites its whole prompt into the cache.
+func TestOpenAIChatRequestToClaudeMessagesKeepsCacheControl(t *testing.T) {
+	relaymedia.SetMediaResolver(relaymedia.MediaResolver{
+		GetBase64Data: func(context.Context, types.FileSource, ...string) (string, string, error) {
+			return "iVBORw0KGgo=", "image/png", nil
+		},
+	})
+	t.Cleanup(func() { relaymedia.SetMediaResolver(relaymedia.MediaResolver{}) })
+
+	body := `{"model":"claude-test","max_tokens":16,"messages":[
+		{"role":"system","content":[{"type":"text","text":"rules","cache_control":{"type":"ephemeral","ttl":"1h"}}]},
+		{"role":"user","content":[
+			{"type":"text","text":"history","cache_control":{"type":"ephemeral"}},
+			{"type":"image_url","image_url":{"url":"data:image/png;base64,iVBORw0KGgo="},"cache_control":{"type":"ephemeral"}},
+			{"type":"text","text":"question"}
+		]}
+	]}`
+	var request dto.GeneralOpenAIRequest
+	require.NoError(t, kitutil.Unmarshal([]byte(body), &request))
+
+	got, err := OpenAIChatRequestToClaudeMessages(context.Background(), nil, request)
+	require.NoError(t, err)
+
+	system, ok := got.System.([]dto.ClaudeMediaMessage)
+	require.True(t, ok)
+	require.Len(t, system, 1)
+	assert.JSONEq(t, `{"type":"ephemeral","ttl":"1h"}`, string(system[0].CacheControl))
+
+	require.Len(t, got.Messages, 1)
+	blocks, ok := got.Messages[0].Content.([]dto.ClaudeMediaMessage)
+	require.True(t, ok)
+	require.Len(t, blocks, 3)
+	assert.Equal(t, "text", blocks[0].Type)
+	assert.JSONEq(t, `{"type":"ephemeral"}`, string(blocks[0].CacheControl))
+	assert.Equal(t, "image", blocks[1].Type)
+	assert.JSONEq(t, `{"type":"ephemeral"}`, string(blocks[1].CacheControl))
+	assert.Equal(t, "text", blocks[2].Type)
+	assert.Empty(t, blocks[2].CacheControl)
 }
