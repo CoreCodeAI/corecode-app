@@ -58,6 +58,8 @@ export function RunCard(props: {
         onClick={() => props.onSelect(props.run)}
         aria-label={t('Open the drawing from {{time}}', { time })}
         className='focus-visible:ring-ring absolute inset-0 z-10 rounded-xl focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset'
+        // The row it sits in drags sideways, so show the row's grab cursor.
+        style={{ cursor: 'inherit' }}
       />
       <div ref={ref}>
         <ArtworkFrame

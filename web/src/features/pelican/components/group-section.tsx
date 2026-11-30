@@ -17,23 +17,31 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import type { CSSProperties } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-  useCarousel,
-} from '@/components/ui/carousel'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber, formatTimestampRelative } from '@/lib/format'
 
+import { useDragScroll } from '../hooks/use-drag-scroll'
 import { latestRuns, PELICAN_CARD_STYLE, successCount } from '../lib/format'
 import type { PelicanGroup, PelicanRun } from '../types'
 import { RunCard } from './run-card'
 import { RunStrip } from './run-strip'
+
+/**
+ * The row scrolls natively, so trackpads, touch and shift+wheel move it; the
+ * 8px padding keeps the cards' hover shadow from being clipped. Inline, so the
+ * row adds no classes to the stylesheet every console page loads.
+ */
+const ROW_STYLE: CSSProperties = {
+  margin: '-8px',
+  padding: '8px',
+  cursor: 'grab',
+  userSelect: 'none',
+  overscrollBehaviorX: 'contain',
+  scrollbarWidth: 'thin',
+}
 
 /**
  * One group's header, history strip and its latest drawings, newest first in
@@ -89,43 +97,46 @@ export function GroupSection(props: {
         )}
       </div>
       {shown.length === 0 ? null : (
-        <Carousel
-          aria-label={props.group.name}
-          opts={{ align: 'start', dragFree: true, containScroll: 'trimSnaps' }}
-        >
-          <CarouselContent>
-            {shown.map((run) => (
-              <CarouselItem
-                key={`${props.group.slug}-${run.at}`}
-                style={PELICAN_CARD_STYLE}
-              >
-                <RunCard
-                  slug={props.group.slug}
-                  model={run.model ?? props.group.model}
-                  run={run}
-                  onSelect={props.onSelect}
-                />
-              </CarouselItem>
-            ))}
-          </CarouselContent>
-          <RowArrows />
-        </Carousel>
+        <DrawingRow
+          group={props.group}
+          runs={shown}
+          onSelect={props.onSelect}
+        />
       )}
     </section>
   )
 }
 
-/** Previous/next buttons over the row, each shown only while it can move. */
-function RowArrows() {
-  const { canScrollPrev, canScrollNext } = useCarousel()
+/** The latest drawings in one row that drags sideways. */
+function DrawingRow(props: {
+  group: PelicanGroup
+  runs: PelicanRun[]
+  onSelect: (run: PelicanRun) => void
+}) {
+  const ref = useDragScroll<HTMLDivElement>()
   return (
-    <>
-      {canScrollPrev ? (
-        <CarouselPrevious className='left-2 z-20 shadow-sm' />
-      ) : null}
-      {canScrollNext ? (
-        <CarouselNext className='right-2 z-20 shadow-sm' />
-      ) : null}
-    </>
+    <div
+      ref={ref}
+      role='region'
+      aria-label={props.group.name}
+      tabIndex={0}
+      className='flex gap-4 overflow-x-auto'
+      style={ROW_STYLE}
+    >
+      {props.runs.map((run) => (
+        <div
+          key={`${props.group.slug}-${run.at}`}
+          className='shrink-0'
+          style={PELICAN_CARD_STYLE}
+        >
+          <RunCard
+            slug={props.group.slug}
+            model={run.model ?? props.group.model}
+            run={run}
+            onSelect={props.onSelect}
+          />
+        </div>
+      ))}
+    </div>
   )
 }
