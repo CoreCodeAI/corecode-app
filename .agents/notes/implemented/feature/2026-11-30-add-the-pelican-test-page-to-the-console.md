@@ -5,7 +5,8 @@ Status: implemented
 ## Problem
 
 Every 30 minutes a scheduler asks each of the three GPT groups (GPT, GPT 福利 and
-GPT（UltraFast）, model `gpt-6.2-sol`) to draw a pelican riding a bicycle. The answers are
+GPT（UltraFast）) to draw a pelican riding a bicycle. GPT and UltraFast use `gpt-6.2-sol`;
+GPT 福利 does not offer it and uses `gpt-6.1-sol`. The answers are
 written on the host as `/pelican/data.json` plus one HTML/SVG file per run under
 `/pelican/runs/<slug>/<yyyyMMddTHHmmssZ>.html`, and every new api container mounts that
 directory read-only at `/pelican`. Operators can read the files on the box; customers had no
@@ -48,6 +49,9 @@ user. The page needed the artwork without ever giving model output the console's
   success/failure strip per group (clicking a slot opens that run); the latest 20 runs
   newest-first with model, local date/time, duration and output tokens; failed runs show
   their error. The selected group is a validated `?group=` search param.
+- **The model is per group and per run**, not one for the page: `data.json` gives each
+  group its `model` and each run the model it asked for. The header names the group's model
+  and each card its run's, so 福利's 6.1 drawings are never labelled 6.2.
 - **Strings live in i18n**: 21 new keys added to all eight locales (`en`, `fr`, `ja`, `ko`,
   `ru`, `vi`, `zh`, `zh-TW`), so the locale test needs no fallback.
 - **The sidebar entry** sits beside Service Status (`Bird` icon, `/pelican`); no sidebar

@@ -30,7 +30,6 @@ import { RunStrip } from './run-strip'
 /** One group's header, history strip and its latest drawings. */
 export function GroupSection(props: {
   group: PelicanGroup
-  model: string
   updated: number
   onSelect: (run: PelicanRun) => void
 }) {
@@ -48,6 +47,9 @@ export function GroupSection(props: {
       <div className='flex flex-col gap-1.5'>
         <div className='flex flex-wrap items-baseline gap-x-2 gap-y-1'>
           <h2 className='text-base font-semibold'>{props.group.name}</h2>
+          <span className='text-muted-foreground text-xs font-medium'>
+            {props.group.model}
+          </span>
           <p className='text-muted-foreground text-xs'>
             {t('{{count}} items', {
               count: formatNumber(shown.length, locale),
@@ -81,7 +83,7 @@ export function GroupSection(props: {
             <RunCard
               key={`${props.group.slug}-${run.at}`}
               slug={props.group.slug}
-              model={props.model}
+              model={run.model ?? props.group.model}
               run={run}
               onSelect={props.onSelect}
             />

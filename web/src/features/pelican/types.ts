@@ -21,6 +21,8 @@ For commercial licensing, please contact support@quantumnous.com
 export interface PelicanRun {
   /** Unix seconds when the run started. */
   at: number
+  /** The model this run asked for; absent from runs recorded before it was kept. */
+  model?: string | null
   /** Whether the answer had a complete drawing and was not cut off. */
   ok: boolean
   /** Output tokens billed for the run. */
@@ -45,6 +47,8 @@ export interface PelicanRun {
 export interface PelicanGroup {
   slug: string
   name: string
+  /** The model the group draws with now; groups may draw with different models. */
+  model: string
   /** Oldest first, up to 96 runs. */
   runs: PelicanRun[]
 }
@@ -53,7 +57,6 @@ export interface PelicanGroup {
 export interface PelicanData {
   /** Unix seconds when the data was last written. */
   updated: number
-  model: string
   /** Seconds between runs. */
   interval: number
   groups: PelicanGroup[]

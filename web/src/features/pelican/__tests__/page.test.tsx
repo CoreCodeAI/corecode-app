@@ -82,6 +82,7 @@ const NOW = Date.UTC(2026, 10, 30, 8) / 1000
 function makeRun(at: number, ok: boolean): PelicanRun {
   return {
     at,
+    model: 'gpt-6.2-sol',
     ok,
     out: 1200,
     reasoning: null,
@@ -100,11 +101,10 @@ function makeData(): PelicanData {
   )
   return {
     updated: NOW - 60,
-    model: 'gpt-6.2-sol',
     interval: 1800,
     groups: [
-      { slug: 'gpt', name: 'GPT', runs },
-      { slug: 'fuli', name: 'GPT Fuli', runs: [] },
+      { slug: 'gpt', name: 'GPT', model: 'gpt-6.2-sol', runs },
+      { slug: 'fuli', name: 'GPT Fuli', model: 'gpt-6.1-sol', runs: [] },
     ],
   }
 }
@@ -133,7 +133,6 @@ afterEach(() => {
 it('shows the empty state while no data file exists', async () => {
   vi.mocked(getPelicanData).mockResolvedValue({
     updated: 0,
-    model: 'gpt-6.2-sol',
     interval: 1800,
     groups: [],
   })
@@ -163,6 +162,8 @@ it('lists every group with its latest drawings', async () => {
     screen.getByText(/Look at several pieces before comparing/)
   ).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'GPT Fuli' })).toBeInTheDocument()
+  // Each group names its own model: GPT 福利 draws with a different one.
+  expect(screen.getByText('gpt-6.1-sol')).toBeInTheDocument()
   expect(screen.getByText(/20 items/)).toBeInTheDocument()
   expect(
     screen.getByText('20 of the last 25 runs succeeded')

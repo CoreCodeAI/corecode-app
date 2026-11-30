@@ -79,12 +79,12 @@ func TestGetPelicanReturnsEmptyGroupsWhenTheDirIsMissing(t *testing.T) {
 }
 
 func TestGetPelicanPassesDataThrough(t *testing.T) {
-	const data = `{"updated":1796103000,"model":"gpt-6.2-sol","interval":1800,"groups":[
-		{"slug":"gpt","name":"GPT","runs":[
-			{"at":1796101200,"ok":true,"out":3200,"reasoning":0,"s":92.9,"ttft":1.25,"finish":"stop","file":"20261130T082000Z.html","bytes":4210,"error":null},
+	const data = `{"updated":1796103000,"interval":1800,"groups":[
+		{"slug":"gpt","name":"GPT","model":"gpt-6.2-sol","runs":[
+			{"at":1796101200,"model":"gpt-6.2-sol","ok":true,"out":3200,"reasoning":0,"s":92.9,"ttft":1.25,"finish":"stop","file":"20261130T082000Z.html","bytes":4210,"error":null},
 			{"at":1796103000,"ok":false,"out":32000,"reasoning":null,"s":410.5,"ttft":null,"finish":"length","file":null,"bytes":null,"error":"cut off at the output limit"}
 		]},
-		{"slug":"fuli","name":"GPT 福利","runs":[]}
+		{"slug":"fuli","name":"GPT 福利","model":"gpt-6.1-sol","runs":[]}
 	]}`
 	usePelicanDir(t, map[string]string{"data.json": data})
 	var expected pelicanData

@@ -124,7 +124,6 @@ export function Pelican() {
           <GroupSection
             key={group.slug}
             group={group}
-            model={data?.model ?? ''}
             updated={updated}
             onSelect={(run) => setSelected({ group, run })}
           />
@@ -212,7 +211,7 @@ export function Pelican() {
         }}
         slug={selected?.group.slug ?? ''}
         groupName={selected?.group.name ?? ''}
-        model={data?.model ?? ''}
+        model={selected?.run.model ?? selected?.group.model ?? ''}
         run={selected?.run ?? null}
       />
     </SectionPageLayout>

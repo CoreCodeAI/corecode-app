@@ -34,7 +34,9 @@ var errPelicanFileTooLarge = errors.New("pelican file exceeds size limit")
 // pelicanRun is one scheduled drawing attempt. Optional fields stay pointers
 // so "not reported" is passed through as null rather than zero.
 type pelicanRun struct {
-	At        int64    `json:"at"`
+	At int64 `json:"at"`
+	// The model this run asked for; null for runs recorded before it was kept.
+	Model     *string  `json:"model"`
 	Ok        bool     `json:"ok"`
 	Out       *int     `json:"out"`
 	Reasoning *int     `json:"reasoning"`
@@ -49,6 +51,9 @@ type pelicanRun struct {
 type pelicanGroup struct {
 	Slug string `json:"slug"`
 	Name string `json:"name"`
+	// The model the group draws with now. Groups may differ: one that does not
+	// offer the others' model draws with its own best one.
+	Model string `json:"model"`
 	// Oldest first, at most 96.
 	Runs []pelicanRun `json:"runs"`
 }
@@ -56,7 +61,6 @@ type pelicanGroup struct {
 // pelicanData mirrors /pelican/data.json, written by the relay's pelican test.
 type pelicanData struct {
 	Updated  int64          `json:"updated"`
-	Model    string         `json:"model"`
 	Interval int            `json:"interval"`
 	Groups   []pelicanGroup `json:"groups"`
 }
