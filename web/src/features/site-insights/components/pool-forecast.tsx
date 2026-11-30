@@ -207,9 +207,10 @@ export function ForecastPanel(props: { outlook: EngineOutlook }) {
     )
   } else if (kind === 'smart') {
     blurb = t(
-      'The level the latest hours hold, moved through the day by the last week’s rhythm and grown by the trend of {{growth}} a day, damped. The last two hours run {{momentum}} their expected level, which fades within hours. {{rate}}/h now, {{average}}/h over the 7 days. Backtested, it comes closest of the three at every window.',
+      'The last week’s average level, moved through the day by its rhythm and grown by the trend of {{growth}} a day (last week against the week before), damped. The latest hours run {{drift}} of that level and the last two {{momentum}} of theirs; both fade within a day, so a busy or quiet day does not set the week. {{rate}}/h now, {{average}}/h over the 7 days. Backtested, it comes closest of the three at every window.',
       {
         growth: fmt.pct(outlook.growth_per_day),
+        drift: fmt.multiple(outlook.drift || 1),
         momentum: fmt.multiple(outlook.momentum || 1),
         rate: fmt.usdWhole(model.rate_usd_per_hour),
         average: fmt.usdWhole(model.average_usd_per_hour),

@@ -29,8 +29,9 @@ var runwayExcluded = map[string]bool{
 type EngineRunway struct {
 	Channel string `json:"channel"`
 	// BurnUSDPerHour is the channel's demand: LastDayUSDPerHour moved to the
-	// level the latest hours hold (demandLevel), read from the console's use
-	// of the same models.
+	// level the last week held (demandWeekLevel), read from the console's use
+	// of the same models. The projections start from the latest hours' level
+	// and drift to it within a day.
 	BurnUSDPerHour float64 `json:"burn_usd_per_hour"`
 	// LastDayUSDPerHour is every account's logged spend over the last 24
 	// hours, per hour, including accounts paused now, since their traffic
@@ -275,7 +276,9 @@ func poolRunway(pool EnginePool, channel string, nowMS int64, profile demandProf
 	runway.GrowthPerDay = profile.growthPerDay()
 
 	at := func(scale float64) func(ms int64) float64 {
-		return func(ms int64) float64 { return burn * scale * profile.at(ms) }
+		return func(ms int64) float64 {
+			return burn * scale * profile.at(ms) * profile.driftAt(float64(ms-nowMS)/hourMS)
+		}
 	}
 	base := projectRunway(accounts, nowMS, at(1))
 	runway.ShortHours, runway.ServedShare = base.ShortHours, base.ServedShare

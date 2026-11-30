@@ -103,8 +103,9 @@ type PoolUsageHour struct {
 }
 
 // PoolForecast projects the provider's demand as the Claude runway does: the
-// last 24 hours' use moved to the level the latest hours hold, through the
-// day by the shape of the last week's hourly use, growing by the trend. The
+// last 24 hours' use moved to the level the last week held, through the day
+// by the shape of the last week's hourly use, starting from the latest hours'
+// level and drifting to the week's within a day, growing by the trend. The
 // USD figures take gpt-load's level, the Quota figures new-api's.
 type PoolForecast struct {
 	Next5hUSD  float64 `json:"next_5h_usd"`
