@@ -33,7 +33,6 @@ func TestCountClaudeTokensReturnsInputTokensWhenRelayCountingDisabled(t *testing
 		}`),
 	)
 	ctx.Request.Header.Set("Content-Type", "application/json")
-	common.SetContextKey(ctx, constant.ContextKeyOriginalModel, "gemini-3.6-flash")
 
 	CountClaudeTokens(ctx)
 

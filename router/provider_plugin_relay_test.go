@@ -2307,3 +2307,21 @@ export function ingress(ctx, req) {
 	require.NoError(t, model.DB.Order("id DESC").First(&task).Error)
 	assert.Equal(t, "mail [email] a cat", task.Prompt)
 }
+
+// count_tokens is answered locally: it reaches no upstream, bills nothing, and
+// a burst from one client is not cut off by the web fallback's per-IP limit.
+func TestCountTokensIsAnsweredLocallyWithoutLimits(t *testing.T) {
+	harness := newRelayHarness(t)
+	previous, previousNum := common.GlobalWebRateLimitEnable, common.GlobalWebRateLimitNum
+	common.GlobalWebRateLimitEnable, common.GlobalWebRateLimitNum = true, 2
+	t.Cleanup(func() { common.GlobalWebRateLimitEnable, common.GlobalWebRateLimitNum = previous, previousNum })
+
+	body := `{"model":"` + relayTestModel + `","messages":[{"role":"user","content":"hello there"}]}`
+	for range 5 {
+		outcome := harness.post(t, "/v1/messages/count_tokens", body)
+		require.Equal(t, http.StatusOK, outcome.status, outcome.body)
+		assert.Positive(t, gjson.Get(outcome.body, "input_tokens").Int(), outcome.body)
+		assert.Zero(t, outcome.quota)
+	}
+	assert.Empty(t, harness.upstream.captured())
+}
