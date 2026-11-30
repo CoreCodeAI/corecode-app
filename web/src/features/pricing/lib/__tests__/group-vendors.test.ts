@@ -58,6 +58,7 @@ describe('groupVendor', () => {
       model('claude-haiku-5-5', ['CC']),
       model('gpt-6-luna', ['GPT']),
       model('deepseek-flash', ['DeepSeek（官Key）']),
+      model('glm-5.3', ['GLM（官Key）']),
     ]
     expect(groupVendor(models, 'CC')).toEqual({
       name: 'Anthropic',
@@ -67,6 +68,10 @@ describe('groupVendor', () => {
     expect(groupVendor(models, 'DeepSeek（官Key）')).toEqual({
       name: 'DeepSeek',
       icon: 'DeepSeek.Color',
+    })
+    expect(groupVendor(models, 'GLM（官Key）')).toEqual({
+      name: 'Zhipu',
+      icon: 'Zhipu.Color',
     })
   })
 })

@@ -273,6 +273,46 @@ it('counts the markup every model in a group carries in the group figure', () =>
   expect(within(claude).getByText('2.2 of official price')).toBeVisible()
 })
 
+it('shows a GLM group at the saving of its unmarked models because flashx and prime carry no markup', () => {
+  // 「GLM（官Key）」 at 0.7x: glm-5.3 and glm-5.3-flash are CNY-listed, so at
+  // markup 6.8 they cost 70% of the official price, while glm-5.3-flashx and
+  // glm-5.3-prime sell at the dollar-equivalent official price and carry no
+  // markup. The group's floor is therefore 1 and its figure is the plain 0.7
+  // in dollar terms: ¥1 buys $1, which is about 1 of the official price.
+  const glm = 'GLM（官Key）'
+  const glmModel = (name: string, markup?: number): PricingModel => ({
+    id: 0,
+    model_name: name,
+    quota_type: 0,
+    model_ratio: 1,
+    completion_ratio: 4,
+    cache_ratio: 0.02,
+    enable_groups: [glm],
+    official_price_markup: markup,
+  })
+  render(
+    <PriceBoard
+      models={[
+        opus,
+        glmModel('glm-5.3', 6.8),
+        glmModel('glm-5.3-flash', 6.8),
+        glmModel('glm-5.3-flashx'),
+        glmModel('glm-5.3-prime'),
+      ]}
+      groupRatio={{ [GROUP]: 1.5, [glm]: 0.7 }}
+      usableGroup={{ [GROUP]: '', [glm]: '' }}
+      priceRate={1}
+      usdExchangeRate={6.8}
+      {...boardControls()}
+      onModelClick={vi.fn()}
+    />
+  )
+
+  const card = screen.getByRole('radio', { name: new RegExp(glm) })
+  expect(within(card).getByText('1 of official price')).toBeVisible()
+  expect(within(card).queryByText('7 of official price')).toBeNull()
+})
+
 const MARKUP_HELP =
   'This model costs more to serve, so it is priced at 1.5× the official price before the group discount.'
 
