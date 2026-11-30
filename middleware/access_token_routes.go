@@ -54,6 +54,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/perf-metrics/summary":          accessTokenAnyRule,
 	"GET /api/perf-metrics":                  accessTokenAnyRule,
 	"GET /api/rankings":                      accessTokenAnyRule,
+	"GET /api/pelican":                       accessTokenAnyRule,
+	"GET /api/pelican/runs/:slug/:file":      accessTokenAnyRule,
 	"POST /api/enterprise/apply":             accessTokenAnyRule,
 	"GET /api/enterprise/applications":       accessTokenSessionRule,
 	"PATCH /api/enterprise/applications/:id": accessTokenSessionRule,
