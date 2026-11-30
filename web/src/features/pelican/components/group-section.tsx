@@ -19,15 +19,26 @@ For commercial licensing, please contact support@quantumnous.com
 
 import { useTranslation } from 'react-i18next'
 
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  useCarousel,
+} from '@/components/ui/carousel'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatNumber, formatTimestampRelative } from '@/lib/format'
 
-import { latestRuns, successCount } from '../lib/format'
+import { latestRuns, PELICAN_CARD_STYLE, successCount } from '../lib/format'
 import type { PelicanGroup, PelicanRun } from '../types'
 import { RunCard } from './run-card'
 import { RunStrip } from './run-strip'
 
-/** One group's header, history strip and its latest drawings. */
+/**
+ * One group's header, history strip and its latest drawings, newest first in
+ * one row that drags or scrolls sideways.
+ */
 export function GroupSection(props: {
   group: PelicanGroup
   updated: number
@@ -78,18 +89,43 @@ export function GroupSection(props: {
         )}
       </div>
       {shown.length === 0 ? null : (
-        <div className='grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'>
-          {shown.map((run) => (
-            <RunCard
-              key={`${props.group.slug}-${run.at}`}
-              slug={props.group.slug}
-              model={run.model ?? props.group.model}
-              run={run}
-              onSelect={props.onSelect}
-            />
-          ))}
-        </div>
+        <Carousel
+          aria-label={props.group.name}
+          opts={{ align: 'start', dragFree: true, containScroll: 'trimSnaps' }}
+        >
+          <CarouselContent>
+            {shown.map((run) => (
+              <CarouselItem
+                key={`${props.group.slug}-${run.at}`}
+                style={PELICAN_CARD_STYLE}
+              >
+                <RunCard
+                  slug={props.group.slug}
+                  model={run.model ?? props.group.model}
+                  run={run}
+                  onSelect={props.onSelect}
+                />
+              </CarouselItem>
+            ))}
+          </CarouselContent>
+          <RowArrows />
+        </Carousel>
       )}
     </section>
+  )
+}
+
+/** Previous/next buttons over the row, each shown only while it can move. */
+function RowArrows() {
+  const { canScrollPrev, canScrollNext } = useCarousel()
+  return (
+    <>
+      {canScrollPrev ? (
+        <CarouselPrevious className='left-2 z-20 shadow-sm' />
+      ) : null}
+      {canScrollNext ? (
+        <CarouselNext className='right-2 z-20 shadow-sm' />
+      ) : null}
+    </>
   )
 }

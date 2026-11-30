@@ -44,11 +44,22 @@ user. The page needed the artwork without ever giving model output the console's
   `allow-same-origin`, drawn at 1024x768 and scaled to the card by CSS transform and a
   ResizeObserver. The enlarged dialog reuses the same query key, so it opens without a
   second fetch.
+  The dialog is rendered beside `SectionPageLayout`, not inside it: the layout keeps only
+  its Title/Actions/Content/Breadcrumb children and drops the rest, so the first release,
+  which nested it, never opened the enlarged view on a click.
 - **The page mirrors the fastaitoken layout**: title, description and a variability
   disclaimer; tabs `All groups` plus one per group with its run count; a thin 96-slot
   success/failure strip per group (clicking a slot opens that run); the latest 20 runs
   newest-first with model, local date/time, duration and output tokens; failed runs show
   their error. The selected group is a validated `?group=` search param.
+- **Each group's drawings are one horizontal row**, not a wrapping grid: the shared
+  `components/ui/carousel` (Embla) with `dragFree` and `containScroll: 'trimSnaps'`, so the
+  row drags by mouse or touch, scrolls with arrow keys, and shows previous/next buttons only
+  while the row can move that way. A grid stacked 20 cards per group into five rows, pushing
+  the next group far down; one row per group keeps all three groups on screen to compare.
+  Each card is `flex-basis: min(80%, 22rem)`, inline (`PELICAN_CARD_STYLE`): on a phone the
+  next card peeks in, and the row adds no Tailwind class to the stylesheet every console
+  page loads (`/keys` had 131 bytes of first-load room).
 - **The model is per group and per run**, not one for the page: `data.json` gives each
   group its `model` and each run the model it asked for. The header names the group's model
   and each card its run's, so 福利's 6.1 drawings are never labelled 6.2.
@@ -72,12 +83,16 @@ slugs and newlines, and accepts a 32-character slug. `readPelicanFile` returns
 The web tests cover the strip maths (96 slots, right-aligned, dropping the oldest, all-empty
 without runs; latest 20 newest-first), seconds formatting (`92.9s`, `-`), the empty page,
 two group sections with 25 runs summarised as "20 of the last 25 runs succeeded", 20 cards,
-the dialog opening from a card, and the tab click writing `?group=` through the router.
+the dialog opening from a card, and the tab click writing `?group=` through the router. The
+page test's layout mock drops non-slot children like the real layout, so a dialog nested
+inside `SectionPageLayout` fails the dialog test.
 
 ## Costs
 
 Each visible card costs one request of 5–60 KB; the query cache and the 200px margin keep
-that bounded to what the customer scrolls past. `data.json` is re-polled every five
+that bounded to what the customer scrolls past. The row clips its overflow, so a card off to
+the side fetches only once it is dragged into view; the margin applies vertically only.
+`data.json` is re-polled every five
 minutes, so a fresh run appears without a reload. Serving as `text/plain` means the file
 can never be used as a same-origin page even if someone links it, at the price of a
 `text/plain` response instead of `text/html` for direct inspection.

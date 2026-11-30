@@ -17,6 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 
+import type { CSSProperties } from 'react'
+
 import type { PelicanRun } from '../types'
 
 /** Slots in the success strip: two days of half-hourly runs. */
@@ -24,6 +26,15 @@ export const PELICAN_STRIP_SLOTS = 96
 
 /** How many of the newest runs a group shows as cards. */
 export const PELICAN_LATEST_RUNS = 20
+
+/**
+ * Width of one card in a group's row: most of a phone screen, so the next card
+ * peeks in, and at most 22rem on wider screens. Inline, so the row adds no
+ * classes to the stylesheet every console page loads.
+ */
+export const PELICAN_CARD_STYLE: CSSProperties = {
+  flexBasis: 'min(80%, 22rem)',
+}
 
 /** Newest run first, limited to the latest window. */
 export function latestRuns(runs: PelicanRun[]): PelicanRun[] {

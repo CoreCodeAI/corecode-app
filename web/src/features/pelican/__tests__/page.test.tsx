@@ -25,7 +25,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react'
-import type { ReactNode } from 'react'
+import { Children, isValidElement, type ReactNode } from 'react'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import { Pelican } from '..'
@@ -35,21 +35,60 @@ import type { PelicanData, PelicanRun } from '../types'
 const navigate = vi.fn()
 let searchParams: { group?: string } = {}
 
+// jsdom has no IntersectionObserver; the drawing row's carousel needs one.
+// Every observed element reports itself in view, so cards load their artwork.
+class IntersectionObserverMock {
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+  observe(target: Element) {
+    queueMicrotask(() =>
+      this.callback(
+        [
+          {
+            target,
+            isIntersecting: true,
+            intersectionRatio: 1,
+          } as unknown as IntersectionObserverEntry,
+        ],
+        this as unknown as IntersectionObserver
+      )
+    )
+  }
+  unobserve() {}
+  disconnect() {}
+  takeRecords() {
+    return []
+  }
+}
+vi.stubGlobal('IntersectionObserver', IntersectionObserverMock)
+
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useSearch: () => searchParams,
 }))
 
-vi.mock('@/components/layout', () => ({
-  SectionPageLayout: Object.assign(
-    (props: { children: ReactNode }) => <div>{props.children}</div>,
-    {
-      Title: (props: { children: ReactNode }) => <h1>{props.children}</h1>,
-      Actions: (props: { children: ReactNode }) => <div>{props.children}</div>,
-      Content: (props: { children: ReactNode }) => <div>{props.children}</div>,
-    }
-  ),
-}))
+// Like the real layout, render only the slot children and drop anything else.
+vi.mock('@/components/layout', () => {
+  const Title = (props: { children: ReactNode }) => <h1>{props.children}</h1>
+  const Actions = (props: { children: ReactNode }) => (
+    <div>{props.children}</div>
+  )
+  const Content = (props: { children: ReactNode }) => (
+    <div>{props.children}</div>
+  )
+  const slots = new Set<unknown>([Title, Actions, Content])
+  return {
+    SectionPageLayout: Object.assign(
+      (props: { children: ReactNode }) => (
+        <div>
+          {Children.toArray(props.children).filter(
+            (node) => isValidElement(node) && slots.has(node.type)
+          )}
+        </div>
+      ),
+      { Title, Actions, Content }
+    ),
+  }
+})
 
 vi.mock('@/components/dialog', () => ({
   Dialog: (props: {
