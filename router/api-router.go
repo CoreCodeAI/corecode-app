@@ -64,6 +64,11 @@ func SetApiRouter(router *gin.Engine) {
 			feedbackAdminRoute.GET("/open-count", controller.GetOpenFeedbackCount)
 			feedbackAdminRoute.PATCH("/:id", controller.UpdateFeedback)
 		}
+		pelicanRoute := apiRouter.Group("/pelican", middleware.DisableCache(), middleware.UserAuth())
+		{
+			pelicanRoute.GET("", controller.GetPelican)
+			pelicanRoute.GET("/runs/:slug/:file", controller.GetPelicanRun)
+		}
 		apiRouter.GET("/invoice/epay/notify", controller.InvoiceEpayNotify)
 		apiRouter.POST("/invoice/epay/notify", anonymousRequestBodyLimit, controller.InvoiceEpayNotify)
 		invoiceRoute := apiRouter.Group("/invoice", middleware.DisableCache(), middleware.UserAuth())
