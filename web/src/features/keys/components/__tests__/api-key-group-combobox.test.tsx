@@ -248,7 +248,7 @@ describe('API key group combobox Auto effect', () => {
 describe('API key group combobox trigger width', () => {
   test('lets the trigger shrink so a long description truncates inside the drawer', () => {
     const description =
-      'DeepSeek 官方 API，0.6 倍率：deepseek-flash 峰谷计价（工作日 9–12、14–18 点为峰时，其余时段半价），deepseek-v4.1-flash 与 deepseek-v4-pro 为固定价'
+      'DeepSeek 官方 API，0.7 倍率：deepseek-flash 峰谷计价（工作日 9–12、14–18 点为峰时，其余时段半价），deepseek-v4.1-flash 与 deepseek-v4-pro 为固定价'
     render(
       <Harness
         initialValue='deepseek'
@@ -258,7 +258,7 @@ describe('API key group combobox trigger width', () => {
             value: 'deepseek',
             label: 'DeepSeek（官Key）',
             desc: description,
-            ratio: 0.6,
+            ratio: 0.7,
           },
         ]}
       />

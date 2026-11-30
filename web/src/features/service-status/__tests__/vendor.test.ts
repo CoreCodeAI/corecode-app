@@ -27,23 +27,28 @@ const GROUPS = [
   { name: 'GPT', model: 'gpt-6.1-sol' },
   { name: 'Grok', model: 'grok-4.7' },
   { name: 'DeepSeek（官Key）', model: 'deepseek-flash' },
+  { name: 'GLM（官Key）', model: 'glm-5.3' },
   { name: 'GPT生图1-4K', model: 'gpt-image-2.5-sunburst' },
   { name: 'Seedance视频', model: 'seedance-2.5-720p-fixed' },
   { name: 'GPT 福利', model: 'gpt-6.1-sol' },
 ]
 
 describe('vendorCounts', () => {
-  it('counts the live groups by vendor: Claude, GPT, Grok, DeepSeek, Seedance', () => {
+  it('counts the live groups by vendor: Claude, GPT, Grok, DeepSeek, Zhipu, Seedance', () => {
     expect(vendorCounts(GROUPS).map((item) => [item.key, item.count])).toEqual([
       ['Anthropic', 2],
       ['OpenAI', 4],
       ['xAI', 1],
       ['DeepSeek', 1],
+      ['Zhipu', 1],
       ['ByteDance', 1],
     ])
     expect(
       vendorCounts(GROUPS).find((item) => item.key === 'DeepSeek')?.icon
     ).toBe('DeepSeek.Color')
+    expect(
+      vendorCounts(GROUPS).find((item) => item.key === 'Zhipu')?.icon
+    ).toBe('Zhipu.Color')
   })
 
   it('names a group with no traffic by its own name', () => {
@@ -63,10 +68,11 @@ describe('vendorCounts', () => {
 })
 
 describe('sortGroupsByVendor', () => {
-  it('orders Claude, GPT, Grok, DeepSeek, Seedance, then unknown, keeping order within a vendor', () => {
+  it('orders Claude, GPT, Grok, DeepSeek, Zhipu, Seedance, then unknown, keeping order within a vendor', () => {
     const shuffled = [
       { name: '神秘分组', model: null },
       { name: 'Seedance视频', model: 'seedance-2.5-720p-fixed' },
+      { name: 'GLM（官Key）', model: 'glm-5.3' },
       { name: 'DeepSeek（官Key）', model: null },
       { name: 'GPT', model: 'gpt-6.1-sol' },
       { name: 'Grok', model: 'grok-4.7' },
@@ -81,6 +87,7 @@ describe('sortGroupsByVendor', () => {
       'GPT 福利',
       'Grok',
       'DeepSeek（官Key）',
+      'GLM（官Key）',
       'Seedance视频',
       '神秘分组',
     ])

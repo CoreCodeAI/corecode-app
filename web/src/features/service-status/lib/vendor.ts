@@ -46,11 +46,18 @@ export function groupVendorKey(
 }
 
 /**
- * The page lists vendors in this order: Claude, GPT, Grok, DeepSeek, then
- * Seedance.
+ * The page lists vendors in this order: Claude, GPT, Grok, DeepSeek, Zhipu,
+ * then Seedance.
  * Other known vendors follow, and groups of no known vendor come last.
  */
-const VENDOR_ORDER = ['Anthropic', 'OpenAI', 'xAI', 'DeepSeek', 'ByteDance']
+const VENDOR_ORDER = [
+  'Anthropic',
+  'OpenAI',
+  'xAI',
+  'DeepSeek',
+  'Zhipu',
+  'ByteDance',
+]
 
 function vendorRank(key: string): number {
   if (!key) return VENDOR_ORDER.length + 1
