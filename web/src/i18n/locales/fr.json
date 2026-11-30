@@ -10243,7 +10243,11 @@
     "Every large customer has a persona block": "Tous les gros clients ont un bloc persona",
     "Spend of {{floor}} and up, with no persona block.": "Dépense de {{floor}} et plus, sans bloc persona.",
     "Each customer with a persona block in the admin remark, grouped by the sector the block names. Customers whose block names no sector count as unidentified. Spend is the 30 days that end at the page’s end, in yuan.": "Chaque client avec un bloc persona dans la note d'administration, regroupé par le secteur indiqué dans le bloc. Les clients sans secteur sont comptés comme non identifiés. La dépense couvre les 30 jours qui se terminent à la fin de la page, en yuans.",
-    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "Trié par dépense sur les 30 jours qui se terminent à la fin de la page. La note est le texte saisi avant le bloc ; les étiquettes sont le reste du bloc."
+    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "Trié par dépense sur les 30 jours qui se terminent à la fin de la page. La note est le texte saisi avant le bloc ; les étiquettes sont le reste du bloc.",
+    "Where sign-ups first came from": "D'où viennent les premières inscriptions",
+    "Paid amount": "Montant payé",
+    "Direct": "Accès direct",
+    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "La utm source de la visite d'arrivée, ou le site qui l'a envoyée. Les comptes créés avant cette mesure apparaissent comme inconnus ; une première visite sans l'un ni l'autre est directe."
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

@@ -10243,7 +10243,11 @@
     "Every large customer has a persona block": "모든 대형 고객에 페르소나 블록이 있습니다",
     "Spend of {{floor}} and up, with no persona block.": "사용액 {{floor}} 이상이며 페르소나 블록이 없는 고객.",
     "Each customer with a persona block in the admin remark, grouped by the sector the block names. Customers whose block names no sector count as unidentified. Spend is the 30 days that end at the page’s end, in yuan.": "관리자 메모에 페르소나 블록이 있는 고객을 블록에 적힌 업종별로 묶었습니다. 업종이 없는 고객은 미식별로 집계합니다. 사용액은 페이지 종료 시점까지의 30일이며 위안 단위입니다.",
-    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "페이지 종료 시점까지 30일 사용액순입니다. 메모는 블록 앞의 사람이 적은 메모이고, 태그는 블록의 나머지 내용입니다."
+    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "페이지 종료 시점까지 30일 사용액순입니다. 메모는 블록 앞의 사람이 적은 메모이고, 태그는 블록의 나머지 내용입니다.",
+    "Where sign-ups first came from": "가입자가 처음 어디서 왔는지",
+    "Paid amount": "결제 금액",
+    "Direct": "직접 방문",
+    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "처음 도착한 방문의 utm source 또는 그 방문을 보낸 사이트입니다. 측정 시작 전에 만든 계정은 알 수 없음으로 표시됩니다. 둘 다 없는 첫 방문은 직접 방문입니다."
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

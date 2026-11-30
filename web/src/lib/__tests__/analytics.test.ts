@@ -67,6 +67,7 @@ describe('trackSignUp', () => {
     expect(gtag).toHaveBeenCalledTimes(1)
     expect(gtag).toHaveBeenCalledWith('event', 'sign_up', {
       method: 'magic_link',
+      first_source: 'direct',
     })
   })
 
@@ -96,6 +97,7 @@ describe('trackPurchases', () => {
       transaction_id: 'T1',
       value: 9.9,
       currency: 'CNY',
+      first_source: 'direct',
     })
   })
 

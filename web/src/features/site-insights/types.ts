@@ -1102,11 +1102,22 @@ export type PayerActivity = {
   top: (UserRef & { quota_usd: number })[] | null
 }
 
+/** One acquisition channel: the utm source, the referrer host, direct or unknown. */
+export type AcquisitionRow = {
+  channel: string
+  registered: number
+  paid: number
+  paid_amount: number
+  consumption_usd: number
+}
+
 export type GrowthInsights = {
   /** Where the logs begin, unix seconds; see LogsSince. */
   logs_since?: number | null
   funnel: FunnelRow
   by_source: FunnelRow[] | null
+  /** First-touch channels of the range's sign-ups; absent before the server's release. */
+  acquisition?: AcquisitionRow[] | null
   by_invite: FunnelRow[]
   daily: { day: number; registered: number; activated: number; paid: number }[]
   subscription_buyers: number

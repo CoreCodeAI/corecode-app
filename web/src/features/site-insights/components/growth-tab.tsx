@@ -49,6 +49,7 @@ import {
 } from '../lib'
 import { previousDayPartial, usePartialDays } from '../partial-days'
 import type {
+  AcquisitionRow,
   ActivityInsights,
   BusinessInsights,
   CustomerInsights,
@@ -111,6 +112,47 @@ export function GrowthTab(props: {
   const partialDay = usePartialDays('growth')
   const verdict = useGrowthVerdict(props.data, props.previous, props.range)
   const label = useSignupMethodLabel()
+  const channelLabel = (channel: string) => {
+    if (channel === 'direct') return t('Direct')
+    if (channel === 'unknown') return t('Unknown')
+    return channel
+  }
+  const acquisitionColumns = [
+    {
+      key: 'channel',
+      label: t('Channel'),
+      render: (row: AcquisitionRow) => channelLabel(row.channel),
+    },
+    {
+      key: 'reg',
+      label: t('Registered'),
+      align: 'right' as const,
+      render: (row: AcquisitionRow) => fmt.num(row.registered),
+    },
+    {
+      key: 'paid',
+      label: t('Has paid'),
+      align: 'right' as const,
+      render: (row: AcquisitionRow) => (
+        <CountRate
+          count={fmt.num(row.paid)}
+          rate={rate(row.paid, row.registered)}
+        />
+      ),
+    },
+    {
+      key: 'amount',
+      label: t('Paid amount'),
+      align: 'right' as const,
+      render: (row: AcquisitionRow) => fmt.cny(row.paid_amount),
+    },
+    {
+      key: 'consumption',
+      label: t('Consumption'),
+      align: 'right' as const,
+      render: (row: AcquisitionRow) => fmt.usd(row.consumption_usd),
+    },
+  ]
   const hours = useHourAxis()
   const defs = useInsightsDefinitions()
   const data = props.data
@@ -507,6 +549,23 @@ export function GrowthTab(props: {
           />
         </Panel>
       </div>
+      {data?.acquisition && (
+        <Panel
+          title={t('Where sign-ups first came from')}
+          help={t(
+            'The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.'
+          )}
+          error={viewError}
+        >
+          <SimpleTable
+            rows={data.acquisition}
+            rowKey={(row) => row.channel}
+            empty={t('No sign-ups in this range')}
+            columns={acquisitionColumns}
+            state={tableState(props.sources?.view, data.acquisition)}
+          />
+        </Panel>
+      )}
       <ReferralPanel
         data={props.business}
         previous={props.businessPrevious}

@@ -412,6 +412,7 @@ func migrateDB() error {
 		&InsightExperienceHour{},
 		&UpstreamCost{},
 		&UpstreamBillDay{},
+		&UserAcquisition{},
 	)
 	if err != nil {
 		return err

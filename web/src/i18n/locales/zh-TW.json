@@ -10243,7 +10243,11 @@
     "Every large customer has a persona block": "大客戶都有畫像區塊",
     "Spend of {{floor}} and up, with no persona block.": "消費 {{floor}} 及以上且沒有畫像區塊。",
     "Each customer with a persona block in the admin remark, grouped by the sector the block names. Customers whose block names no sector count as unidentified. Spend is the 30 days that end at the page’s end, in yuan.": "管理員備註中帶有畫像區塊的每位客戶，按畫像區塊所寫的行業分組。畫像區塊未寫行業的客戶計入未識別。消費為截至頁面結束時間的 30 天，以元計。",
-    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "按截至頁面結束時間的 30 天消費排序。備註是畫像區塊之前的人工備註，標籤是畫像區塊中的其餘內容。"
+    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "按截至頁面結束時間的 30 天消費排序。備註是畫像區塊之前的人工備註，標籤是畫像區塊中的其餘內容。",
+    "Where sign-ups first came from": "註冊使用者最初從哪裡來",
+    "Paid amount": "實付金額",
+    "Direct": "直接訪問",
+    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "首次落地造訪的 utm source，或帶來這次造訪的網站。開始統計前建立的帳號記為未知；兩者都沒有的首次造訪記為直接造訪。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

@@ -244,6 +244,7 @@ func registerMagicLinkUser(c *gin.Context, email string, aff string) (*model.Use
 		Status:      common.UserStatusEnabled,
 	}
 	inviterId := model.InviterIdForAffCode(aff)
+	cleanUser.Acquisition = firstTouchAcquisition(c)
 	if err := cleanUser.Insert(inviterId); err != nil {
 		return nil, err
 	}

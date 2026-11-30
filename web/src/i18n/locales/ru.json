@@ -10243,7 +10243,11 @@
     "Every large customer has a persona block": "У всех крупных клиентов есть блок персоны",
     "Spend of {{floor}} and up, with no persona block.": "Расход от {{floor}} и выше без блока персоны.",
     "Each customer with a persona block in the admin remark, grouped by the sector the block names. Customers whose block names no sector count as unidentified. Spend is the 30 days that end at the page’s end, in yuan.": "Каждый клиент с блоком персоны в административной заметке, сгруппированный по отрасли, указанной в блоке. Клиенты без отрасли учитываются как «Не определено». Расход — за 30 дней, заканчивающихся в конце страницы, в юанях.",
-    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "Сортировка по расходу за 30 дней, заканчивающихся в конце страницы. Заметка — ручная пометка перед блоком; теги — остальная часть блока."
+    "Sorted by spend over the 30 days that end at the page’s end. The remark is the human note before the block; tags are the rest of the block.": "Сортировка по расходу за 30 дней, заканчивающихся в конце страницы. Заметка — ручная пометка перед блоком; теги — остальная часть блока.",
+    "Where sign-ups first came from": "Откуда впервые пришли регистрации",
+    "Paid amount": "Сумма оплаты",
+    "Direct": "Прямой заход",
+    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "utm source первого визита или сайт, который на него привёл. Аккаунты, созданные до начала измерения, показаны как неизвестные; первый визит без того и другого — прямой."
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"
