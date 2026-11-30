@@ -521,7 +521,8 @@ describe('capacity on the pool’s own terms', () => {
         data={data}
         vendor='all'
         range={{
-          start: now - 30 * 86400 + 2400,
+          // 30 days back falls 40 minutes into an hour; the range starts on it.
+          start: now - 30 * 86400 - 2400,
           end: now,
           days: 30,
           hourly: false,

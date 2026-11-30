@@ -104,50 +104,81 @@ const DAY_SECONDS = 86400
 export type InsightsRangeInfo = {
   start: number
   end: number
+  /** The preset: TODAY_DAYS reads today, any other count that many days back. */
   days: number
   /** days <= HOURLY_MAX_DAYS: series are drawn per hour. */
   hourly: boolean
 }
+
+/**
+ * The preset that reads today, from the viewer's midnight to now, against
+ * yesterday up to the same time.
+ */
+export const TODAY_DAYS = 1
 
 /** The top of the UTC hour a unix time falls in. */
 export function hourStart(unix: number): number {
   return Math.floor(unix / HOUR_SECONDS) * HOUR_SECONDS
 }
 
+/** The viewer's offset from UTC at a unix time, in seconds east. */
+export function localOffset(unix: number): number {
+  return -new Date(unix * 1000).getTimezoneOffset() * 60
+}
+
 /**
- * Where a range of days ending at now starts: the top of the hour it starts
- * in, so "24 hours" is the same span on every tab. That hour counts whole,
- * and the range's hours run from it to the hour now is in.
+ * Where a range ending at now starts. Today starts at the viewer's midnight,
+ * offset seconds east of UTC. A range of days starts that many days back, at
+ * the top of the hour it falls in, so "7 days" is the same span on every tab;
+ * that hour counts whole, and the range's hours run from it to the hour now
+ * is in.
  */
-export function rangeStart(now: number, days: number): number {
+export function rangeStart(
+  now: number,
+  days: number,
+  offset = localOffset(now)
+): number {
+  if (days === TODAY_DAYS) {
+    const midnight =
+      Math.floor((now + offset) / DAY_SECONDS) * DAY_SECONDS - offset
+    return hourStart(midnight)
+  }
   return hourStart(now - days * DAY_SECONDS)
 }
 
 /**
- * A range's length in seconds, whole days. The previous period has the same
- * length, so it is not range.end - range.start, which runs past the days by
- * the part of the hour the range starts in.
+ * How far back the previous period of a range lies, in seconds: whole days,
+ * so an hour lines up with the same hour of the previous period. Today's
+ * previous period is yesterday, one day back.
  */
 export function rangeSpan(range: Pick<InsightsRangeInfo, 'days'>): number {
   return range.days * DAY_SECONDS
 }
 
 /** The hours a range's series hold: its first hour through the one now is in. */
-export function rangeHours(range: Pick<InsightsRangeInfo, 'days'>): number {
-  return range.days * 24 + 1
+export function rangeHours(
+  range: Pick<InsightsRangeInfo, 'start' | 'end'>
+): number {
+  return Math.floor((range.end - range.start) / HOUR_SECONDS) + 1
 }
 
 /**
- * The previous period of a range, as query bounds: the same span, ending
- * where the range starts, so the two share no hour.
+ * The previous period of a range, as query bounds, rangeSpan back. A range
+ * of days ends it where the range starts, so the two share no hour; today
+ * ends it at the same time yesterday, so a part of a day compares with the
+ * same part of the day before.
  */
 export function previousRange(
-  range: Pick<InsightsRangeInfo, 'start' | 'days'>
+  range: Pick<InsightsRangeInfo, 'start' | 'end' | 'days'>
 ): {
   start_time: number
   end_time: number
 } {
-  return { start_time: range.start - rangeSpan(range), end_time: range.start }
+  const span = rangeSpan(range)
+  return {
+    start_time: range.start - span,
+    end_time: Math.min(range.start, range.end - span),
+  }
 }
 
 /**

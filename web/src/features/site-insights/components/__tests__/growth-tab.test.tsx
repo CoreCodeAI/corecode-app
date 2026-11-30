@@ -179,14 +179,20 @@ describe('growth analysis', () => {
     expect(busiestHour(rows, T0 + 2 * H + 600, (row) => row.value)?.hour).toBe(
       T0 + H
     )
-    // The previous period is the same whole span, ending where this one starts.
+    // A range of days ends its previous period where it starts; today ends it
+    // at the same time yesterday.
     expect(rangeSpan({ days: 1 })).toBe(D)
     expect(
-      previousWindow({ start: T0, end: T0 + D + 120, days: 1, hourly: false })
-    ).toEqual({
-      start: T0 - D,
-      end: T0,
-    })
+      previousWindow({
+        start: T0,
+        end: T0 + 2 * D + 120,
+        days: 2,
+        hourly: true,
+      })
+    ).toEqual({ start: T0 - 2 * D, end: T0 })
+    expect(
+      previousWindow({ start: T0, end: T0 + 5 * H, days: 1, hourly: true })
+    ).toEqual({ start: T0 - D, end: T0 + 5 * H - D })
     expect(
       perActiveUser({ quota_usd: 30, active_users: 3 } as ActivityInsights)
     ).toBe(10)
