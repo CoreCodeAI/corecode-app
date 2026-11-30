@@ -61,6 +61,7 @@ import {
   readPoolRefresh,
   sourceState,
   STALE_VIEW_SECONDS,
+  TODAY_DAYS,
   useInsightsFormat,
   writePoolRefresh,
   type InsightsRangeInfo,
@@ -197,8 +198,8 @@ export function SiteInsights() {
   }, [])
   const behind = clock - now > STALE_VIEW_SECONDS
   const [poolRefresh, setPoolRefresh] = useState(readPoolRefresh)
-  // Every range starts on the hour it starts in, so a span is the same on
-  // every tab and the previous period ends exactly where this one starts.
+  // A range of days starts on the hour it starts in, so a span is the same on
+  // every tab; today starts at the viewer's midnight.
   const range: InsightsRangeInfo = {
     start: rangeStart(now, days),
     end: now,
@@ -263,6 +264,7 @@ export function SiteInsights() {
   const previousQuery = (view: InsightsView, filtered = true) => {
     const range = previousRange({
       start: rangeStart(now, viewDays(view)),
+      end: now,
       days: viewDays(view),
     })
     const only = filterOf(view, filtered)
@@ -472,7 +474,7 @@ export function SiteInsights() {
     business: t('Revenue & growth'),
   }
   const presetLabel = (preset: number) =>
-    preset === 1 ? t('24 hours') : t('{{count}} days', { count: preset })
+    preset === TODAY_DAYS ? t('Today') : t('{{count}} days', { count: preset })
   const refreshLabel = (seconds: number) => {
     if (seconds === 0) return t('Off')
     if (seconds < 60) return t('Every {{count}} seconds', { count: seconds })

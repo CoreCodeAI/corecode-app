@@ -23,7 +23,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { closedHours, contributions, type Contribution } from './analysis'
 import {
   MIN_COHORT,
-  rangeSpan,
+  previousRange,
   type InsightsRangeInfo,
   type SourceState,
 } from './lib'
@@ -153,7 +153,8 @@ export function previousWindow(range: InsightsRangeInfo): {
   start: number
   end: number
 } {
-  return { start: range.start - rangeSpan(range), end: range.start }
+  const previous = previousRange(range)
+  return { start: previous.start_time, end: previous.end_time }
 }
 
 /** How many customers the server lists in top_users. */
