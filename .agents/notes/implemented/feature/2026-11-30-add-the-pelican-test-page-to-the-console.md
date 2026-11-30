@@ -52,14 +52,18 @@ user. The page needed the artwork without ever giving model output the console's
   success/failure strip per group (clicking a slot opens that run); the latest 20 runs
   newest-first with model, local date/time, duration and output tokens; failed runs show
   their error. The selected group is a validated `?group=` search param.
-- **Each group's drawings are one horizontal row**, not a wrapping grid: the shared
-  `components/ui/carousel` (Embla) with `dragFree` and `containScroll: 'trimSnaps'`, so the
-  row drags by mouse or touch, scrolls with arrow keys, and shows previous/next buttons only
-  while the row can move that way. A grid stacked 20 cards per group into five rows, pushing
-  the next group far down; one row per group keeps all three groups on screen to compare.
-  Each card is `flex-basis: min(80%, 22rem)`, inline (`PELICAN_CARD_STYLE`): on a phone the
-  next card peeks in, and the row adds no Tailwind class to the stylesheet every console
-  page loads (`/keys` had 131 bytes of first-load room).
+- **Each group's drawings are one horizontal row**, not a wrapping grid: a native
+  `overflow-x: auto` row, so trackpads, touch, shift+wheel and arrow keys (the row is
+  focusable) scroll it, and `hooks/use-drag-scroll.ts` adds mouse dragging. A mouse press
+  becomes a drag after 5px and then does not open the card it started on. There are no
+  previous/next buttons. A grid stacked 20 cards per group into five rows, pushing the next
+  group far down; one row per group keeps all three groups on screen to compare. The first
+  row was the shared Embla carousel; it ignores trackpad and wheel scrolling, so on a Mac the
+  row only moved by clicking its buttons or dragging, which felt like a click-through
+  gallery rather than a row.
+  Each card is `flex-basis: min(80%, 22rem)`, inline (`PELICAN_CARD_STYLE`), and so is the
+  row's style: on a phone the next card peeks in, and the row adds no Tailwind class to the
+  stylesheet every console page loads (`/keys` had 131 bytes of first-load room).
 - **The model is per group and per run**, not one for the page: `data.json` gives each
   group its `model` and each run the model it asked for. The header names the group's model
   and each card its run's, so 福利's 6.1 drawings are never labelled 6.2.

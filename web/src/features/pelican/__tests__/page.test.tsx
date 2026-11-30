@@ -35,32 +35,6 @@ import type { PelicanData, PelicanRun } from '../types'
 const navigate = vi.fn()
 let searchParams: { group?: string } = {}
 
-// jsdom has no IntersectionObserver; the drawing row's carousel needs one.
-// Every observed element reports itself in view, so cards load their artwork.
-class IntersectionObserverMock {
-  constructor(private readonly callback: IntersectionObserverCallback) {}
-  observe(target: Element) {
-    queueMicrotask(() =>
-      this.callback(
-        [
-          {
-            target,
-            isIntersecting: true,
-            intersectionRatio: 1,
-          } as unknown as IntersectionObserverEntry,
-        ],
-        this as unknown as IntersectionObserver
-      )
-    )
-  }
-  unobserve() {}
-  disconnect() {}
-  takeRecords() {
-    return []
-  }
-}
-vi.stubGlobal('IntersectionObserver', IntersectionObserverMock)
-
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => navigate,
   useSearch: () => searchParams,
