@@ -472,7 +472,7 @@
     "GPT 福利：GPT-6.1 / GPT-6 / GPT-5.6 系列，0.5 倍率。可用性不稳定，缓存命中率稍低，适合不赶时间的任务": "GPT Эконом: модели GPT-6.1 / GPT-6 / GPT-5.6 с множителем 0.5x. Доступность нестабильна, попадание в кэш немного ниже; для задач, которые могут подождать",
     "Codex 全模型（自带 ultrafast，不额外计费，满血不降智）禁止蒸馏 图形标记,破甲等": "Все модели Codex на уровне ultrafast без доплаты, полная версия без деградации. Запрещены дистилляция, графическая маркировка и джейлбрейк",
     "DeepSeek 官方 API，0.7 倍率：deepseek-flash 峰谷计价（工作日 9–12、14–18 点为峰时，其余时段半价），deepseek-v4.1-flash 与 deepseek-v4-pro 为固定价": "Официальный API DeepSeek, множитель 0.7x: у deepseek-flash пиковые и внепиковые цены (пик — в будни 9–12 и 14–18, в остальное время вдвое дешевле); у deepseek-v4.1-flash и deepseek-v4-pro цена фиксированная",
-    "智谱 GLM 官方 API，0.7 倍率：glm-5.3、glm-5.3-flash 为智谱官网价 7 折，另有 glm-5.3-flashx、glm-5.3-prime；支持 Chat Completions": "Официальный API Zhipu GLM, множитель 0.7x: glm-5.3 и glm-5.3-flash — 70% официальной цены Zhipu, также доступны glm-5.3-flashx и glm-5.3-prime; поддерживается Chat Completions",
+    "智谱 GLM 官方 API，0.7 倍率：glm-5.3、glm-5.3-flash、glm-5.3-flashx 为智谱官网价 7 折，另有 glm-5.3-prime；支持 Chat Completions": "Официальный API Zhipu GLM, множитель 0.7x: glm-5.3, glm-5.3-flash и glm-5.3-flashx — 70% официальной цены Zhipu, также доступна glm-5.3-prime; поддерживается Chat Completions",
     "GPT生图1-4K \n1K：0.16\n2K：0.32\n4K：0.48": "GPT Изображения 1–4K\n1K: 0.16\n2K: 0.32\n4K: 0.48",
     "仅限 Codex CLI / IDE 插件 / 桌面端 App 使用": "Только Codex CLI, расширение для IDE и десктопное приложение",
     "Grok 号池：grok-4.5 / 4.6 / 4.7，兼容 OpenAI 接口": "Пул Grok: grok-4.5 / 4.6 / 4.7, совместим с OpenAI API",
