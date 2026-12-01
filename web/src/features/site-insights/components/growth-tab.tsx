@@ -115,6 +115,7 @@ export function GrowthTab(props: {
   const channelLabel = (channel: string) => {
     if (channel === 'direct') return t('Direct')
     if (channel === 'unknown') return t('Unknown')
+    if (channel === 'referral') return t('Referral')
     return channel
   }
   const acquisitionColumns = [
@@ -553,7 +554,7 @@ export function GrowthTab(props: {
         <Panel
           title={t('Where sign-ups first came from')}
           help={t(
-            'The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.'
+            'The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.'
           )}
           error={viewError}
         >

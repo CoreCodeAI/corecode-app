@@ -143,28 +143,48 @@ func recordUserAcquisition(user *User) {
 }
 
 const (
-	// AcquisitionChannelUnknown is the channel of a user created before the
-	// cc_ft cookie existed, or whose cookie could not be read.
+	// AcquisitionChannelUnknown is the channel of a user with no first touch
+	// and no inviter: created before the cc_ft cookie existed, or whose cookie
+	// could not be read.
 	AcquisitionChannelUnknown = "unknown"
 	// AcquisitionChannelDirect is the channel of a first touch with neither a
-	// utm source nor an external referrer.
+	// utm source nor an external referrer, and no inviter.
 	AcquisitionChannelDirect = "direct"
+	// AcquisitionChannelReferral is the channel of a user an ordinary inviter,
+	// not a promotion channel, brought, when nothing else names a source.
+	AcquisitionChannelReferral = "referral"
 )
 
-// AcquisitionChannel is the reporting channel of a first touch: the utm source
-// when present, else a group for a known referrer host, else direct. A nil row
-// is unknown. The mapping lives here only, for every caller.
-func AcquisitionChannel(row *UserAcquisition) string {
-	if row == nil {
+// AcquisitionChannel is the reporting channel of a user, in this order: the
+// utm source of the first touch; the invite code of the promotion channel that
+// invited the user (channelCode, empty when the inviter is not one); a group
+// for the touch's referrer host; referral when an ordinary inviter brought the
+// user; else direct, or unknown with no touch. The invite code comes before the
+// referrer because desktop apps and chat clients send no referrer, and lets a
+// user from before the cookie report its channel. A utm source and an invite
+// code with the same name share a row. The mapping lives here only.
+func AcquisitionChannel(touch *UserAcquisition, channelCode string, invited bool) string {
+	if touch != nil {
+		if source := strings.ToLower(strings.TrimSpace(touch.Source)); source != "" {
+			return source
+		}
+	}
+	if code := strings.ToLower(strings.TrimSpace(channelCode)); code != "" {
+		return code
+	}
+	if touch != nil {
+		if host := strings.ToLower(strings.TrimSpace(touch.ReferrerHost)); host != "" {
+			return referrerChannel(host)
+		}
+	}
+	switch {
+	case invited:
+		return AcquisitionChannelReferral
+	case touch == nil:
 		return AcquisitionChannelUnknown
+	default:
+		return AcquisitionChannelDirect
 	}
-	if source := strings.ToLower(strings.TrimSpace(row.Source)); source != "" {
-		return source
-	}
-	if host := strings.ToLower(strings.TrimSpace(row.ReferrerHost)); host != "" {
-		return referrerChannel(host)
-	}
-	return AcquisitionChannelDirect
 }
 
 func referrerChannel(host string) string {
@@ -226,4 +246,29 @@ func readUserAcquisitionsByID(ids []int) (map[int]UserAcquisition, error) {
 		}
 	}
 	return rows, nil
+}
+
+// readPromotionChannelCodes maps each of the given inviters that is a
+// promotion channel (an affiliate with a tier) to its invite code. A deleted
+// channel's account still names the channel its invitees came through.
+func readPromotionChannelCodes(inviterIDs []int) (map[int]string, error) {
+	codes := make(map[int]string)
+	for chunk := range slices.Chunk(inviterIDs, sharedAddressChunk) {
+		var found []struct {
+			UserId  int
+			AffCode string
+		}
+		err := DB.Table("affiliates").
+			Select("affiliates.user_id, users.aff_code").
+			Joins("JOIN users ON users.id = affiliates.user_id").
+			Where("affiliates.tier <> ? AND affiliates.user_id IN ?", "", chunk).
+			Scan(&found).Error
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range found {
+			codes[row.UserId] = row.AffCode
+		}
+	}
+	return codes, nil
 }

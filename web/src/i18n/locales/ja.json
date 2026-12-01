@@ -10249,7 +10249,7 @@
     "Where sign-ups first came from": "登録ユーザーの最初の流入元",
     "Paid amount": "支払額",
     "Direct": "直接アクセス",
-    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "最初に着地した訪問の utm source、またはその訪問元のサイト。計測開始前に作成されたアカウントは不明として表示されます。どちらもない初回訪問は直接アクセスです。",
+    "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.": "最初に着地した訪問の utm source。なければアカウントを招待したプロモーションチャネルの招待コード、それもなければ訪問元のサイト。その他の招待ユーザーは紹介、計測開始前に作成されたアカウントは不明として表示されます。いずれもない初回訪問は直接アクセスです。",
     "Pelican Test": "ペリカンテスト",
     "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.": "各グループのモデルが同じプロンプトを定期的に描くので、作品を見比べてモデルを比較できます。",
     "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.": "同じモデルでも毎回描き方が異なります。ペリカンの脚が欠けていたり、車輪が回らなかったりします。比較する前にいくつかの作品を見てください。",
@@ -10269,7 +10269,8 @@
     "Finish reason": "終了理由",
     "File size": "ファイルサイズ",
     "No artwork was saved for this run.": "この実行の作品は保存されていません。",
-    "Started at": "開始日時"
+    "Started at": "開始日時",
+    "Referral": "紹介"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

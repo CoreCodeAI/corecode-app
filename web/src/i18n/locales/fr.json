@@ -10249,7 +10249,7 @@
     "Where sign-ups first came from": "D'où viennent les premières inscriptions",
     "Paid amount": "Montant payé",
     "Direct": "Accès direct",
-    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "La utm source de la visite d'arrivée, ou le site qui l'a envoyée. Les comptes créés avant cette mesure apparaissent comme inconnus ; une première visite sans l'un ni l'autre est directe.",
+    "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.": "La utm source de la visite d'arrivée, sinon le code d'invitation du canal promotionnel qui a invité le compte, sinon le site qui a envoyé la visite. Les autres invités apparaissent comme parrainage ; les comptes créés avant cette mesure apparaissent comme inconnus ; une première visite sans aucun de ces éléments est directe.",
     "Pelican Test": "Test du pélican",
     "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.": "Le modèle de chaque groupe dessine la même consigne selon un calendrier, ce qui permet de comparer les modèles en regardant les œuvres.",
     "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.": "Un même modèle dessine différemment à chaque fois : un pélican peut avoir une patte manquante ou des roues qui ne tournent pas. Regardez plusieurs œuvres avant de comparer.",
@@ -10269,7 +10269,8 @@
     "Finish reason": "Motif de fin",
     "File size": "Taille du fichier",
     "No artwork was saved for this run.": "Aucune œuvre n'a été enregistrée pour cet essai.",
-    "Started at": "Commencé à"
+    "Started at": "Commencé à",
+    "Referral": "Parrainage"
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

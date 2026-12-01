@@ -10249,7 +10249,7 @@
     "Where sign-ups first came from": "Откуда впервые пришли регистрации",
     "Paid amount": "Сумма оплаты",
     "Direct": "Прямой заход",
-    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "utm source первого визита или сайт, который на него привёл. Аккаунты, созданные до начала измерения, показаны как неизвестные; первый визит без того и другого — прямой.",
+    "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.": "utm source первого визита, иначе код приглашения рекламного канала, пригласившего аккаунт, иначе сайт, который привёл визит. Остальные приглашённые показаны как приглашения; аккаунты, созданные до начала измерения, — как неизвестные; первый визит без всего этого — прямой.",
     "Pelican Test": "Тест с пеликаном",
     "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.": "Модель каждой группы рисует один и тот же запрос по расписанию, поэтому модели можно сравнивать по рисункам.",
     "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.": "Одна и та же модель каждый раз рисует по-разному: у пеликана может отсутствовать лапа или не крутиться колёса. Посмотрите несколько рисунков, прежде чем сравнивать.",
@@ -10269,7 +10269,8 @@
     "Finish reason": "Причина завершения",
     "File size": "Размер файла",
     "No artwork was saved for this run.": "Для этого запуска рисунок не сохранён.",
-    "Started at": "Начало"
+    "Started at": "Начало",
+    "Referral": "Приглашение"
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

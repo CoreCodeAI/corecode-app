@@ -1102,7 +1102,7 @@ export type PayerActivity = {
   top: (UserRef & { quota_usd: number })[] | null
 }
 
-/** One acquisition channel: the utm source, the referrer host, direct or unknown. */
+/** One acquisition channel: the utm source, a promotion channel's invite code, the referrer host, referral, direct or unknown. */
 export type AcquisitionRow = {
   channel: string
   registered: number

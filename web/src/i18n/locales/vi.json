@@ -10249,7 +10249,7 @@
     "Where sign-ups first came from": "Người đăng ký đến từ đâu lần đầu",
     "Paid amount": "Số tiền đã trả",
     "Direct": "Truy cập trực tiếp",
-    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "utm source của lượt truy cập đầu tiên, hoặc trang đã gửi lượt đó. Tài khoản tạo trước khi đo lường này hiển thị là không rõ; lượt đầu không có cả hai là truy cập trực tiếp.",
+    "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.": "utm source của lượt truy cập đầu tiên, nếu không có thì là mã mời của kênh quảng bá đã mời tài khoản, nếu vẫn không có thì là trang đã gửi lượt truy cập. Những người được mời khác hiển thị là giới thiệu; tài khoản tạo trước khi đo lường này hiển thị là không rõ; lượt đầu không có điều nào ở trên là truy cập trực tiếp.",
     "Pelican Test": "Bài kiểm tra chim bồ nông",
     "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.": "Mô hình của mỗi nhóm vẽ cùng một câu lệnh theo lịch, nên bạn có thể so sánh các mô hình bằng cách xem tác phẩm.",
     "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.": "Cùng một mô hình vẽ khác nhau mỗi lần: chim bồ nông có thể thiếu chân hoặc bánh xe không quay. Hãy xem nhiều tác phẩm trước khi so sánh.",
@@ -10269,7 +10269,8 @@
     "Finish reason": "Lý do kết thúc",
     "File size": "Kích thước tệp",
     "No artwork was saved for this run.": "Không có tác phẩm nào được lưu cho lần chạy này.",
-    "Started at": "Bắt đầu lúc"
+    "Started at": "Bắt đầu lúc",
+    "Referral": "Giới thiệu"
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"
