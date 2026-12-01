@@ -76,7 +76,9 @@ export function isPerCallBilling(modelPrice?: number): boolean {
 
 // The range a call returns is reused for this long, so the requests a route
 // loader prefetches and the ones the page then sends carry the same
-// timestamps (lib/http-client.ts prefetchGet matches by URL).
+// timestamps (lib/http-client.ts prefetchGet matches by URL). On a page load
+// of the logs, index.html picks the first range and fetches with it
+// (lib/boot-requests.ts).
 const DEFAULT_TIME_RANGE_REUSE_MS = 10_000
 let lastDefaultTimeRange: { at: number; start: number; end: number } | null =
   null
@@ -86,7 +88,7 @@ let lastDefaultTimeRange: { at: number; start: number; end: number } | null =
  */
 export function getDefaultTimeRange(): { start: Date; end: Date } {
   const now = new Date()
-  const last = lastDefaultTimeRange
+  const last = lastDefaultTimeRange ?? window.__bootRequests?.timeRange
   if (
     last &&
     now.getTime() >= last.at &&

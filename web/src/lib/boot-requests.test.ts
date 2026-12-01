@@ -27,6 +27,13 @@ import { getUptimeStatus } from '@/features/dashboard/api'
 import { prefetchOverviewPage } from '@/features/dashboard/lib/prefetch-overview'
 import { getFeedbackUnreadCount } from '@/features/feedback/api'
 import { prefetchApiKeys } from '@/features/keys/api-keys-query'
+import { getPlanGateNotice } from '@/features/plan-gate/api'
+import { getUserLogStats } from '@/features/usage-logs/api'
+import {
+  buildApiParams,
+  fetchLogsByCategory,
+} from '@/features/usage-logs/lib/utils'
+import { prefetchWalletPage } from '@/features/wallet/lib/prefetch'
 import { api, getNotice } from '@/lib/api'
 
 // The inline script in index.html that sends the boot requests.
@@ -167,6 +174,22 @@ describe('the page data index.html fetches', () => {
     expect(network).toEqual([])
   })
 
+  // The sidebar's balance: the daily spend, then the subscriptions.
+  const BALANCE_URLS = [
+    expect.stringMatching(/^\/api\/data\/self\?/),
+    '/api/subscription/self',
+  ]
+
+  // A phone: no sidebar until it is opened, and 20 log rows a page.
+  function usePhone() {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(max-width: 640px)' || query === '(max-width: 767px)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  }
+
   test.each([
     ['the default page size', undefined],
     ['the stored page size', '50'],
@@ -179,15 +202,98 @@ describe('the page data index.html fetches', () => {
 
     expect(prefetchedUrls()).toEqual([
       `/api/token/?p=1&size=${stored ?? 20}`,
+      ...BALANCE_URLS,
       ...HEADER_URLS,
     ])
     expect(dataRequests()).toEqual([])
     expect(network).toEqual([])
   })
 
+  test('leaves the sidebar balance out on a phone', () => {
+    usePhone()
+    runBootScript('/keys')
+    expect(prefetchedUrls()).toEqual(['/api/token/?p=1&size=20', ...HEADER_URLS])
+  })
+
   test('asks only for the header data on the keys page with search parameters', () => {
     runBootScript('/keys?page=2')
     expect(prefetchedUrls()).toEqual(HEADER_URLS)
+  })
+
+  test('serves the wallet', async () => {
+    usePhone()
+    runBootScript('/wallet')
+    // The loader's requests go out only for URLs index.html did not fetch.
+    prefetchWalletPage(new QueryClient())
+    await getPlanGateNotice()
+
+    expect(prefetchedUrls()).toHaveLength(9)
+    expect(prefetchedUrls()).toEqual(expect.arrayContaining(BALANCE_URLS))
+    expect(dataRequests()).toEqual([])
+    expect(network).toEqual([])
+  })
+
+  test('serves one URL to every panel until a request changes data', async () => {
+    runBootScript('/keys')
+    // The sidebar's balance, then the page's own subscription panel.
+    const first = await api.get('/api/subscription/self')
+    const second = await api.get('/api/subscription/self')
+    expect(second.data).toEqual(first.data)
+    expect(network).toEqual([])
+
+    await api.post('/api/token/', {})
+    await api.get('/api/subscription/self')
+    expect(network).toEqual(['/api/token/', '/api/subscription/self'])
+  })
+
+  describe('the usage logs', () => {
+    const pageLoad = new Date(2026, 11, 1, 14, 23, 16, 900)
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // Later on each run, so no range an earlier test picked is reused.
+      pageLoad.setTime(pageLoad.getTime() + 60_000)
+      vi.setSystemTime(pageLoad)
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    // What UsageLogsTable and CommonLogsStats request on their first render,
+    // a second and a half after the script ran.
+    async function loadLogs(pageSize: number) {
+      vi.setSystemTime(pageLoad.getTime() + 1500)
+      const params = { searchParams: {}, columnFilters: [], isAdmin: false }
+      await fetchLogsByCategory({
+        ...params,
+        logCategory: 'common',
+        page: 1,
+        pageSize,
+      })
+      await getUserLogStats(buildApiParams({ ...params, page: 1, pageSize: 1 }))
+    }
+
+    test.each([
+      ['a desktop', false, undefined, 100],
+      ['a phone', true, undefined, 20],
+      ['the stored page size', false, '50', 50],
+    ])('serves the table and its totals on %s', async (_, phone, stored, rows) => {
+      if (phone) usePhone()
+      if (stored) localStorage.setItem('page-size', stored)
+      runBootScript('/usage-logs/common')
+      await loadLogs(rows)
+
+      expect(prefetchedUrls()).toHaveLength(phone ? 4 : 6)
+      expect(prefetchedUrls()[0]).toContain(`page_size=${rows}&`)
+      expect(dataRequests()).toEqual([])
+      expect(network).toEqual([])
+    })
+
+    test('asks only for the header data with search parameters', () => {
+      runBootScript('/usage-logs/common?page=2')
+      expect(prefetchedUrls()).toEqual(HEADER_URLS)
+    })
   })
 
   test('sends the sign-in check without prefetch', () => {

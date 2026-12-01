@@ -27,14 +27,21 @@ const (
 )
 
 // bootPrefetchPaths are the routes a refresh may serve: the first data of the
-// overview, the keys page and the console header. Each is a read of the
-// signed-in user's own data that the returned access token could make itself.
+// overview, the keys page, the wallet, the usage logs, the sidebar's balance and
+// the console header. Each is a read of the signed-in user's own data, or of
+// what any signed-in user may read, that the returned access token could make
+// itself.
 var bootPrefetchPaths = []string{
 	"/api/data/self",
 	"/api/log/self",
+	"/api/log/self/stat",
 	"/api/token/",
 	"/api/perf-metrics/summary",
 	"/api/subscription/self",
+	"/api/subscription/self/plan-gate",
+	"/api/subscription/plans",
+	"/api/user/topup/info",
+	"/api/affiliate/self",
 	"/api/uptime/status",
 	"/api/feedback/self/unread",
 	"/api/notice",

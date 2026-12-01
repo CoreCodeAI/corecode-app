@@ -74,42 +74,82 @@
             boot.setup = send('/api/setup?t=' + Date.now())
           }
           var hint = /(^|; *)new_api_has_session=/.test(document.cookie)
-          // The first data of the overview and the keys page, and the
-          // console header's notice and feedback count. Each URL must equal
-          // the one the page requests: prefetchCustomerOverview (with
-          // dailySpendRange), the balance card's subscriptions, the uptime
-          // panel, prefetchApiKeys, getNotice and getFeedbackUnreadCount
+          // The first data of the overview, the keys page, the wallet and the
+          // usage logs, the sidebar's balance, and the console header's notice
+          // and feedback count. Each URL must equal the one the page
+          // requests: prefetchCustomerOverview (with dailySpendRange), the
+          // balance card's subscriptions, the uptime panel, prefetchApiKeys,
+          // prefetchWalletPage, usePlanGateNotice, prefetchCommonLogsPage
+          // (with getDefaultTimeRange), getNotice and getFeedbackUnreadCount
           // (src/lib/boot-requests.test.ts checks them).
           var page = path.replace(/[/]+$/, '')
           var urls = []
+          var add = function (url) {
+            if (urls.indexOf(url) < 0) urls.push(url)
+          }
           if (hint && page !== '/sign-in') {
+            var now = new Date()
+            var today = new Date(now.getTime())
+            today.setHours(0, 0, 0, 0)
+            var spendStart = new Date(today.getTime())
+            spendStart.setDate(spendStart.getDate() - 13)
+            var dayEnd = new Date(now.getTime())
+            dayEnd.setHours(23, 59, 59, 999)
+            // The sidebar's balance reads the daily spend (useDailySpend) and
+            // the subscriptions (useBalanceStatus). A phone shows the sidebar
+            // only as a sheet, which mounts once it is opened.
+            var balance = [
+              '/api/data/self?start_timestamp=' +
+                Math.floor(spendStart.getTime() / 1000) +
+                '&end_timestamp=' +
+                Math.floor(dayEnd.getTime() / 1000) +
+                '&default_time=hour',
+              '/api/subscription/self',
+            ]
+            var stored = 0
+            try {
+              stored = parseInt(localStorage.getItem('page-size'), 10) || 0
+            } catch (e) {}
             if (page === '/dashboard' || page === '/dashboard/overview') {
-              var start = new Date()
-              start.setHours(0, 0, 0, 0)
-              start.setDate(start.getDate() - 13)
-              var end = new Date()
-              end.setHours(23, 59, 59, 999)
-              urls = [
-                '/api/data/self?start_timestamp=' +
-                  Math.floor(start.getTime() / 1000) +
-                  '&end_timestamp=' +
-                  Math.floor(end.getTime() / 1000) +
-                  '&default_time=hour',
-                '/api/log/self?p=1&page_size=100&type=2',
-                '/api/token/?p=1&size=50',
-                '/api/perf-metrics/summary?hours=24',
-                '/api/subscription/self',
-                '/api/uptime/status',
-              ]
+              add(balance[0])
+              add('/api/log/self?p=1&page_size=100&type=2')
+              add('/api/token/?p=1&size=50')
+              add('/api/perf-metrics/summary?hours=24')
+              add(balance[1])
+              add('/api/uptime/status')
             } else if (page === '/keys' && !location.search) {
-              var size = 20
-              try {
-                var stored = parseInt(localStorage.getItem('page-size'), 10)
-                if (stored > 0) size = stored
-              } catch (e) {}
-              urls = ['/api/token/?p=1&size=' + size]
+              add('/api/token/?p=1&size=' + (stored > 0 ? stored : 20))
+            } else if (page === '/wallet') {
+              // The wallet's own panels read both balance requests too.
+              add('/api/user/topup/info')
+              add('/api/subscription/plans')
+              add('/api/log/self?p=1&page_size=5&type=1')
+              add('/api/affiliate/self')
+              add('/api/subscription/self/plan-gate')
+              balance.forEach(add)
+            } else if (page === '/usage-logs/common' && !location.search) {
+              // Today until an hour from now. The page reuses this range
+              // (getDefaultTimeRange), so its requests carry these timestamps.
+              var range = (boot.timeRange = {
+                at: now.getTime(),
+                start: today.getTime(),
+                end: now.getTime() + 3600 * 1000,
+              })
+              var span =
+                '&start_timestamp=' +
+                Math.floor(range.start / 1000) +
+                '&end_timestamp=' +
+                Math.floor(range.end / 1000)
+              var phone = matchMedia('(max-width: 640px)').matches
+              var rows = stored > 0 ? stored : phone ? 20 : 100
+              add('/api/log/self?p=1&page_size=' + rows + span)
+              add('/api/log/self/stat?p=1&page_size=1' + span)
             }
-            urls.push('/api/notice', '/api/feedback/self/unread')
+            if (urls.length && !matchMedia('(max-width: 767px)').matches) {
+              balance.forEach(add)
+            }
+            add('/api/notice')
+            add('/api/feedback/self/unread')
           }
           if (hint || path === '/sign-in') {
             var refresh = (boot.refresh = send(
