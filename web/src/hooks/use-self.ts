@@ -57,7 +57,9 @@ function pollWhileVisible() {
 
 /**
  * The live user. Refetches on window focus and every minute while the tab is
- * visible; each result lands in the auth store.
+ * visible; each result lands in the auth store. It starts from the store's
+ * user, which the sign-in or the page load's auth refresh returned, so the
+ * console does not request the same user again right after it loads.
  */
 export function useSelf() {
   const signedIn = useAuthStore((state) => state.auth.user !== null)
@@ -65,6 +67,8 @@ export function useSelf() {
     queryKey: SELF_QUERY_KEY,
     queryFn: fetchSelf,
     enabled: signedIn,
+    initialData: () => useAuthStore.getState().auth.user ?? undefined,
+    initialDataUpdatedAt: () => useAuthStore.getState().auth.userUpdatedAt,
     staleTime: SELF_STALE_MS,
     refetchOnWindowFocus: true,
     refetchInterval: pollWhileVisible,

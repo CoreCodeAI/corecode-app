@@ -14,34 +14,44 @@ import (
 	"gorm.io/gorm"
 )
 
-func RefreshAuth(c *gin.Context) {
-	setAuthNoStore(c)
-	rawRefreshToken, err := c.Cookie(service.RefreshCookieName)
-	if err != nil || rawRefreshToken == "" {
-		service.ClearRefreshCookie(c)
-		writeAuthSessionError(c, service.ErrRefreshTokenInvalid)
-		return
-	}
-	bundle, user, err := service.RefreshLoginSession(rawRefreshToken, c.GetHeader("X-Auth-Session"), c.ClientIP(), c.Request.UserAgent())
-	if err != nil {
-		if errors.Is(err, service.ErrRefreshTokenInvalid) || errors.Is(err, service.ErrLoginSessionRevoked) {
+// RefreshAuth rotates the refresh cookie and returns a new access token. The
+// body may name GET requests for prefetch (auth_boot_prefetch.go), served
+// through handler with that token.
+func RefreshAuth(handler http.Handler) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		setAuthNoStore(c)
+		rawRefreshToken, err := c.Cookie(service.RefreshCookieName)
+		if err != nil || rawRefreshToken == "" {
 			service.ClearRefreshCookie(c)
+			writeAuthSessionError(c, service.ErrRefreshTokenInvalid)
+			return
 		}
-		writeAuthSessionError(c, err)
-		return
+		prefetchURLs := readBootPrefetchURLs(c)
+		bundle, user, err := service.RefreshLoginSession(rawRefreshToken, c.GetHeader("X-Auth-Session"), c.ClientIP(), c.Request.UserAgent())
+		if err != nil {
+			if errors.Is(err, service.ErrRefreshTokenInvalid) || errors.Is(err, service.ErrLoginSessionRevoked) {
+				service.ClearRefreshCookie(c)
+			}
+			writeAuthSessionError(c, err)
+			return
+		}
+		service.WriteRefreshCookie(c, bundle.RefreshToken)
+		response := gin.H{
+			"success": true,
+			"message": "",
+			"data": gin.H{
+				"access_token":      bundle.AccessToken,
+				"token_type":        bundle.TokenType,
+				"access_expires_at": bundle.AccessExpiresAt,
+				"user":              buildSelfUserData(user),
+				"session":           bundle.Session,
+			},
+		}
+		if len(prefetchURLs) > 0 {
+			response["prefetch"] = serveBootPrefetch(c, handler, bundle.AccessToken, prefetchURLs)
+		}
+		c.JSON(http.StatusOK, response)
 	}
-	service.WriteRefreshCookie(c, bundle.RefreshToken)
-	c.JSON(http.StatusOK, gin.H{
-		"success": true,
-		"message": "",
-		"data": gin.H{
-			"access_token":      bundle.AccessToken,
-			"token_type":        bundle.TokenType,
-			"access_expires_at": bundle.AccessExpiresAt,
-			"user":              buildSelfUserData(user),
-			"session":           bundle.Session,
-		},
-	})
 }
 
 func AuthLogout(c *gin.Context) {

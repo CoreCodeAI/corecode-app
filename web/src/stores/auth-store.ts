@@ -90,6 +90,8 @@ export interface PendingLoginVerification {
 interface AuthState {
   auth: {
     user: AuthUser | null
+    /** When the server last returned `user` (Date.now()); 0 for none. */
+    userUpdatedAt: number
     accessToken: string | null
     accessExpiresAt: number | null
     session: LoginSession | null
@@ -108,6 +110,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>()((set) => ({
   auth: {
     user: null,
+    userUpdatedAt: 0,
     accessToken: null,
     accessExpiresAt: null,
     session: null,
@@ -119,6 +122,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
         auth: {
           ...state.auth,
           user: bundle.user,
+          userUpdatedAt: Date.now(),
           accessToken: bundle.access_token,
           accessExpiresAt: bundle.access_expires_at,
           session: bundle.session,
@@ -132,6 +136,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
         auth: {
           ...state.auth,
           user,
+          userUpdatedAt: user ? Date.now() : 0,
           pendingLoginVerification:
             state.auth.user?.id === user?.id
               ? state.auth.pendingLoginVerification
@@ -154,6 +159,7 @@ export const useAuthStore = create<AuthState>()((set) => ({
         auth: {
           ...state.auth,
           user: null,
+          userUpdatedAt: 0,
           accessToken: null,
           accessExpiresAt: null,
           session: null,

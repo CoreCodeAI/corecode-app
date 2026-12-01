@@ -20,6 +20,7 @@ import { Outlet, useRouterState } from '@tanstack/react-router'
 import { motion, useReducedMotion, type Variants } from 'motion/react'
 import type { ReactNode } from 'react'
 
+import { hasNavigated } from '@/lib/first-navigation'
 import {
   CARD_ITEM_VARIANTS,
   CARD_STAGGER_VARIANTS,
@@ -45,7 +46,7 @@ export function PageTransition(props: PageTransitionProps) {
 
   return (
     <motion.div
-      initial={MOTION_VARIANTS.pageEnter.initial}
+      initial={hasNavigated() && MOTION_VARIANTS.pageEnter.initial}
       animate={MOTION_VARIANTS.pageEnter.animate}
       transition={MOTION_TRANSITION.default}
       className={props.className}
@@ -78,7 +79,7 @@ export function AnimatedOutlet() {
   return (
     <motion.div
       key={routeKey}
-      initial={MOTION_VARIANTS.pageEnter.initial}
+      initial={hasNavigated() && MOTION_VARIANTS.pageEnter.initial}
       animate={MOTION_VARIANTS.pageEnter.animate}
       transition={MOTION_TRANSITION.fast}
       className='flex min-h-0 flex-1 flex-col'
@@ -104,7 +105,7 @@ export function StaggerContainer(props: StaggerContainerProps) {
   return (
     <motion.div
       variants={props.variants ?? STAGGER_VARIANTS}
-      initial='initial'
+      initial={hasNavigated() && 'initial'}
       animate='animate'
       className={props.className}
     >
@@ -140,7 +141,7 @@ export function TableStaggerContainer(props: StaggerContainerProps) {
   return (
     <motion.tbody
       variants={TABLE_STAGGER_VARIANTS}
-      initial='initial'
+      initial={hasNavigated() && 'initial'}
       animate='animate'
       className={props.className}
     >
@@ -167,7 +168,7 @@ export function CardStaggerContainer(props: StaggerContainerProps) {
   return (
     <motion.div
       variants={CARD_STAGGER_VARIANTS}
-      initial='initial'
+      initial={hasNavigated() && 'initial'}
       animate='animate'
       className={props.className}
     >
@@ -199,7 +200,7 @@ export function FadeIn(props: FadeInProps) {
 
   return (
     <motion.div
-      initial={MOTION_VARIANTS.fadeIn.initial}
+      initial={hasNavigated() && MOTION_VARIANTS.fadeIn.initial}
       animate={MOTION_VARIANTS.fadeIn.animate}
       transition={{
         ...MOTION_TRANSITION.default,
