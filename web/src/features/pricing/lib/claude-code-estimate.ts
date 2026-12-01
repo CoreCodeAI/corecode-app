@@ -28,7 +28,7 @@ import type { PricingModel } from '../types'
 import { splitBillingExprAndRequestRules } from './billing-expr'
 import { compileBillingExpression } from './billing-expression/parser'
 import { evaluateBillingExpression } from './billing-expression/runtime'
-import type { TokenVariable } from './billing-expression/types'
+import { TOKEN_VARIABLES, type TokenVariable } from './billing-expression/types'
 import { isDynamicPricingModel, isTaskUsagePricingModel } from './dynamic-price'
 import { getDisplayGroupRatio } from './model-helpers'
 import { getTokenPricePerMillion } from './price'
@@ -79,15 +79,10 @@ export function expressionTurnCost(
   )
   const compiled = compileBillingExpression(billingExpr)
   if (compiled.status !== 'ready') return null
-  // The runtime needs a value for every variable the expression reads.
+  // The runtime needs a value for every variable the expression reads, such
+  // as the audio input price `ai` of a Gemini expression.
   const normalized: Partial<Record<TokenVariable, number>> = {
-    p: 0,
-    c: 0,
-    len: 0,
-    cr: 0,
-    cc: 0,
-    cc1h: 0,
-    cc12h: 0,
+    ...Object.fromEntries(TOKEN_VARIABLES.map((variable) => [variable, 0])),
     ...tokens,
   }
   for (const variable of ['cr', 'cc', 'cc1h', 'cc12h'] as const) {
