@@ -112,6 +112,27 @@ func (info *RelayInfo) ensureBuiltInTools() {
 	}
 }
 
+// DeclareBuiltInTools records the hosted tools a Responses request declares, so
+// per-call billing resolves the same tool-price keys the relay does. Every path
+// that builds a Responses request declares its tools; a declaration never
+// overwrites a count already observed for the tool.
+func (info *RelayInfo) DeclareBuiltInTools(tools []map[string]any) {
+	if info == nil || len(tools) == 0 {
+		return
+	}
+	info.ensureBuiltInTools()
+	for _, tool := range tools {
+		toolType := common.Interface2String(tool["type"])
+		if _, ok := info.ResponsesUsageInfo.BuiltInTools[toolType]; ok {
+			continue
+		}
+		info.ResponsesUsageInfo.BuiltInTools[toolType] = &BuildInToolInfo{
+			ToolName:  toolType,
+			CallCount: 0,
+		}
+	}
+}
+
 func resolveWebSearchToolName(tools map[string]*BuildInToolInfo) string {
 	if _, ok := tools[dto.BuildInToolWebSearchPreview]; ok {
 		return dto.BuildInToolWebSearchPreview

@@ -40,8 +40,7 @@ func (a *ResponsesUsageAccumulator) Observe(event *dto.ResponsesStreamResponse, 
 	}
 	a.started = true
 	ObserveResponsesOutcome(a.info, event)
-	switch event.Type {
-	case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
+	if IsResponsesTerminalEvent(event.Type) {
 		if event.Response != nil {
 			ApplyResponsesUsage(a.usage, event.Response.Usage)
 			if a.outputText.Len() == 0 {
@@ -65,24 +64,50 @@ func (a *ResponsesUsageAccumulator) Observe(event *dto.ResponsesStreamResponse, 
 		}
 		a.imageCounter.Commit(a.info)
 		a.imageCommitted = true
+		return
+	}
+	switch event.Type {
 	case "response.output_text.delta", "response.function_call_arguments.delta",
 		"response.reasoning_summary_text.delta", "response.reasoning_text.delta", "response.refusal.delta":
 		// Every delta kind here is generated output that upstream bills as
 		// output tokens, so all of them feed the missing-usage estimate.
 		a.outputText.WriteString(event.Delta)
 	case dto.ResponsesOutputTypeItemDone:
-		if event.Item == nil {
+		if CountResponsesBillableToolCall(a.info, event.Item) {
 			return
 		}
-		switch event.Item.Type {
-		case dto.BuildInCallWebSearchCall, dto.BuildInCallFileSearchCall, dto.BuildInCallFunctionCall:
-			a.info.CountBillableToolCall(event.Item.Type, event.Item.Name)
-		case dto.ResponsesOutputTypeImageGenerationCall:
-			if !a.imageCommitted {
-				a.imageCounter.Observe(event.Item, event.OutputIndex)
-			}
+		if event.Item != nil && event.Item.Type == dto.ResponsesOutputTypeImageGenerationCall && !a.imageCommitted {
+			a.imageCounter.Observe(event.Item, event.OutputIndex)
 		}
 	}
+}
+
+// IsResponsesTerminalEvent reports whether an event type closes the Responses
+// turn with its cumulative usage and vendor tool counts.
+func IsResponsesTerminalEvent(eventType string) bool {
+	switch eventType {
+	case "response.completed", "response.done", "response.failed", "response.incomplete", "response.cancelled", "response.canceled":
+		return true
+	}
+	return false
+}
+
+// CountResponsesBillableToolCall records one hosted tool invocation item the
+// way the native Responses relay does, and reports whether the item was one.
+// Image-generation items are settled by their own counter instead.
+func CountResponsesBillableToolCall(info *relaycommon.RelayInfo, item *dto.ResponsesOutput) bool {
+	if info == nil || item == nil {
+		return false
+	}
+	switch item.Type {
+	case dto.BuildInCallWebSearchCall, dto.BuildInCallFileSearchCall:
+		info.CountBillableToolCall(item.Type, "")
+	case dto.BuildInCallFunctionCall:
+		info.CountBillableToolCall(item.Type, item.Name)
+	default:
+		return false
+	}
+	return true
 }
 
 func (a *ResponsesUsageAccumulator) Finish() *dto.Usage {
