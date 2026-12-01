@@ -37,18 +37,26 @@ func matchAnyModelPattern(patterns []string, model string) bool {
 	return false
 }
 
-func ShouldChatCompletionsUseResponsesPolicy(policy model_setting.ChatCompletionsToResponsesPolicy, channelID int, channelType int, model string) bool {
+// ShouldChatCompletionsUseResponsesPolicy decides whether one request is
+// relayed through Responses. webSearch reports whether the request asks for
+// hosted web search: ModelPatterns converts either way, while
+// WebSearchModelPatterns converts only such requests.
+func ShouldChatCompletionsUseResponsesPolicy(policy model_setting.ChatCompletionsToResponsesPolicy, channelID int, channelType int, model string, webSearch bool) bool {
 	if !policy.IsChannelEnabled(channelID, channelType) {
 		return false
 	}
-	return matchAnyModelPattern(policy.ModelPatterns, model)
+	if matchAnyModelPattern(policy.ModelPatterns, model) {
+		return true
+	}
+	return webSearch && matchAnyModelPattern(policy.WebSearchModelPatterns, model)
 }
 
-func ShouldChatCompletionsUseResponsesGlobal(channelID int, channelType int, model string) bool {
+func ShouldChatCompletionsUseResponsesGlobal(channelID int, channelType int, model string, webSearch bool) bool {
 	return ShouldChatCompletionsUseResponsesPolicy(
 		model_setting.GetGlobalSettings().ChatCompletionsToResponsesPolicy,
 		channelID,
 		channelType,
 		model,
+		webSearch,
 	)
 }

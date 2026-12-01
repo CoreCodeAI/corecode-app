@@ -51,6 +51,12 @@ func OaiResponsesToChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		return nil, types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
 	}
 
+	// Count hosted tool calls exactly as the native Responses relay does,
+	// once the response is known to reach the client.
+	for i := range responsesResp.Output {
+		service.CountResponsesBillableToolCall(info, &responsesResp.Output[i])
+	}
+	info.ApplyVendorToolUsage(body)
 	service.IOCopyBytesGracefully(c, resp, responseBody)
 	return usage, nil
 }
@@ -66,6 +72,10 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 	accumulator := relayconvert.NewResponsesBufferedAccumulator()
 	var finalResponse *dto.OpenAIResponsesResponse
 	var streamErr *types.NewAPIError
+	// Tool calls and vendor counts are applied only once the buffered
+	// response is ready to be written, so an aborted read bills nothing.
+	var pendingToolCalls []dto.ResponsesOutput
+	var pendingVendorUsage string
 
 	scanner := helper.NewStreamScanner(resp.Body)
 	scanner.Split(bufio.ScanLines)
@@ -93,6 +103,14 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 			info.ObserveResponseModel(streamResp.Response.Model)
 		}
 		service.ObserveResponsesOutcome(info, &streamResp)
+		if streamResp.Type == dto.ResponsesOutputTypeItemDone && streamResp.Item != nil {
+			pendingToolCalls = append(pendingToolCalls, *streamResp.Item)
+		}
+		if service.IsResponsesTerminalEvent(streamResp.Type) {
+			// Vendor counts are cumulative on the terminal event and replace
+			// the item counts below.
+			pendingVendorUsage = data
+		}
 		accumulator.ProcessEvent(&streamResp)
 		switch streamResp.Type {
 		case "response.completed", "response.done", "response.incomplete":
@@ -143,6 +161,10 @@ func OaiResponsesToChatBufferedStreamHandler(c *gin.Context, info *relaycommon.R
 		return nil, types.NewOpenAIError(err, types.ErrorCodeJsonMarshalFailed, http.StatusInternalServerError)
 	}
 
+	for i := range pendingToolCalls {
+		service.CountResponsesBillableToolCall(info, &pendingToolCalls[i])
+	}
+	info.ApplyVendorToolUsage([]byte(pendingVendorUsage))
 	service.IOCopyBytesGracefully(c, resp, responseBody)
 	return usage, nil
 }
@@ -278,6 +300,14 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 
 		if streamResp.Response != nil {
 			info.ObserveResponseModel(streamResp.Response.Model)
+		}
+		// Count hosted tool calls once per item, as the native Responses
+		// accumulator does; vendor counts on the terminal event replace them.
+		if streamResp.Type == dto.ResponsesOutputTypeItemDone {
+			service.CountResponsesBillableToolCall(info, streamResp.Item)
+		}
+		if service.IsResponsesTerminalEvent(streamResp.Type) {
+			info.ApplyVendorToolUsage([]byte(data))
 		}
 		if streamResp.Type == "response.error" || streamResp.Type == "response.failed" {
 			upstreamFailed = true

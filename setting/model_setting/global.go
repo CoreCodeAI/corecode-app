@@ -16,6 +16,11 @@ type ChatCompletionsToResponsesPolicy struct {
 	ChannelIDs    []int    `json:"channel_ids,omitempty"`
 	ChannelTypes  []int    `json:"channel_types,omitempty"`
 	ModelPatterns []string `json:"model_patterns,omitempty"`
+	// WebSearchModelPatterns narrows a conversion on these channels to Chat
+	// Completions requests that ask for hosted web search
+	// (web_search_options present). ModelPatterns still converts every
+	// request for a matching model.
+	WebSearchModelPatterns []string `json:"web_search_model_patterns,omitempty"`
 }
 
 func (p ChatCompletionsToResponsesPolicy) IsChannelEnabled(channelID int, channelType int) bool {

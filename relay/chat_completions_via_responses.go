@@ -115,6 +115,10 @@ func textRequestViaResponses(c *gin.Context, info *relaycommon.RelayInfo, adapto
 	if !ok {
 		return nil, types.NewError(fmt.Errorf("expected OpenAI responses request, got %T", result.Value), types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 	}
+	// The converted request declares the hosted tools, so billing resolves the
+	// same tool-price keys as the native Responses relay (web_search rather than
+	// its web_search_preview fallback).
+	info.DeclareBuiltInTools(responsesReq.GetToolsMap())
 	return relayResponsesRequest(c, info, adaptor, responsesReq, outboundApplied)
 }
 
