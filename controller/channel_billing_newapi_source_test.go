@@ -72,6 +72,32 @@ func TestOpenAICustomChannelWithoutBalanceSourceKeepsTheSubscriptionRead(t *test
 	assert.Equal(t, []string{"/v1/dashboard/billing/subscription", "/v1/dashboard/billing/usage"}, paths)
 }
 
+func TestOpenAICustomChannelOnAnUnlimitedNewAPIKeyReadsTheAccountQuota(t *testing.T) {
+	setupSub2APIBalanceTest(t)
+	var paths []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		paths = append(paths, r.URL.Path)
+		switch r.URL.Path {
+		case "/v1/dashboard/billing/subscription":
+			_, _ = w.Write([]byte(`{"hard_limit_usd":100000000,"has_payment_method":true}`))
+		case "/api/usage/token/":
+			_, _ = w.Write([]byte(`{"code":true,"data":{"total_available":-25393,"unlimited_quota":true,"user_quota":{"total_available":63780279}}}`))
+		case "/api/status":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"quota_per_unit":500000}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	channel := newOpenAICustomChannel(t, server.URL, "")
+	result, err := updateChannelBalance(channel)
+	require.NoError(t, err)
+	assert.InDelta(t, 63780279.0/500000, result.Balance, 1e-9)
+	assert.InDelta(t, 63780279.0/500000, channel.Balance, 1e-9)
+	assert.Equal(t, []string{"/v1/dashboard/billing/subscription", "/api/usage/token/", "/api/status"}, paths)
+}
+
 func TestNewAPIBalanceSourceKeepsTheStoredBalanceWhenTheQueryFails(t *testing.T) {
 	setupSub2APIBalanceTest(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

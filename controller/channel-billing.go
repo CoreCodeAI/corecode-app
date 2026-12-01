@@ -40,6 +40,11 @@ type OpenAISubscriptionResponse struct {
 	AccessUntil        int64   `json:"access_until"`
 }
 
+// newAPIUnlimitedHardLimitUSD is the hard limit a new-api upstream reports in
+// the subscription of a key without a quota of its own (controller/billing.go).
+// It is a placeholder, not money.
+const newAPIUnlimitedHardLimitUSD = 100000000
+
 type OpenAIUsageDailyCost struct {
 	Timestamp float64 `json:"timestamp"`
 	LineItems []struct {
@@ -733,6 +738,11 @@ func updateStandardChannelBalance(channel *model.Channel) (float64, error) {
 	err = common.Unmarshal(body, &subscription)
 	if err != nil {
 		return 0, err
+	}
+	// An unlimited new-api key has no balance of its own: read its owner's
+	// account, as for a channel whose balance_source is newapi.
+	if subscription.HardLimitUSD == newAPIUnlimitedHardLimitUSD {
+		return updateChannelNewAPIBalance(channel)
 	}
 	now := time.Now()
 	startDate := fmt.Sprintf("%s-01", now.Format("2006-01"))
