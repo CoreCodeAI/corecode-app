@@ -260,7 +260,9 @@ export function buildClientSetupSnippet(
     case 'codex-magpie': {
       // One provider for every agent: the Anthropic, Chat Completions and
       // Responses addresses, and no model list, so Magpie reads /v1/models
-      // with the key as the import link does.
+      // with the key as the import link does. With nothing picked Magpie
+      // exposes only the first 24 it lists; auto-include '*' exposes them all,
+      // and every model a later fetch adds.
       const id = getMagpieProviderId(args.providerName)
       const agent =
         target === 'magpie'
@@ -270,6 +272,7 @@ export function buildClientSetupSnippet(
         `magpie provider add ${args.providerName} anthropic=${args.baseUrl} \\`,
         `  url=${args.baseUrl}/v1 responses=${args.baseUrl}/v1 key=${args.apiKey} \\`,
         `  balance=${args.baseUrl}${MAGPIE_BALANCE_PATH} 'balance.path=${MAGPIE_BALANCE_FIELD}'`,
+        `magpie provider auto-include ${id} '*'`,
         `magpie provider test ${id}`,
         agent,
       ].join('\n')

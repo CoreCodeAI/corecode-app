@@ -94,6 +94,7 @@ describe('buildClientSetupSnippet', () => {
       'magpie provider add CoreCode anthropic=https://corecode.live \\',
       '  url=https://corecode.live/v1 responses=https://corecode.live/v1 key=sk-full-secret-key \\',
       "  balance=https://corecode.live/api/usage/token/ 'balance.path=$(data.user_quota.total_available + data.user_quota.subscription_available) / 500000'",
+      "magpie provider auto-include corecode '*'",
       'magpie provider test corecode',
     ]
     expect(buildClientSetupSnippet('magpie', args).split('\n')).toEqual([
