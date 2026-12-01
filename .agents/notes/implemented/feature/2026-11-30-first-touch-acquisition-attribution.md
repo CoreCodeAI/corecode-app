@@ -36,11 +36,22 @@ source of visits; it does not describe a GA `user_id`, so none is set.
   paths are covered without adding work inside a transaction. A missing, oversized or
   malformed cookie records nothing and never fails signup; an insert error is logged and
   swallowed.
-- **Classification at read time, in one place.** `AcquisitionChannel` maps a row to a
-  channel: the utm source, else a referrer host (`google`, `bing`, `yandex`, `baidu`,
-  `linux.do`, `v2ex.com`, `telegram`, `github.com`, `x.com`, `reddit.com`, other hosts
-  as themselves), else `direct`; a user with no row is `unknown`. Raw values stay in the
+- **Classification at read time, in one place.** `AcquisitionChannel` maps a user to a
+  channel: the utm source; else the invite code, lowercased, of the promotion channel
+  (an affiliate with a tier) that invited the user; else a referrer host (`google`,
+  `bing`, `yandex`, `baidu`, `linux.do`, `v2ex.com`, `telegram`, `github.com`, `x.com`,
+  `reddit.com`, other hosts as themselves); else `referral` for an ordinary inviter's
+  invitee; else `direct`, or `unknown` for a user with no row. Raw values stay in the
   table so the mapping can change without a migration.
+- **The channel's invite code ranks above the referrer, and reaches users from before the
+  cookie.** The first day of data had 55 of 65 sign-ups as `direct`, 22 of them carrying
+  the `magpie` or `v2ex` channel code: a desktop app or a chat client opens the link with
+  no referrer. A channel code is a deliberate tag where a referrer is incidental, so it
+  wins. Because it is read from `users.inviter_id` at query time, the about 3,750 users a
+  channel invited before `cc_ft` existed move from `unknown` to their channel with no
+  backfill write. A friend's random code is not a channel and stays below the referrer,
+  as `referral`. A channel without a tier (an inviter the operator never set up) is a
+  friend here until it gets one.
 - **Insights gain an acquisition breakdown.** `GrowthInsights.acquisition` lists, per
   channel over the range's sign-ups: registered, paid users, paid amount and
   consumption. The paid figures follow the cohort to now, like the funnel. The console
@@ -67,6 +78,13 @@ source of visits; it does not describe a GA `user_id`, so none is set.
   → ok. The signup test covers `Insert`, duplicate records, `InsertWithTx` +
   `FinishInsert`, `InsertWithTx` + `FinalizeOAuthUserCreation` and a no-cookie signup;
   the growth test expects six channels with exact paid amounts and consumption.
+- Channel codes: the same run on SQLite, MySQL 8 and Postgres 16 → ok. The growth test
+  adds a tiered `Magpie` inviter and a friend's `xPyO`, each with a cookie invitee and a
+  pre-cookie invitee, and expects `magpie` 2 and `referral` 2. On `origin/main` the same
+  test reports them as `direct` 3 and `unknown` 3. A read-only production query applying
+  the new order on 2026-12-01 left 1,712 of 5,868 users `unknown` (before, every user
+  without a cookie row was) and 21 `direct`; the largest channels were `linuxdo` 2,165,
+  `magpie` 1,370 and `referral` 378.
 - The acquisition test caught its own fixture bug: `utm_source` with 120 CJK characters
   percent-encodes to 1,197 bytes and was correctly rejected by the 1 KB limit.
 - The entry chunk grew from 38,098 to 39,248 brotli bytes (+1.15 KB) and core pages by

@@ -10249,7 +10249,7 @@
     "Where sign-ups first came from": "Where sign-ups first came from",
     "Paid amount": "Paid amount",
     "Direct": "Direct",
-    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.",
+    "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.": "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.",
     "Pelican Test": "Pelican Test",
     "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.": "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.",
     "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.": "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.",
@@ -10269,7 +10269,8 @@
     "Finish reason": "Finish reason",
     "File size": "File size",
     "No artwork was saved for this run.": "No artwork was saved for this run.",
-    "Started at": "Started at"
+    "Started at": "Started at",
+    "Referral": "Referral"
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

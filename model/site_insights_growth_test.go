@@ -235,12 +235,15 @@ func TestGrowthAcquisitionChannels(t *testing.T) {
 			const day1 = int64(1759248000)
 			r := InsightsRange{Start: day1, End: day1 + 10*86400}
 			dollar := int64(common.QuotaPerUnit)
-			signup := func(name string, usedQuota int64) *User {
-				user := registerAffiliateTestUser(t, name, "")
+			signupInvited := func(name string, usedQuota int64, inviterCode string) *User {
+				user := registerAffiliateTestUser(t, name, inviterCode)
 				require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Updates(map[string]any{
 					"created_at": day1 + 100, "request_count": 1, "used_quota": usedQuota,
 				}).Error)
 				return user
+			}
+			signup := func(name string, usedQuota int64) *User {
+				return signupInvited(name, usedQuota, "")
 			}
 			pay := func(userID int, money float64, tradeNo string) {
 				require.NoError(t, DB.Create(&TopUp{UserId: userID, Amount: int64(money), Money: money, PaymentMethod: "alipay",
@@ -249,6 +252,18 @@ func TestGrowthAcquisitionChannels(t *testing.T) {
 			touch := func(userID int, source, host string) {
 				require.NoError(t, DB.Create(&UserAcquisition{UserId: userID, Source: source, ReferrerHost: host, LandingPath: "/"}).Error)
 			}
+			// Inviters signed up now, outside the range, so only their
+			// invitees are in the cohort.
+			inviter := func(name, affCode, tier string) {
+				user := registerAffiliateTestUser(t, name, "")
+				require.NoError(t, DB.Model(&User{}).Where("id = ?", user.Id).Update("aff_code", affCode).Error)
+				if tier != "" {
+					_, err := SetAffiliate(user.Id, 10, tier, 1)
+					require.NoError(t, err)
+				}
+			}
+			inviter("magpie-channel", "Magpie", AffiliateTierRetail)
+			inviter("friend", "xPyO", "")
 
 			linux := signup("linux", dollar)
 			pay(linux.Id, 19.9, "T-linux")
@@ -265,10 +280,22 @@ func TestGrowthAcquisitionChannels(t *testing.T) {
 			touch(newsletter.Id, "newsletter", "")
 			unknown := signup("unknown", 0)
 			pay(unknown.Id, 7, "T-unknown")
+			// Through the channel's invite code: one with a cookie and no
+			// referrer, one from before the cookie existed.
+			magpieApp := signupInvited("magpie-app", dollar, "Magpie")
+			pay(magpieApp.Id, 29.9, "T-magpie")
+			touch(magpieApp.Id, "", "")
+			signupInvited("magpie-history", 0, "Magpie")
+			// Through a friend's code: one with a cookie, one from before it.
+			friendLink := signupInvited("friend-link", 0, "xPyO")
+			touch(friendLink.Id, "", "")
+			signupInvited("friend-history", 0, "xPyO")
 
 			growth, err := GetGrowthInsights(r)
 			require.NoError(t, err)
 			assert.Equal(t, []AcquisitionRow{
+				{Channel: "magpie", Registered: 2, Paid: 1, PaidAmount: 29.9, ConsumptionUSD: 1},
+				{Channel: "referral", Registered: 2},
 				{Channel: "direct", Registered: 1, Paid: 1, PaidAmount: 5, ConsumptionUSD: 0},
 				{Channel: "google", Registered: 1, Paid: 1, PaidAmount: 9.9, ConsumptionUSD: 0.5},
 				{Channel: "linux", Registered: 1, Paid: 1, PaidAmount: 19.9, ConsumptionUSD: 1},

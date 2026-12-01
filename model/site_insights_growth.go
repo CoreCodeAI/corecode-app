@@ -60,9 +60,10 @@ type GrowthInsights struct {
 	// Topups is the money paid on each day of the range, by the day the order
 	// was paid, whoever signed up on it. Additive: an older console ignores it.
 	Topups []GrowthTopupDay `json:"topups"`
-	// Acquisition groups the cohort by the first touch the cc_ft cookie
-	// carried at sign-up. Accounts from before the cookie existed, or whose
-	// cookie could not be read, are unknown.
+	// Acquisition groups the cohort by channel: the utm source the cc_ft
+	// cookie carried at sign-up, else the invite code of the promotion channel
+	// that invited the account, else the cookie's referrer. AcquisitionChannel
+	// gives the order.
 	Acquisition []AcquisitionRow `json:"acquisition"`
 }
 
@@ -126,14 +127,24 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 		return nil, err
 	}
 	ids := make([]int, 0, len(users))
+	inviterIDs := make([]int, 0, len(users))
 	for _, user := range users {
 		ids = append(ids, user.Id)
+		if user.InviterId > 0 {
+			inviterIDs = append(inviterIDs, user.InviterId)
+		}
 	}
+	slices.Sort(inviterIDs)
+	inviterIDs = slices.Compact(inviterIDs)
 	orders, err := readPaidOrders(0, 0)
 	if err != nil {
 		return nil, err
 	}
 	acquisitions, err := readUserAcquisitionsByID(ids)
+	if err != nil {
+		return nil, err
+	}
+	channelCodes, err := readPromotionChannelCodes(inviterIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -204,7 +215,7 @@ func GetGrowthInsights(r InsightsRange) (*GrowthInsights, error) {
 		if row, ok := acquisitions[user.Id]; ok {
 			touch = &row
 		}
-		channel := AcquisitionChannel(touch)
+		channel := AcquisitionChannel(touch, channelCodes[user.InviterId], user.InviterId > 0)
 		if channels[channel] == nil {
 			channels[channel] = &AcquisitionRow{Channel: channel}
 		}

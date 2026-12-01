@@ -10249,7 +10249,7 @@
     "Where sign-ups first came from": "가입자가 처음 어디서 왔는지",
     "Paid amount": "결제 금액",
     "Direct": "직접 방문",
-    "The utm source of the visit that first landed, or the site that sent it. Accounts created before this was measured show as unknown; a first visit with neither is direct.": "처음 도착한 방문의 utm source 또는 그 방문을 보낸 사이트입니다. 측정 시작 전에 만든 계정은 알 수 없음으로 표시됩니다. 둘 다 없는 첫 방문은 직접 방문입니다.",
+    "The utm source of the visit that first landed, else the invite code of the promotion channel that invited the account, else the site that sent the visit. Other invitees show as referral; accounts created before this was measured show as unknown; a first visit with none of these is direct.": "처음 도착한 방문의 utm source, 없으면 계정을 초대한 프로모션 채널의 초대 코드, 그것도 없으면 방문을 보낸 사이트입니다. 그 밖의 초대 사용자는 추천으로, 측정 시작 전에 만든 계정은 알 수 없음으로 표시됩니다. 이 중 어느 것도 없는 첫 방문은 직접 방문입니다.",
     "Pelican Test": "펠리컨 테스트",
     "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork.": "각 그룹의 모델이 같은 프롬프트를 정기적으로 그리므로 작품을 보고 모델을 비교할 수 있습니다.",
     "The same model draws differently every time: a pelican may miss a leg or have wheels that don't turn. Look at several pieces before comparing.": "같은 모델도 매번 다르게 그립니다. 펠리컨의 다리가 빠지거나 바퀴가 돌지 않을 수 있습니다. 비교하기 전에 여러 작품을 살펴보세요.",
@@ -10269,7 +10269,8 @@
     "Finish reason": "종료 이유",
     "File size": "파일 크기",
     "No artwork was saved for this run.": "이 실행의 작품은 저장되지 않았습니다.",
-    "Started at": "시작 시각"
+    "Started at": "시작 시각",
+    "Referral": "추천"
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

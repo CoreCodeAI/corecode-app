@@ -52,34 +52,43 @@ func TestParseFirstTouchCookie(t *testing.T) {
 
 func TestAcquisitionChannel(t *testing.T) {
 	cases := []struct {
-		name    string
-		touch   *UserAcquisition
-		channel string
+		name        string
+		touch       *UserAcquisition
+		channelCode string
+		invited     bool
+		channel     string
 	}{
-		{"no row", nil, "unknown"},
-		{"utm source wins over a referrer", &UserAcquisition{Source: "  Google ", ReferrerHost: "github.com"}, "google"},
-		{"google", &UserAcquisition{ReferrerHost: "www.google.com"}, "google"},
-		{"google country domain", &UserAcquisition{ReferrerHost: "google.com.hk"}, "google"},
-		{"gmail is not a search", &UserAcquisition{ReferrerHost: "mail.google.com"}, "mail.google.com"},
-		{"bing", &UserAcquisition{ReferrerHost: "cn.bing.com"}, "bing"},
-		{"yandex", &UserAcquisition{ReferrerHost: "yandex.com.tr"}, "yandex"},
-		{"yandex ya.ru", &UserAcquisition{ReferrerHost: "ya.ru"}, "yandex"},
-		{"baidu", &UserAcquisition{ReferrerHost: "www.baidu.com"}, "baidu"},
-		{"linux.do", &UserAcquisition{ReferrerHost: "linux.do"}, "linux.do"},
-		{"v2ex", &UserAcquisition{ReferrerHost: "www.v2ex.com"}, "v2ex.com"},
-		{"telegram", &UserAcquisition{ReferrerHost: "t.me"}, "telegram"},
-		{"telegram org", &UserAcquisition{ReferrerHost: "telegram.org"}, "telegram"},
-		{"github", &UserAcquisition{ReferrerHost: "github.com"}, "github.com"},
-		{"twitter", &UserAcquisition{ReferrerHost: "twitter.com"}, "x.com"},
-		{"x", &UserAcquisition{ReferrerHost: "x.com"}, "x.com"},
-		{"t.co", &UserAcquisition{ReferrerHost: "t.co"}, "x.com"},
-		{"reddit", &UserAcquisition{ReferrerHost: "www.reddit.com"}, "reddit.com"},
-		{"other host", &UserAcquisition{ReferrerHost: "blog.example.com"}, "blog.example.com"},
-		{"direct", &UserAcquisition{LandingPath: "/"}, "direct"},
+		{"no row", nil, "", false, "unknown"},
+		{"utm source wins over a referrer", &UserAcquisition{Source: "  Google ", ReferrerHost: "github.com"}, "", false, "google"},
+		{"google", &UserAcquisition{ReferrerHost: "www.google.com"}, "", false, "google"},
+		{"google country domain", &UserAcquisition{ReferrerHost: "google.com.hk"}, "", false, "google"},
+		{"gmail is not a search", &UserAcquisition{ReferrerHost: "mail.google.com"}, "", false, "mail.google.com"},
+		{"bing", &UserAcquisition{ReferrerHost: "cn.bing.com"}, "", false, "bing"},
+		{"yandex", &UserAcquisition{ReferrerHost: "yandex.com.tr"}, "", false, "yandex"},
+		{"yandex ya.ru", &UserAcquisition{ReferrerHost: "ya.ru"}, "", false, "yandex"},
+		{"baidu", &UserAcquisition{ReferrerHost: "www.baidu.com"}, "", false, "baidu"},
+		{"linux.do", &UserAcquisition{ReferrerHost: "linux.do"}, "", false, "linux.do"},
+		{"v2ex", &UserAcquisition{ReferrerHost: "www.v2ex.com"}, "", false, "v2ex.com"},
+		{"telegram", &UserAcquisition{ReferrerHost: "t.me"}, "", false, "telegram"},
+		{"telegram org", &UserAcquisition{ReferrerHost: "telegram.org"}, "", false, "telegram"},
+		{"github", &UserAcquisition{ReferrerHost: "github.com"}, "", false, "github.com"},
+		{"twitter", &UserAcquisition{ReferrerHost: "twitter.com"}, "", false, "x.com"},
+		{"x", &UserAcquisition{ReferrerHost: "x.com"}, "", false, "x.com"},
+		{"t.co", &UserAcquisition{ReferrerHost: "t.co"}, "", false, "x.com"},
+		{"reddit", &UserAcquisition{ReferrerHost: "www.reddit.com"}, "", false, "reddit.com"},
+		{"other host", &UserAcquisition{ReferrerHost: "blog.example.com"}, "", false, "blog.example.com"},
+		{"direct", &UserAcquisition{LandingPath: "/"}, "", false, "direct"},
+		{"channel code names a visit without a referrer", &UserAcquisition{LandingPath: "/"}, "Magpie", true, "magpie"},
+		{"channel code wins over a referrer", &UserAcquisition{ReferrerHost: "linux.do"}, "linuxdo", true, "linuxdo"},
+		{"utm source wins over a channel code", &UserAcquisition{Source: "newsletter"}, "magpie", true, "newsletter"},
+		{"channel code names an account from before the cookie", nil, "v2ex", true, "v2ex"},
+		{"ordinary inviter without a referrer", &UserAcquisition{LandingPath: "/"}, "", true, "referral"},
+		{"referrer wins over an ordinary inviter", &UserAcquisition{ReferrerHost: "tianjg.com"}, "", true, "tianjg.com"},
+		{"ordinary inviter from before the cookie", nil, "", true, "referral"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			assert.Equal(t, tc.channel, AcquisitionChannel(tc.touch))
+			assert.Equal(t, tc.channel, AcquisitionChannel(tc.touch, tc.channelCode, tc.invited))
 		})
 	}
 }
