@@ -78,6 +78,20 @@ describe('getBaseUnitPrices', () => {
     expect(base?.prices.cacheRead).toBeCloseTo(0.05)
   })
 
+  test('reads a model whose expression prices audio input', () => {
+    // Production's gemini-4-neon on 2026-12-01.
+    const base = getBaseUnitPrices({
+      ...haiku,
+      model_name: 'gemini-4-neon',
+      billing_expr: 'tier("standard", p * 3 + cr * 0.15 + ai * 3 + c * 15)',
+    })
+    expect(base?.tiered).toBe(false)
+    expect(base?.prices.input).toBeCloseTo(3)
+    expect(base?.prices.output).toBeCloseTo(15)
+    expect(base?.prices.cacheWrite).toBeCloseTo(3)
+    expect(base?.prices.cacheRead).toBeCloseTo(0.15)
+  })
+
   test('marks a one-tier expression as not tiered', () => {
     // Production's gpt-6.1-sol on 2026-11-07: one price at every length.
     const base = getBaseUnitPrices({
