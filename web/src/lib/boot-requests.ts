@@ -24,9 +24,11 @@ For commercial licensing, please contact support@quantumnous.com
  * script in index.html sends them as the page starts parsing, and the code
  * that would make each request takes the response from here instead.
  *
- * Each response is taken once, by the page load's first caller. A boot request
- * that failed to reach the server (status 0) is not used, so the caller sends
- * its own request as before.
+ * Each boot request is taken once, by the page load's first caller. A boot
+ * data response serves every caller of its URL until the first request that
+ * may change data (dropBootData). A boot request that failed to reach the
+ * server (status 0) is not used, so the caller sends its own request as
+ * before.
  */
 export interface BootResponse {
   status: number
@@ -38,8 +40,13 @@ type BootRequestName = 'status' | 'setup' | 'refresh'
 declare global {
   interface Window {
     __bootRequests?: Partial<Record<BootRequestName, Promise<BootResponse>>> & {
-      /** GET responses by URL: the overview's and keys page's first data. */
+      /** GET responses by URL: the first data of the page it loads. */
       data?: Record<string, Promise<BootResponse>>
+      /**
+       * The usage logs' default time range, in milliseconds, picked when the
+       * script ran: getDefaultTimeRange returns it while it is fresh.
+       */
+      timeRange?: { at: number; start: number; end: number }
     }
   }
 }
@@ -71,23 +78,32 @@ export async function takeBootRequest(
 /**
  * The response index.html fetched for this GET, if it fetched one and nothing
  * has taken it. Once the boot refresh returns, index.html fetches the first
- * data of the page it loads (the overview's panels, the keys table) with that
- * access token, so the data arrives while the bundle downloads. Only a
- * successful response is used; otherwise the caller sends its own request.
+ * data of the page it loads (the overview's panels, the keys table, the
+ * wallet, the usage logs) with that access token, so the data arrives while
+ * the bundle downloads. Only a successful response is used; otherwise the
+ * caller sends its own request.
  */
 export async function takeBootData(url: string): Promise<BootResponse | null> {
   if (typeof window === 'undefined') return null
   const data = window.__bootRequests?.data
   if (!data) return null
   if (performance.now() > BOOT_DATA_MAX_AGE_MS) {
-    delete window.__bootRequests?.data
+    dropBootData()
     return null
   }
   const key = normalizeUrl(url)
   const match = Object.keys(data).find((sent) => normalizeUrl(sent) === key)
   if (!match) return null
-  const pending = data[match]
-  delete data[match]
-  const response = await pending
+  // Several panels may read one URL (the sidebar's balance and the page's
+  // own subscription card): each gets this response, not a request of its own.
+  const response = await data[match]
   return response.status === 200 ? response : null
+}
+
+/**
+ * Forget the boot data responses. A request that may change data calls it, so
+ * a read after the change gets the server's answer, not the page load's.
+ */
+export function dropBootData(): void {
+  delete window.__bootRequests?.data
 }

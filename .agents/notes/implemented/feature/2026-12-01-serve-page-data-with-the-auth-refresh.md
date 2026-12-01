@@ -19,14 +19,24 @@ balance cards, which asked for the user the refresh had just returned.
 
 - **The refresh request carries the page's data URLs, and the server answers
   them in the refresh response.** `index.html` sends
-  `POST /api/user/auth/refresh` with `{"prefetch": [...]}`: the overview's six
-  requests or the keys page's token list, plus the header's two. After the
+  `POST /api/user/auth/refresh` with `{"prefetch": [...]}`: the first requests
+  of the overview, the keys page, the wallet or the usage logs, the sidebar's
+  balance (except on a phone, where the sidebar mounts only when opened), and
+  the header's two. After the
   session rotates, `RefreshAuth` serves each URL through the router with the
   new access token (`controller/auth_boot_prefetch.go`) and returns the bodies
   under `prefetch`, keyed by URL. `index.html` hands them to
   `takeBootData` as before.
+- **The usage logs reuse the range the script picked.** Their default range
+  ends an hour after the moment it is computed, so `index.html` stores it in
+  `__bootRequests.timeRange`, and `getDefaultTimeRange` returns it while it is
+  less than 10 s old.
+- **Every reader of a URL gets its boot response, until a write.** The sidebar
+  and a page's own panel can read the same URL in separate queries. Boot data
+  now stays readable for its 10 s, and any request through `api` other than a
+  `GET` drops it (`dropBootData`), so a read after a change goes to the server.
 - **Only listed read paths are served.** A URL must be a path with no scheme,
-  host, fragment or escaped path, and its path must be one of eight `GET`
+  host, fragment or escaped path, and its path must be one of thirteen `GET`
   routes. At most 10 URLs, a 4 KB body, and 300 ms: a request that answers later
   or with anything but a `200` JSON body is left out, and the page requests it
   itself. A malformed body never fails the refresh.
@@ -60,8 +70,14 @@ balance cards, which asked for the user the refresh had just returned.
 - **Stream the refresh and the data as separate chunks.** The relay and edge
   buffer differently, and the gain over waiting for the slowest of these
   handlers (tens of milliseconds) is small.
-- **Prefetch every page's data.** Only the overview and keys pages were
-  measured; other pages keep their own requests.
+- **Prefetch every page's data.** The pages were chosen from the new-api
+  `web` log lines, which record each page load's path: on 2026-12-01 the
+  signed-in pages loaded most often were the overview, the wallet, the usage
+  logs and the keys page. The wallet's top-up history and payment amount, and
+  the logs' filter options, wait for their own requests.
+- **Prefetch an administrator's logs.** The script does not know the role, so
+  an administrator landing on the usage logs gets the user's own logs
+  prefetched and unused; the page sends `/api/log` itself.
 
 ## Consequences
 
@@ -99,3 +115,21 @@ the change was faster:
 - In the browser, the opening page's cards render at full opacity, and after a
   click to `/keys` the table fades in over about 150 ms.
 - A cold visit waits on the bundle download, which this change does not touch.
+
+The wallet, the usage logs and the sidebar's balance were added later, measured
+the same way against `main` with the overview and keys prefetch, warm, 12
+paired runs. "Data" is when the last of the page's first data requests
+answered, the refresh included:
+
+| Page | Metric | Before | After | Faster |
+|---|---|---|---|---|
+| `/wallet` | Data | 583 ms | 381 ms | 12/12 |
+| `/wallet` | Largest contentful paint | 588 ms | 428 ms | 12/12 |
+| `/usage-logs/common` | Data | 573 ms | 374 ms | 12/12 |
+| `/keys` | Data | 592 ms | 377 ms | 12/12 |
+
+- API requests after the refresh, median: wallet 8 → 1 (the payment amount,
+  which needs the top-up settings), usage logs 8 → 4 (the filter options and
+  the spend breakdown), keys 4 → 2.
+- Before boot data could be read more than once, the sidebar took the
+  subscriptions and the wallet's and logs' own panels asked again.
