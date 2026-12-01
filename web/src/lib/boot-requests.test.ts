@@ -25,8 +25,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 
 import { getUptimeStatus } from '@/features/dashboard/api'
 import { prefetchOverviewPage } from '@/features/dashboard/lib/prefetch-overview'
+import { getFeedbackUnreadCount } from '@/features/feedback/api'
 import { prefetchApiKeys } from '@/features/keys/api-keys-query'
-import { api } from '@/lib/api'
+import { api, getNotice } from '@/lib/api'
 
 // The inline script in index.html that sends the boot requests.
 const indexHtml = readFileSync(
@@ -40,28 +41,63 @@ const bootScript =
 
 const network: string[] = []
 const originalAdapter = api.defaults.adapter
-let fetched: { url: string; authorization?: string }[] = []
+let fetched: { url: string; authorization?: string; body?: string }[] = []
 
-function runBootScript(pathname: string) {
+const HEADER_URLS = ['/api/notice', '/api/feedback/self/unread']
+
+// The data the server returns for a GET, inside the refresh or on its own.
+const dataFor = (url: string) => ({
+  success: true,
+  data: { items: [], total: 0, count: 0, fromBoot: url },
+})
+
+/**
+ * Runs the boot script against a server that returns the named prefetch data
+ * inside the refresh (`serves`), or one that ignores it, as a release before
+ * the prefetch does.
+ */
+function runBootScript(pathname: string, serves = true) {
   window.history.replaceState(null, '', pathname)
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const headers = (init.headers ?? {}) as Record<string, string>
-      fetched.push({ url, authorization: headers.Authorization })
-      const body = url.startsWith('/api/user/auth/refresh')
-        ? { success: true, data: { access_token: 'boot-token' } }
-        : { success: true, data: { items: [], total: 0, fromBoot: url } }
-      return new Response(JSON.stringify(body), { status: 200 })
+      const body = typeof init.body === 'string' ? init.body : undefined
+      fetched.push({ url, authorization: headers.Authorization, body })
+      if (!url.startsWith('/api/user/auth/refresh')) {
+        return new Response(JSON.stringify(dataFor(url)), { status: 200 })
+      }
+      const prefetch: Record<string, unknown> = {}
+      if (serves && body) {
+        for (const sent of JSON.parse(body).prefetch as string[]) {
+          prefetch[sent] = { status: 200, data: dataFor(sent) }
+        }
+      }
+      return new Response(
+        JSON.stringify({
+          success: true,
+          data: { access_token: 'boot-token' },
+          prefetch,
+        }),
+        { status: 200 }
+      )
     })
   )
   new Function(bootScript)()
 }
 
+const prefetchedUrls = (): string[] => {
+  const body = fetched.find(({ url }) =>
+    url.startsWith('/api/user/auth/refresh')
+  )?.body
+  return body ? JSON.parse(body).prefetch : []
+}
+
 beforeEach(() => {
   fetched = []
   network.length = 0
-  document.cookie = 'new_api_has_session=1'
+  // Path=/ as the server sets it; without it each page path holds its own.
+  document.cookie = 'new_api_has_session=1; path=/'
   vi.spyOn(performance, 'now').mockReturnValue(1000)
   api.defaults.adapter = (async (config) => {
     network.push(api.getUri(config))
@@ -79,7 +115,7 @@ afterEach(() => {
   api.defaults.adapter = originalAdapter
   delete window.__bootRequests
   localStorage.clear()
-  document.cookie = 'new_api_has_session=; max-age=0'
+  document.cookie = 'new_api_has_session=; path=/; max-age=0'
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -94,16 +130,37 @@ describe('the page data index.html fetches', () => {
     expect(bootScript).toContain('boot.data')
   })
 
-  test('serves every request the overview starts, with the refresh token', async () => {
-    runBootScript('/dashboard/overview')
+  // Every request the overview and its header start on load, as the page
+  // makes them.
+  async function loadOverview() {
     const queryClient = new QueryClient()
     prefetchOverviewPage(queryClient)
     // The uptime panel's request, sent on mount; the balance card reads the
     // subscriptions through the query the loader prefetched.
-    await getUptimeStatus()
+    const uptime = getUptimeStatus()
+    const notice = getNotice()
+    const unread = getFeedbackUnreadCount()
+    await Promise.all([uptime, notice, unread])
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
+    return { notice: await notice }
+  }
 
-    expect(dataRequests()).toHaveLength(6)
+  test('takes the overview and header data from the refresh', async () => {
+    runBootScript('/dashboard/overview')
+    const { notice } = await loadOverview()
+
+    expect(prefetchedUrls()).toHaveLength(8)
+    expect(prefetchedUrls()).toEqual(expect.arrayContaining(HEADER_URLS))
+    expect(dataRequests()).toEqual([])
+    expect(notice).toEqual(dataFor('/api/notice'))
+    expect(network).toEqual([])
+  })
+
+  test('fetches the data with the refresh token from a server that does not return it', async () => {
+    runBootScript('/dashboard/overview', false)
+    await loadOverview()
+
+    expect(dataRequests().map(({ url }) => url)).toEqual(prefetchedUrls())
     for (const request of dataRequests()) {
       expect(request.authorization).toBe('Bearer boot-token')
     }
@@ -120,20 +177,31 @@ describe('the page data index.html fetches', () => {
     prefetchApiKeys(queryClient, {})
     await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
 
-    expect(dataRequests().map(({ url }) => url)).toEqual([
+    expect(prefetchedUrls()).toEqual([
       `/api/token/?p=1&size=${stored ?? 20}`,
+      ...HEADER_URLS,
     ])
+    expect(dataRequests()).toEqual([])
     expect(network).toEqual([])
   })
 
-  test('fetches nothing for the keys page with search parameters', () => {
+  test('asks only for the header data on the keys page with search parameters', () => {
     runBootScript('/keys?page=2')
-    expect(dataRequests()).toEqual([])
+    expect(prefetchedUrls()).toEqual(HEADER_URLS)
+  })
+
+  test('sends the sign-in check without prefetch', () => {
+    runBootScript('/sign-in')
+    expect(fetched.map(({ url }) => url)).toContain('/api/user/auth/refresh')
+    expect(prefetchedUrls()).toEqual([])
   })
 
   test('fetches nothing without a session hint', () => {
-    document.cookie = 'new_api_has_session=; max-age=0'
+    document.cookie = 'new_api_has_session=; path=/; max-age=0'
     runBootScript('/dashboard/overview')
+    expect(fetched.map(({ url }) => url)).not.toContain(
+      '/api/user/auth/refresh'
+    )
     expect(dataRequests()).toEqual([])
   })
 })

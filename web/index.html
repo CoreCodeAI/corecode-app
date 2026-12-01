@@ -40,9 +40,11 @@
          instead of after it has run: the status, the setup check and, when
          the app would send it anyway, the auth refresh (a session hint
          cookie, or the sign-in page, which checks for a usable Refresh
-         Cookie), then the overview's or keys page's first data.
-         src/lib/boot-requests.ts hands each response to the code that would
-         otherwise make the request. Keep the conditions in sync with
+         Cookie). The refresh names the page's first data, which the server
+         returns with the new access token (controller/auth_boot_prefetch.go),
+         so it arrives one round trip sooner than a request sent with that
+         token. src/lib/boot-requests.ts hands each response to the code that
+         would otherwise make the request. Keep the conditions in sync with
          bootstrapAuthentication and the sign-in route. -->
     <script>
       ;(function () {
@@ -71,57 +73,66 @@
           if (path.indexOf('/setup') !== 0) {
             boot.setup = send('/api/setup?t=' + Date.now())
           }
-          if (
-            /(^|; *)new_api_has_session=/.test(document.cookie) ||
-            path === '/sign-in'
-          ) {
-            boot.refresh = send('/api/user/auth/refresh', { method: 'POST' })
-          }
-          // The first data of the overview and the keys page, fetched with the
-          // refresh's access token as soon as it returns. Each URL must equal
+          var hint = /(^|; *)new_api_has_session=/.test(document.cookie)
+          // The first data of the overview and the keys page, and the
+          // console header's notice and feedback count. Each URL must equal
           // the one the page requests: prefetchCustomerOverview (with
           // dailySpendRange), the balance card's subscriptions, the uptime
-          // panel and prefetchApiKeys (src/lib/boot-requests.test.ts checks
-          // them).
+          // panel, prefetchApiKeys, getNotice and getFeedbackUnreadCount
+          // (src/lib/boot-requests.test.ts checks them).
           var page = path.replace(/[/]+$/, '')
           var urls = []
-          if (page === '/dashboard' || page === '/dashboard/overview') {
-            var start = new Date()
-            start.setHours(0, 0, 0, 0)
-            start.setDate(start.getDate() - 13)
-            var end = new Date()
-            end.setHours(23, 59, 59, 999)
-            urls = [
-              '/api/data/self?start_timestamp=' +
-                Math.floor(start.getTime() / 1000) +
-                '&end_timestamp=' +
-                Math.floor(end.getTime() / 1000) +
-                '&default_time=hour',
-              '/api/log/self?p=1&page_size=100&type=2',
-              '/api/token/?p=1&size=50',
-              '/api/perf-metrics/summary?hours=24',
-              '/api/subscription/self',
-              '/api/uptime/status',
-            ]
-          } else if (page === '/keys' && !location.search) {
-            var size = 20
-            try {
-              var stored = parseInt(localStorage.getItem('page-size'), 10)
-              if (stored > 0) size = stored
-            } catch (e) {}
-            urls = ['/api/token/?p=1&size=' + size]
+          if (hint && page !== '/sign-in') {
+            if (page === '/dashboard' || page === '/dashboard/overview') {
+              var start = new Date()
+              start.setHours(0, 0, 0, 0)
+              start.setDate(start.getDate() - 13)
+              var end = new Date()
+              end.setHours(23, 59, 59, 999)
+              urls = [
+                '/api/data/self?start_timestamp=' +
+                  Math.floor(start.getTime() / 1000) +
+                  '&end_timestamp=' +
+                  Math.floor(end.getTime() / 1000) +
+                  '&default_time=hour',
+                '/api/log/self?p=1&page_size=100&type=2',
+                '/api/token/?p=1&size=50',
+                '/api/perf-metrics/summary?hours=24',
+                '/api/subscription/self',
+                '/api/uptime/status',
+              ]
+            } else if (page === '/keys' && !location.search) {
+              var size = 20
+              try {
+                var stored = parseInt(localStorage.getItem('page-size'), 10)
+                if (stored > 0) size = stored
+              } catch (e) {}
+              urls = ['/api/token/?p=1&size=' + size]
+            }
+            urls.push('/api/notice', '/api/feedback/self/unread')
           }
-          if (boot.refresh && urls.length) {
-            var token = boot.refresh.then(function (r) {
-              return r.status === 200 && r.data && r.data.data
-                ? r.data.data.access_token
-                : null
-            })
+          if (hint || path === '/sign-in') {
+            var refresh = (boot.refresh = send(
+              '/api/user/auth/refresh',
+              urls.length
+                ? {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ prefetch: urls }),
+                  }
+                : { method: 'POST' }
+            ))
             boot.data = {}
+            // A server that did not return a URL's data (an older release, a
+            // slow handler) leaves it to a request with the new token.
             urls.forEach(function (url) {
-              boot.data[url] = token.then(function (value) {
-                return value
-                  ? send(url, { headers: { Authorization: 'Bearer ' + value } })
+              boot.data[url] = refresh.then(function (r) {
+                var body = r.status === 200 ? r.data : null
+                var served = body && body.prefetch && body.prefetch[url]
+                if (served) return served
+                var token = body && body.data && body.data.access_token
+                return token
+                  ? send(url, { headers: { Authorization: 'Bearer ' + token } })
                   : { status: 0 }
               })
             })

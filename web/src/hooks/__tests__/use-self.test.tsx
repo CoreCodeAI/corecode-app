@@ -24,7 +24,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth-store'
 
-import { useRefreshSelf } from '../use-self'
+import { useRefreshSelf, useSelf } from '../use-self'
 
 let client: QueryClient
 
@@ -100,5 +100,32 @@ describe('refreshing the signed-in user', () => {
 
     expect(useAuthStore.getState().auth.user?.id).toBe(7)
     expect(useAuthStore.getState().auth.user?.quota).toBe(100)
+  })
+})
+
+describe('the live user', () => {
+  it('starts from the user the server just returned, without asking again', async () => {
+    const get = vi.spyOn(api, 'get')
+    const { result } = renderHook(() => useSelf(), { wrapper })
+
+    expect(result.current.data?.quota).toBe(100)
+    await act(async () => {})
+    expect(get).not.toHaveBeenCalled()
+  })
+
+  it('asks again when the stored user is older than the stale time', async () => {
+    const now = Date.now()
+    vi.spyOn(Date, 'now').mockReturnValue(now - 31_000)
+    useAuthStore.getState().auth.setUser({ id: 7, username: 'ada', role: 1 })
+    vi.mocked(Date.now).mockReturnValue(now)
+    const get = vi.spyOn(api, 'get').mockResolvedValue({
+      data: { success: true, data: { id: 7, username: 'ada', role: 1 } },
+    })
+
+    renderHook(() => useSelf(), { wrapper })
+
+    await vi.waitFor(() =>
+      expect(get).toHaveBeenCalledWith('/api/user/self', expect.anything())
+    )
   })
 })

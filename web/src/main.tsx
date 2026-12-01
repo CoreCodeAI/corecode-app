@@ -26,6 +26,7 @@ import { bootstrapAuthentication } from '@/lib/auth-session'
 import { installBuildMetadata } from '@/lib/build-metadata'
 import { setSiteTitle } from '@/lib/document-title'
 import { applyFaviconToDom } from '@/lib/dom-utils'
+import { trackFirstNavigation } from '@/lib/first-navigation'
 import '@/lib/dayjs'
 import { initializeFrontendCache } from '@/lib/frontend-cache'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
@@ -59,6 +60,7 @@ const router = createRouter({
   defaultPreload: 'intent',
   defaultPreloadStaleTime: 0,
 })
+trackFirstNavigation(router)
 
 // Register the router instance for type safety
 declare module '@tanstack/react-router' {
