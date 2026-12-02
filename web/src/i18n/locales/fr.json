@@ -10270,7 +10270,22 @@
     "File size": "Taille du fichier",
     "No artwork was saved for this run.": "Aucune œuvre n'a été enregistrée pour cet essai.",
     "Started at": "Commencé à",
-    "Referral": "Parrainage"
+    "Referral": "Parrainage",
+    "Offline order": "Commande hors ligne",
+    "Whole dollars, such as 5000": "Dollars entiers, par exemple 5000",
+    "Record order": "Enregistrer la commande",
+    "Verify to record the offline order": "Vérifiez votre identité pour enregistrer la commande hors ligne",
+    "Confirm your identity before recording {{money}} received, which credits {{credited}}.": "Confirmez votre identité avant d'enregistrer {{money}} reçus, qui créditent {{credited}}.",
+    "Offline order recorded": "Commande hors ligne enregistrée",
+    "Failed to record the offline order": "Échec de l'enregistrement de la commande hors ligne",
+    "Money received (CNY)": "Montant reçu (CNY)",
+    "Same as the amount when left empty": "Égal au montant si laissé vide",
+    "Contract bonus rate": "Taux du bonus contractuel",
+    "Amount bought": "Montant acheté",
+    "Bonus ({{percent}}%)": "Bonus ({{percent}} %)",
+    "Credited": "Crédité",
+    "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.": "Le palier du site pour ce montant ({{percent}} %) dépasse le taux contractuel ; c'est lui qui s'applique.",
+    "Recorded as a paid offline order and counted as revenue.": "Enregistrée comme commande hors ligne payée et comptée dans le chiffre d'affaires."
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

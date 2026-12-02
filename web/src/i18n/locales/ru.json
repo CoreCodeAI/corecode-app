@@ -10270,7 +10270,22 @@
     "File size": "Размер файла",
     "No artwork was saved for this run.": "Для этого запуска рисунок не сохранён.",
     "Started at": "Начало",
-    "Referral": "Приглашение"
+    "Referral": "Приглашение",
+    "Offline order": "Офлайн-заказ",
+    "Whole dollars, such as 5000": "Целые доллары, например 5000",
+    "Record order": "Записать заказ",
+    "Verify to record the offline order": "Подтвердите личность, чтобы записать офлайн-заказ",
+    "Confirm your identity before recording {{money}} received, which credits {{credited}}.": "Подтвердите личность перед записью полученных {{money}}; будет зачислено {{credited}}.",
+    "Offline order recorded": "Офлайн-заказ записан",
+    "Failed to record the offline order": "Не удалось записать офлайн-заказ",
+    "Money received (CNY)": "Получено (CNY)",
+    "Same as the amount when left empty": "Если пусто — равно сумме",
+    "Contract bonus rate": "Ставка бонуса по договору",
+    "Amount bought": "Куплено",
+    "Bonus ({{percent}}%)": "Бонус ({{percent}}%)",
+    "Credited": "Зачислено",
+    "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.": "Ставка сайта для этой суммы ({{percent}}%) выше договорной, поэтому применяется она.",
+    "Recorded as a paid offline order and counted as revenue.": "Записывается как оплаченный офлайн-заказ и учитывается в выручке."
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

@@ -10270,7 +10270,22 @@
     "File size": "ファイルサイズ",
     "No artwork was saved for this run.": "この実行の作品は保存されていません。",
     "Started at": "開始日時",
-    "Referral": "紹介"
+    "Referral": "紹介",
+    "Offline order": "オフライン注文",
+    "Whole dollars, such as 5000": "整数のドル（例: 5000）",
+    "Record order": "注文を記録",
+    "Verify to record the offline order": "オフライン注文を記録するため本人確認",
+    "Confirm your identity before recording {{money}} received, which credits {{credited}}.": "受領額 {{money}}、付与額 {{credited}} を記録する前に本人確認してください。",
+    "Offline order recorded": "オフライン注文を記録しました",
+    "Failed to record the offline order": "オフライン注文の記録に失敗しました",
+    "Money received (CNY)": "受領額（CNY）",
+    "Same as the amount when left empty": "空欄の場合は金額と同じ",
+    "Contract bonus rate": "契約ボーナス率",
+    "Amount bought": "購入額",
+    "Bonus ({{percent}}%)": "ボーナス（{{percent}}%）",
+    "Credited": "付与額",
+    "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.": "この金額のサイト段階 {{percent}}% が契約率を上回るため、そちらを適用します。",
+    "Recorded as a paid offline order and counted as revenue.": "支払済みのオフライン注文として記録し、売上に計上します。"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

@@ -48,6 +48,7 @@ export type SecurityProofScope =
   | 'admin.user.2fa.disable'
   | 'admin.user.binding.clear'
   | 'admin.user.topup.refund'
+  | 'admin.user.topup.offline'
 
 /** ManageUser actions that change a user's status or role and need step-up. */
 export type AdminUserManageAction = 'disable' | 'enable' | 'promote' | 'demote'
@@ -73,6 +74,17 @@ export type VerificationOperation =
       context: { user_id: number; action: AdminUserManageAction }
     }
   | { scope: 'admin.user.topup.refund'; context: { trade_nos: string[] } }
+  | {
+      scope: 'admin.user.topup.offline'
+      context: {
+        user_id: number
+        money: number
+        amount: number
+        bonus: number
+        paid_at: number
+        backfill: boolean
+      }
+    }
   | {
       scope: 'admin.user.binding.clear'
       context:
