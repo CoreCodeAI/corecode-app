@@ -20,7 +20,7 @@ import { createContext, useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { InsightsView } from './api'
-import { rangeStart, useInsightsFormat } from './lib'
+import { useInsightsFormat } from './lib'
 
 /**
  * A range runs from a moment N days before its end to the moment it was
@@ -39,13 +39,13 @@ export type PartialMark = {
 }
 
 /**
- * The end of the ranges on the page, how many days each view reads, and the
+ * The end of the ranges on the page, where each view's range starts, and the
  * day profile's share of requests in each UTC hour (empty until it loads, or
  * when the server has none).
  */
 export const InsightsSpanContext = createContext<{
   now: number
-  days: (view: InsightsView) => number
+  start: (view: InsightsView) => number
   hours: number[]
 } | null>(null)
 
@@ -98,7 +98,7 @@ export function usePartialDays(view: InsightsView) {
     if (!span) return undefined
     // The range starts on the hour, as the server floors it, so its first
     // day is partly inside it by the hours that count.
-    const start = rangeStart(span.now, span.days(view))
+    const start = span.start(view)
     const end = day + 86400
     const from = Math.max(day, start)
     const to = Math.min(end, span.now)
