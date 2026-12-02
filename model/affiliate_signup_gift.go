@@ -17,13 +17,13 @@ import (
 // One row per invitee keeps a user from receiving either twice, and the rows
 // are what the per-address and per-inviter limits count.
 type AffiliateSignupGift struct {
-	Id        int    `json:"id"`
-	UserId    int    `json:"user_id" gorm:"uniqueIndex"`
-	InviterId int    `json:"inviter_id" gorm:"index"`
-	PlanId    int    `json:"plan_id"` // 0 for the invite bonus
+	Id        int `json:"id"`
+	UserId    int `json:"user_id" gorm:"uniqueIndex"`
+	InviterId int `json:"inviter_id" gorm:"index"`
+	PlanId    int `json:"plan_id"` // 0 for the invite bonus
 	// Quota is the invite bonus put in the invitee's wallet, 0 for a plan.
-	Quota     int64  `json:"quota" gorm:"type:bigint;not null;default:0"`
-	Ip        string `json:"ip" gorm:"type:varchar(64);index"`
+	Quota int64  `json:"quota" gorm:"type:bigint;not null;default:0"`
+	Ip    string `json:"ip" gorm:"type:varchar(64);index"`
 	// Network is the address's IPv4 /24 or IPv6 /64, recorded for looking
 	// into farms; the per-address limit counts Ip.
 	Network   string `json:"network" gorm:"type:varchar(64);index"`
