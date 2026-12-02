@@ -160,6 +160,9 @@ const REFRESH_MS: Partial<Record<InsightsView, number>> = {
 // moves; they are kept longer than the current period's.
 const PREVIOUS_STALE_MS = 5 * 60_000
 
+/** The range toggle's value for the 1-day preset read as the last 24 hours. */
+const LAST_24_HOURS = '24h'
+
 function tabMaxDays(tab: InsightsTab) {
   if (tab !== 'overview') return VIEW_MAX_DAYS[tab]
   return Math.min(
@@ -182,6 +185,8 @@ export function SiteInsights() {
   const navigate = route.useNavigate()
   const tab: InsightsTab = search.tab ?? 'overview'
   const days = Math.min(search.days ?? 7, tabMaxDays(tab))
+  // The 1-day preset reads today, or the last 24 hours when rolling.
+  const rolling = search.rolling === true
   // The end is fixed at load, so cached results do not refetch on every
   // render and a refetch re-reads the same window; only Refresh moves it to
   // now. Changing the range keeps it.
@@ -201,7 +206,7 @@ export function SiteInsights() {
   // A range of days starts on the hour it starts in, so a span is the same on
   // every tab; today starts at the viewer's midnight.
   const range: InsightsRangeInfo = {
-    start: rangeStart(now, days),
+    start: rangeStart(now, days, rolling),
     end: now,
     days,
     hourly: days <= HOURLY_MAX_DAYS,
@@ -233,6 +238,8 @@ export function SiteInsights() {
   const queryClient = useQueryClient()
   const viewDays = (view: InsightsView) =>
     Math.min(search.days ?? 7, VIEW_MAX_DAYS[view])
+  const viewStart = (view: InsightsView) =>
+    rangeStart(now, viewDays(view), rolling)
   // Only the quality view takes the model filter. The overview reads it
   // unfiltered, so its figures do not follow a filter set on another tab.
   const models = search.models ?? []
@@ -243,7 +250,7 @@ export function SiteInsights() {
     view === 'capacity' && filtered ? search.vendor : undefined
   const insightsQuery = (view: InsightsView, filtered = true) => {
     const range = {
-      start_time: rangeStart(now, viewDays(view)),
+      start_time: viewStart(view),
       end_time: now,
     }
     const only = filterOf(view, filtered)
@@ -263,7 +270,7 @@ export function SiteInsights() {
   }
   const previousQuery = (view: InsightsView, filtered = true) => {
     const range = previousRange({
-      start: rangeStart(now, viewDays(view)),
+      start: viewStart(view),
       end: now,
       days: viewDays(view),
     })
@@ -418,9 +425,7 @@ export function SiteInsights() {
   const pageStart =
     view === undefined
       ? Math.min(
-          ...OVERVIEW_VIEWS.filter((item) => item !== 'pool').map((item) =>
-            rangeStart(now, viewDays(item))
-          )
+          ...OVERVIEW_VIEWS.filter((item) => item !== 'pool').map(viewStart)
         )
       : range.start
   // The pool is live and has no earlier period.
@@ -612,14 +617,35 @@ export function SiteInsights() {
                 <ToggleGroup
                   variant='outline'
                   size='sm'
-                  value={[String(days)]}
+                  value={[
+                    rolling && days === TODAY_DAYS
+                      ? LAST_24_HOURS
+                      : String(days),
+                  ]}
                   onValueChange={(value: string[]) => {
-                    const next = Number(value.at(-1))
-                    if (next) {
-                      navigate({ search: (prev) => ({ ...prev, days: next }) })
+                    const next = value.at(-1)
+                    if (next === LAST_24_HOURS) {
+                      navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          days: TODAY_DAYS,
+                          rolling: true,
+                        }),
+                      })
+                    } else if (Number(next)) {
+                      navigate({
+                        search: (prev) => ({
+                          ...prev,
+                          days: Number(next),
+                          rolling: undefined,
+                        }),
+                      })
                     }
                   }}
                 >
+                  <ToggleGroupItem value={LAST_24_HOURS}>
+                    {t('Last 24 hours')}
+                  </ToggleGroupItem>
                   {INSIGHTS_PRESETS.filter(
                     (preset) => preset <= tabMaxDays(tab)
                   ).map((preset) => (
@@ -660,7 +686,11 @@ export function SiteInsights() {
             </p>
           )}
           <InsightsSpanContext.Provider
-            value={{ now, days: viewDays, hours: dayProfile.data?.hours ?? [] }}
+            value={{
+              now,
+              start: viewStart,
+              hours: dayProfile.data?.hours ?? [],
+            }}
           >
             <div ref={contentRef} className='grid grid-cols-[minmax(0,1fr)]'>
               <Suspense fallback={<TabFallback />}>

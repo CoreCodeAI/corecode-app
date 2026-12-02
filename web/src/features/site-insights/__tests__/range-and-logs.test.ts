@@ -70,13 +70,13 @@ describe('whole-hour ranges', () => {
 
 describe('today', () => {
   it("starts at the viewer's midnight, not 24 hours back", () => {
-    expect(rangeStart(NOW, 1, 0)).toBe(MIDNIGHT)
+    expect(rangeStart(NOW, 1, false, 0)).toBe(MIDNIGHT)
     // At UTC+8, 18:20 UTC is 02:20 the next day, which began at 16:00 UTC.
-    expect(rangeStart(NOW, 1, 8 * HOUR)).toBe(MIDNIGHT + 16 * HOUR)
+    expect(rangeStart(NOW, 1, false, 8 * HOUR)).toBe(MIDNIGHT + 16 * HOUR)
     // At UTC-5, it is 13:20 the same day, which began at 05:00 UTC.
-    expect(rangeStart(NOW, 1, -5 * HOUR)).toBe(MIDNIGHT + 5 * HOUR)
+    expect(rangeStart(NOW, 1, false, -5 * HOUR)).toBe(MIDNIGHT + 5 * HOUR)
     // Midnight itself starts a new day.
-    expect(rangeStart(MIDNIGHT, 1, 0)).toBe(MIDNIGHT)
+    expect(rangeStart(MIDNIGHT, 1, false, 0)).toBe(MIDNIGHT)
   })
 
   it('holds the hours from midnight through the one now is in', () => {
@@ -91,6 +91,23 @@ describe('today', () => {
       end_time: NOW - DAY,
     })
     expect(rangeSpan({ days: 1 })).toBe(DAY)
+  })
+})
+
+describe('the last 24 hours', () => {
+  it('starts 24 hours back at the top of its hour, whatever the offset', () => {
+    expect(rangeStart(NOW, 1, true, 0)).toBe(MIDNIGHT - DAY + 18 * HOUR)
+    expect(rangeStart(NOW, 1, true, 8 * HOUR)).toBe(MIDNIGHT - DAY + 18 * HOUR)
+  })
+
+  it('compares with the 24 hours before it, sharing no hour', () => {
+    const start = rangeStart(NOW, 1, true, 0)
+    const current = range(start, NOW, 1)
+    expect(rangeHours(current)).toBe(25)
+    expect(previousRange(current)).toEqual({
+      start_time: start - DAY,
+      end_time: start,
+    })
   })
 })
 

@@ -104,7 +104,10 @@ const DAY_SECONDS = 86400
 export type InsightsRangeInfo = {
   start: number
   end: number
-  /** The preset: TODAY_DAYS reads today, any other count that many days back. */
+  /**
+   * The preset: TODAY_DAYS reads today, or the last 24 hours when rolling;
+   * any other count that many days back.
+   */
   days: number
   /** days <= HOURLY_MAX_DAYS: series are drawn per hour. */
   hourly: boolean
@@ -128,17 +131,18 @@ export function localOffset(unix: number): number {
 
 /**
  * Where a range ending at now starts. Today starts at the viewer's midnight,
- * offset seconds east of UTC. A range of days starts that many days back, at
- * the top of the hour it falls in, so "7 days" is the same span on every tab;
- * that hour counts whole, and the range's hours run from it to the hour now
- * is in.
+ * offset seconds east of UTC. A rolling TODAY_DAYS and a range of days start
+ * that many days back, at the top of the hour it falls in, so "7 days" is the
+ * same span on every tab; that hour counts whole, and the range's hours run
+ * from it to the hour now is in.
  */
 export function rangeStart(
   now: number,
   days: number,
+  rolling = false,
   offset = localOffset(now)
 ): number {
-  if (days === TODAY_DAYS) {
+  if (days === TODAY_DAYS && !rolling) {
     const midnight =
       Math.floor((now + offset) / DAY_SECONDS) * DAY_SECONDS - offset
     return hourStart(midnight)

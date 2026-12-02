@@ -20,6 +20,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it } from 'vitest'
 
+import { rangeStart } from '../../lib'
 import {
   dayShare,
   InsightsSpanContext,
@@ -63,7 +64,7 @@ function withSpan(
     <InsightsSpanContext.Provider
       value={{
         now: options.now,
-        days: () => options.days,
+        start: () => rangeStart(options.now, options.days),
         hours: options.hours ?? FLAT,
       }}
     >
