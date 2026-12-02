@@ -10270,7 +10270,22 @@
     "File size": "檔案大小",
     "No artwork was saved for this run.": "本次測試沒有儲存作品。",
     "Started at": "開始時間",
-    "Referral": "邀請"
+    "Referral": "邀請",
+    "Offline order": "線下訂單",
+    "Whole dollars, such as 5000": "整數美元，例如 5000",
+    "Record order": "記錄訂單",
+    "Verify to record the offline order": "驗證身分以記錄線下訂單",
+    "Confirm your identity before recording {{money}} received, which credits {{credited}}.": "記錄前請確認身分：實收 {{money}}，到帳 {{credited}}。",
+    "Offline order recorded": "線下訂單已記錄",
+    "Failed to record the offline order": "記錄線下訂單失敗",
+    "Money received (CNY)": "實收金額（¥）",
+    "Same as the amount when left empty": "留空則與金額相同",
+    "Contract bonus rate": "協議贈送比例",
+    "Amount bought": "購買額度",
+    "Bonus ({{percent}}%)": "贈送（{{percent}}%）",
+    "Credited": "實際到帳",
+    "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.": "該金額的站點檔位 {{percent}}% 高於協議比例，按站點檔位贈送。",
+    "Recorded as a paid offline order and counted as revenue.": "記為一筆已支付的線下訂單，計入收入。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

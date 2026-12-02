@@ -10270,7 +10270,22 @@
     "File size": "File size",
     "No artwork was saved for this run.": "No artwork was saved for this run.",
     "Started at": "Started at",
-    "Referral": "Referral"
+    "Referral": "Referral",
+    "Offline order": "Offline order",
+    "Whole dollars, such as 5000": "Whole dollars, such as 5000",
+    "Record order": "Record order",
+    "Verify to record the offline order": "Verify to record the offline order",
+    "Confirm your identity before recording {{money}} received, which credits {{credited}}.": "Confirm your identity before recording {{money}} received, which credits {{credited}}.",
+    "Offline order recorded": "Offline order recorded",
+    "Failed to record the offline order": "Failed to record the offline order",
+    "Money received (CNY)": "Money received (CNY)",
+    "Same as the amount when left empty": "Same as the amount when left empty",
+    "Contract bonus rate": "Contract bonus rate",
+    "Amount bought": "Amount bought",
+    "Bonus ({{percent}}%)": "Bonus ({{percent}}%)",
+    "Credited": "Credited",
+    "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.": "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.",
+    "Recorded as a paid offline order and counted as revenue.": "Recorded as a paid offline order and counted as revenue."
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

@@ -10270,7 +10270,22 @@
     "File size": "文件大小",
     "No artwork was saved for this run.": "本次测试没有保存作品。",
     "Started at": "开始时间",
-    "Referral": "邀请"
+    "Referral": "邀请",
+    "Offline order": "线下订单",
+    "Whole dollars, such as 5000": "整数美元，例如 5000",
+    "Record order": "记录订单",
+    "Verify to record the offline order": "验证身份以记录线下订单",
+    "Confirm your identity before recording {{money}} received, which credits {{credited}}.": "记录前请确认身份：实收 {{money}}，到账 {{credited}}。",
+    "Offline order recorded": "线下订单已记录",
+    "Failed to record the offline order": "记录线下订单失败",
+    "Money received (CNY)": "实收金额（¥）",
+    "Same as the amount when left empty": "留空则与金额相同",
+    "Contract bonus rate": "协议赠送比例",
+    "Amount bought": "购买额度",
+    "Bonus ({{percent}}%)": "赠送（{{percent}}%）",
+    "Credited": "实际到账",
+    "The site's {{percent}}% tier for this amount is higher than the contract rate, so it applies.": "该金额的站点档位 {{percent}}% 高于协议比例，按站点档位赠送。",
+    "Recorded as a paid offline order and counted as revenue.": "记为一笔已支付的线下订单，计入收入。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

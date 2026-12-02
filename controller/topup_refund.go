@@ -154,8 +154,8 @@ type AdminRecordOfflineTopUpRequest struct {
 // as an enterprise's bank transfer, as a paid order (model.RecordOfflineTopUp).
 // Like marking a refund it changes revenue, so it needs a step-up proof bound
 // to the exact payment, and writes a user.topup_offline audit entry. The
-// console has no control for it; a script calls it with a personal access
-// token (billing:write).
+// console's adjust-quota dialog records one in its offline order mode; a
+// script may call it with a personal access token (billing:write).
 func AdminRecordOfflineTopUp(c *gin.Context) {
 	var req AdminRecordOfflineTopUpRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
