@@ -151,7 +151,7 @@ export interface ChannelOtherSettings {
   advanced_custom?: AdvancedCustomConfig
   /** The values of the bound plugin's channel settings (type 61). */
   plugin_config?: Record<string, unknown>
-  /** The upstream endpoint the balance is read from: '', 'sub2api' or 'newapi'. */
+  /** The upstream endpoint the balance is read from: '', 'sub2api', 'newapi' or 'derouter'. */
   balance_source?: string
 }
 

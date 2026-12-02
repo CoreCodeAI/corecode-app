@@ -147,10 +147,11 @@ type ChannelOtherSettings struct {
 	// PluginConfig is the config a type-61 channel gives its plugin, checked
 	// against the plugin's meta.channelConfig when the channel is saved.
 	PluginConfig json.RawMessage `json:"plugin_config,omitempty"`
-	// BalanceSource names the balance endpoint of an upstream whose channel type
-	// has no balance query of its own: an OpenAI custom channel, or a task plugin
-	// channel whose plugin exports no balance hooks. Empty keeps the channel
-	// type's own query. Accepted values: "", "sub2api", "newapi".
+	// BalanceSource names the balance endpoint of an upstream the channel type's
+	// own query cannot read: an OpenAI custom channel, a task plugin channel
+	// whose plugin exports no balance hooks, or an Anthropic channel on a
+	// reseller. Empty keeps the channel type's own query. Accepted values: "",
+	// "sub2api", "newapi", "derouter".
 	BalanceSource string `json:"balance_source,omitempty"`
 }
 
@@ -164,13 +165,18 @@ const BalanceSourceSub2API = "sub2api"
 // limit of its own reports its owner's quota, the account balance.
 const BalanceSourceNewAPI = "newapi"
 
+// BalanceSourceDerouter reads the available balance of the derouter.ai account
+// from its management API, GET https://cf-api.derouter.ai/balance, which
+// answers only an account key, not a client key.
+const BalanceSourceDerouter = "derouter"
+
 // ValidateBalanceSource validates the channel's balance source.
 func (s *ChannelOtherSettings) ValidateBalanceSource() error {
 	if s == nil {
 		return nil
 	}
 	switch s.BalanceSource {
-	case "", BalanceSourceSub2API, BalanceSourceNewAPI:
+	case "", BalanceSourceSub2API, BalanceSourceNewAPI, BalanceSourceDerouter:
 		return nil
 	default:
 		return fmt.Errorf("invalid balance_source: %s", s.BalanceSource)
