@@ -140,7 +140,9 @@ function serialize(touch: FirstTouch): string {
 
 // Seven 100-character CJK fields would exceed 1 KB, so shrink them until the
 // encoded value fits; a real utm tag never reaches this.
-function fitting(touch: FirstTouch): { touch: FirstTouch; value: string } | null {
+export function fitting(
+  touch: FirstTouch
+): { touch: FirstTouch; value: string } | null {
   for (const limit of [FIELD_LIMIT, 40, 16]) {
     const clipped: FirstTouch = {
       ...touch,
@@ -207,24 +209,35 @@ export function readFirstTouchCookie(cookie: string): string | null {
   return null
 }
 
+/** Writes a touch cookie (cc_ft or cc_lt) with the flags both share. */
+export function writeTouchCookie(name: string, value: string): void {
+  const secure = window.location.protocol === 'https:' ? '; Secure' : ''
+  document.cookie = `${name}=${value}; Max-Age=${MAX_AGE_SECONDS}; Path=/; SameSite=Lax${secure}`
+}
+
 let captured: FirstTouch | null | undefined
 
-/** Runs the capture once per page load and writes the cookie when it is the first touch. */
-export function initFirstTouch(): FirstTouch | null {
-  if (captured !== undefined) return captured
-  const existing = readFirstTouchCookie(document.cookie)
-  const result = captureFirstTouchValue({
+/** The page load as the capture reads it; read it before the router can redirect. */
+export function currentLanding(): FirstTouchLanding {
+  return {
     search: window.location.search,
     referrer: document.referrer,
     pathname: window.location.pathname,
     hostname: window.location.hostname,
     nowSeconds: Math.floor(Date.now() / 1000),
-    cookie: existing,
-  })
-  if (result.cookie) {
-    const secure = window.location.protocol === 'https:' ? '; Secure' : ''
-    document.cookie = `${FIRST_TOUCH_COOKIE}=${result.cookie}; Max-Age=${MAX_AGE_SECONDS}; Path=/; SameSite=Lax${secure}`
   }
+}
+
+/** Runs the capture once per page load and writes the cookie when it is the first touch. */
+export function initFirstTouch(
+  landing: FirstTouchLanding = currentLanding()
+): FirstTouch | null {
+  if (captured !== undefined) return captured
+  const result = captureFirstTouchValue({
+    ...landing,
+    cookie: readFirstTouchCookie(document.cookie),
+  })
+  if (result.cookie) writeTouchCookie(FIRST_TOUCH_COOKIE, result.cookie)
   captured = result.touch
   return captured
 }

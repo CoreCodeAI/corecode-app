@@ -44,7 +44,7 @@ import {
   clearAuthentication,
 } from '@/lib/auth-session'
 import { subscribeAuthSessionEvents } from '@/lib/auth-session-sync'
-import { initFirstTouch } from '@/lib/first-touch'
+import { currentLanding, initFirstTouch } from '@/lib/first-touch'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -59,7 +59,9 @@ function RootComponent() {
   // First touch is read before the affiliate capture rewrites the URL, and
   // before any sign-up can happen.
   useEffect(() => {
-    initFirstTouch()
+    const landing = currentLanding()
+    initFirstTouch(landing)
+    void import('@/lib/last-touch').then((m) => m.writeLastTouch(landing))
     setFirstTouchUserProperties()
     let lastPath = window.location.pathname
     return router.subscribe('onResolved', (event) => {

@@ -32,6 +32,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   ListTodo,
+  Megaphone,
   MessageSquare,
   MessageSquareText,
   Palette,
@@ -201,6 +202,11 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             url: '/site-insights',
             icon: ChartNoAxesCombined,
             requiredRole: ROLE.SUPER_ADMIN,
+          },
+          {
+            title: t('Promotion Links'),
+            url: '/campaign-links',
+            icon: Megaphone,
           },
           {
             title: t('Risk Control'),
