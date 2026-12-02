@@ -223,14 +223,20 @@ func writeLoginResponse(c *gin.Context, user *model.User, bundle *service.AuthBu
 }
 
 // firstTouchAcquisition reads the first touch the static site or the console
-// wrote to the cc_ft cookie. A missing, malformed or oversized cookie leaves
-// the acquisition unknown and never fails the sign-up.
+// wrote to the cc_ft cookie, with the last touch from cc_lt. A missing,
+// malformed or oversized cc_ft leaves the acquisition unknown, whatever cc_lt
+// says, and never fails the sign-up; a bad cc_lt only leaves the last touch
+// equal to the first.
 func firstTouchAcquisition(c *gin.Context) *model.UserAcquisition {
 	cookie, err := c.Request.Cookie(model.FirstTouchCookieName)
 	if err != nil {
 		return nil
 	}
-	return model.ParseFirstTouchCookie(cookie.Value)
+	acquisition := model.ParseFirstTouchCookie(cookie.Value)
+	if last, err := c.Request.Cookie(model.LastTouchCookieName); err == nil {
+		acquisition.WithLastTouch(model.ParseFirstTouchCookie(last.Value))
+	}
+	return acquisition
 }
 
 func Register(c *gin.Context) {

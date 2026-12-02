@@ -134,3 +134,39 @@ func TestSignupRecordsAcquisition(t *testing.T) {
 		})
 	}
 }
+
+// legacyUserAcquisition is user_acquisitions as app#429 created it, before the
+// last-touch columns.
+type legacyUserAcquisition struct {
+	UserId       int    `gorm:"primaryKey;autoIncrement:false"`
+	Source       string `gorm:"type:varchar(100);not null;default:''"`
+	Medium       string `gorm:"type:varchar(100);not null;default:''"`
+	Campaign     string `gorm:"type:varchar(100);not null;default:''"`
+	Term         string `gorm:"type:varchar(100);not null;default:''"`
+	Content      string `gorm:"type:varchar(100);not null;default:''"`
+	ReferrerHost string `gorm:"type:varchar(100);not null;default:''"`
+	LandingPath  string `gorm:"type:varchar(100);not null;default:''"`
+	FirstSeenAt  int64
+	CreatedAt    int64
+}
+
+func (legacyUserAcquisition) TableName() string { return "user_acquisitions" }
+
+func TestUserAcquisitionsGainLastTouchColumns(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useAffiliateTestDB(t, dialect)
+			require.NoError(t, DB.Migrator().DropTable(&UserAcquisition{}))
+			require.NoError(t, DB.AutoMigrate(&legacyUserAcquisition{}))
+			require.NoError(t, DB.Create(&legacyUserAcquisition{UserId: 1, Source: "google", LandingPath: "/", FirstSeenAt: 10, CreatedAt: 20}).Error)
+
+			require.NoError(t, DB.AutoMigrate(&UserAcquisition{}))
+			var row UserAcquisition
+			require.NoError(t, DB.First(&row, "user_id = ?", 1).Error)
+			assert.Equal(t, "google", row.Source)
+			assert.Empty(t, row.LastSource)
+			assert.Zero(t, row.LastSeenAt)
+			assert.Equal(t, row, row.LastTouch(), "a row from before cc_lt reports its first touch as the last")
+		})
+	}
+}

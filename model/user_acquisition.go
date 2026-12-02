@@ -15,6 +15,12 @@ import (
 // touch below, and it is written only when absent so the first touch wins.
 const FirstTouchCookieName = "cc_ft"
 
+// LastTouchCookieName is the cookie the site and the console overwrite on every
+// landing that carries a utm tag or an external referrer, in the same format as
+// cc_ft. A landing back from a sign-in provider is not a touch, so it never
+// replaces the campaign that brought the visitor.
+const LastTouchCookieName = "cc_lt"
+
 const (
 	firstTouchCookieMaxLength = 1024
 	firstTouchFieldMaxRunes   = 100
@@ -24,6 +30,10 @@ const (
 // the external referrer host that the cc_ft cookie carried at sign-up. There is
 // one row per user; a user created before the cookie existed has no row and
 // reports as unknown. It is a separate table because users is upstream's.
+//
+// The Last fields are the cc_lt cookie: the last landing before sign-up that
+// had a utm tag or an external referrer. LastSeenAt is zero when the browser
+// sent no cc_lt, so the last touch is the first one (LastTouch).
 type UserAcquisition struct {
 	UserId       int    `json:"user_id" gorm:"primaryKey;autoIncrement:false"`
 	Source       string `json:"source" gorm:"type:varchar(100);not null;default:''"`
@@ -37,6 +47,15 @@ type UserAcquisition struct {
 	// account was created and the row was kept.
 	FirstSeenAt int64 `json:"first_seen_at"`
 	CreatedAt   int64 `json:"created_at"`
+
+	LastSource       string `json:"last_source" gorm:"type:varchar(100);not null;default:''"`
+	LastMedium       string `json:"last_medium" gorm:"type:varchar(100);not null;default:''"`
+	LastCampaign     string `json:"last_campaign" gorm:"type:varchar(100);not null;default:''"`
+	LastTerm         string `json:"last_term" gorm:"type:varchar(100);not null;default:''"`
+	LastContent      string `json:"last_content" gorm:"type:varchar(100);not null;default:''"`
+	LastReferrerHost string `json:"last_referrer_host" gorm:"type:varchar(100);not null;default:''"`
+	LastLandingPath  string `json:"last_landing_path" gorm:"type:varchar(100);not null;default:''"`
+	LastSeenAt       int64  `json:"last_seen_at" gorm:"not null;default:0"`
 }
 
 func (UserAcquisition) TableName() string {
@@ -82,6 +101,49 @@ func ParseFirstTouchCookie(value string) *UserAcquisition {
 		LandingPath:  cleanFirstTouchPath(cookie.LandingPath),
 		FirstSeenAt:  cookie.FirstSeenAt,
 	}
+}
+
+// WithLastTouch copies the touch a cc_lt cookie carried (parsed like cc_ft)
+// into the Last fields. A nil last touch, or one with neither a utm tag nor a
+// referrer, leaves them empty.
+func (a *UserAcquisition) WithLastTouch(last *UserAcquisition) *UserAcquisition {
+	if a == nil || last == nil || !last.hasSignal() {
+		return a
+	}
+	a.LastSource = last.Source
+	a.LastMedium = last.Medium
+	a.LastCampaign = last.Campaign
+	a.LastTerm = last.Term
+	a.LastContent = last.Content
+	a.LastReferrerHost = last.ReferrerHost
+	a.LastLandingPath = last.LandingPath
+	a.LastSeenAt = max(last.FirstSeenAt, 1)
+	return a
+}
+
+// LastTouch is the last landing before sign-up as a first-touch-shaped row:
+// the cc_lt fields when the browser sent one, else the first touch itself,
+// since a visitor with no later touch was last brought by the first.
+func (a UserAcquisition) LastTouch() UserAcquisition {
+	if a.LastSeenAt <= 0 {
+		return a
+	}
+	return UserAcquisition{
+		UserId:       a.UserId,
+		Source:       a.LastSource,
+		Medium:       a.LastMedium,
+		Campaign:     a.LastCampaign,
+		Term:         a.LastTerm,
+		Content:      a.LastContent,
+		ReferrerHost: a.LastReferrerHost,
+		LandingPath:  a.LastLandingPath,
+		FirstSeenAt:  a.LastSeenAt,
+		CreatedAt:    a.CreatedAt,
+	}
+}
+
+func (a *UserAcquisition) hasSignal() bool {
+	return a.Source != "" || a.Medium != "" || a.Campaign != "" || a.Term != "" || a.Content != "" || a.ReferrerHost != ""
 }
 
 func cleanFirstTouchField(value string) string {
@@ -136,6 +198,9 @@ func recordUserAcquisition(user *User) {
 	}
 	if row.FirstSeenAt <= 0 || row.FirstSeenAt > row.CreatedAt {
 		row.FirstSeenAt = row.CreatedAt
+	}
+	if row.LastSeenAt > row.CreatedAt {
+		row.LastSeenAt = row.CreatedAt
 	}
 	if err := DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error; err != nil {
 		common.SysError(common.LogText("failed to record the acquisition source of user %d: %s", user.Id, err.Error()))

@@ -58,6 +58,7 @@ var reservedRouteNamespaces = []string{
 	"/wallet",
 	// CoreCode console and public pages.
 	"/affiliates",
+	"/campaign-links",
 	"/email-login",
 	"/enterprise",
 	"/enterprise-applications",

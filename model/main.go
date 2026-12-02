@@ -413,6 +413,7 @@ func migrateDB() error {
 		&UpstreamCost{},
 		&UpstreamBillDay{},
 		&UserAcquisition{},
+		&CampaignLink{},
 	)
 	if err != nil {
 		return err

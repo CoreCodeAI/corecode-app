@@ -507,6 +507,16 @@ func SetApiRouter(router *gin.Engine) {
 			systemInfoRoute.DELETE("/instances/:node_name", controller.DeleteStaleSystemInstance)
 		}
 
+		// Promotion links: any administrator makes and archives them; the
+		// figures carry revenue, so only root reads them, like site insights.
+		campaignLinkRoute := apiRouter.Group("/campaign-links", middleware.DisableCache())
+		{
+			campaignLinkRoute.GET("", middleware.AdminAuth(), controller.ListCampaignLinks)
+			campaignLinkRoute.POST("", middleware.AdminAuth(), controller.CreateCampaignLink)
+			campaignLinkRoute.PUT("/:id/archived", middleware.AdminAuth(), controller.SetCampaignLinkArchived)
+			campaignLinkRoute.GET("/stats", middleware.RootAuth(), controller.GetCampaignLinkStats)
+		}
+
 		siteInsightsRoute := apiRouter.Group("/site-insights")
 		siteInsightsRoute.Use(middleware.DisableCache(), middleware.RootAuth())
 		{

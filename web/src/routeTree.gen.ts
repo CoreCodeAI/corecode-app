@@ -37,6 +37,7 @@ import { Route as RankingsIndexRouteImport } from './routes/rankings/index'
 import { Route as SetupIndexRouteImport } from './routes/setup/index'
 import { Route as authUserResetRouteImport } from './routes/(auth)/user/reset'
 import { Route as AuthenticatedAffiliatesIndexRouteImport } from './routes/_authenticated/affiliates/index'
+import { Route as AuthenticatedCampaignLinksIndexRouteImport } from './routes/_authenticated/campaign-links/index'
 import { Route as AuthenticatedChannelsIndexRouteImport } from './routes/_authenticated/channels/index'
 import { Route as AuthenticatedChatChatIdRouteImport } from './routes/_authenticated/chat/$chatId'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard/index'
@@ -227,6 +228,12 @@ const AuthenticatedAffiliatesIndexRoute =
   AuthenticatedAffiliatesIndexRouteImport.update({
     id: '/affiliates/',
     path: '/affiliates/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedCampaignLinksIndexRoute =
+  AuthenticatedCampaignLinksIndexRouteImport.update({
+    id: '/campaign-links/',
+    path: '/campaign-links/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
 const AuthenticatedChannelsIndexRoute =
@@ -565,6 +572,7 @@ export interface FileRoutesByFullPath {
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
   '/affiliates/': typeof AuthenticatedAffiliatesIndexRoute
+  '/campaign-links/': typeof AuthenticatedCampaignLinksIndexRoute
   '/channels/': typeof AuthenticatedChannelsIndexRoute
   '/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/enterprise-applications/': typeof AuthenticatedEnterpriseApplicationsIndexRoute
@@ -643,6 +651,7 @@ export interface FileRoutesByTo {
   '/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
   '/affiliates': typeof AuthenticatedAffiliatesIndexRoute
+  '/campaign-links': typeof AuthenticatedCampaignLinksIndexRoute
   '/channels': typeof AuthenticatedChannelsIndexRoute
   '/dashboard': typeof AuthenticatedDashboardIndexRoute
   '/enterprise-applications': typeof AuthenticatedEnterpriseApplicationsIndexRoute
@@ -725,6 +734,7 @@ export interface FileRoutesById {
   '/_authenticated/usage-logs/$section': typeof AuthenticatedUsageLogsSectionRoute
   '/_authenticated/usage-logs/audit': typeof AuthenticatedUsageLogsAuditRoute
   '/_authenticated/affiliates/': typeof AuthenticatedAffiliatesIndexRoute
+  '/_authenticated/campaign-links/': typeof AuthenticatedCampaignLinksIndexRoute
   '/_authenticated/channels/': typeof AuthenticatedChannelsIndexRoute
   '/_authenticated/dashboard/': typeof AuthenticatedDashboardIndexRoute
   '/_authenticated/enterprise-applications/': typeof AuthenticatedEnterpriseApplicationsIndexRoute
@@ -806,6 +816,7 @@ export interface FileRouteTypes {
     | '/usage-logs/$section'
     | '/usage-logs/audit'
     | '/affiliates/'
+    | '/campaign-links/'
     | '/channels/'
     | '/dashboard/'
     | '/enterprise-applications/'
@@ -884,6 +895,7 @@ export interface FileRouteTypes {
     | '/usage-logs/$section'
     | '/usage-logs/audit'
     | '/affiliates'
+    | '/campaign-links'
     | '/channels'
     | '/dashboard'
     | '/enterprise-applications'
@@ -965,6 +977,7 @@ export interface FileRouteTypes {
     | '/_authenticated/usage-logs/$section'
     | '/_authenticated/usage-logs/audit'
     | '/_authenticated/affiliates/'
+    | '/_authenticated/campaign-links/'
     | '/_authenticated/channels/'
     | '/_authenticated/dashboard/'
     | '/_authenticated/enterprise-applications/'
@@ -1228,6 +1241,13 @@ declare module '@tanstack/react-router' {
       path: '/affiliates'
       fullPath: '/affiliates/'
       preLoaderRoute: typeof AuthenticatedAffiliatesIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/campaign-links/': {
+      id: '/_authenticated/campaign-links/'
+      path: '/campaign-links'
+      fullPath: '/campaign-links/'
+      preLoaderRoute: typeof AuthenticatedCampaignLinksIndexRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/channels/': {
@@ -1691,6 +1711,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedUsageLogsSectionRoute: typeof AuthenticatedUsageLogsSectionRoute
   AuthenticatedUsageLogsAuditRoute: typeof AuthenticatedUsageLogsAuditRoute
   AuthenticatedAffiliatesIndexRoute: typeof AuthenticatedAffiliatesIndexRoute
+  AuthenticatedCampaignLinksIndexRoute: typeof AuthenticatedCampaignLinksIndexRoute
   AuthenticatedChannelsIndexRoute: typeof AuthenticatedChannelsIndexRoute
   AuthenticatedDashboardIndexRoute: typeof AuthenticatedDashboardIndexRoute
   AuthenticatedEnterpriseApplicationsIndexRoute: typeof AuthenticatedEnterpriseApplicationsIndexRoute
@@ -1731,6 +1752,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedUsageLogsSectionRoute: AuthenticatedUsageLogsSectionRoute,
   AuthenticatedUsageLogsAuditRoute: AuthenticatedUsageLogsAuditRoute,
   AuthenticatedAffiliatesIndexRoute: AuthenticatedAffiliatesIndexRoute,
+  AuthenticatedCampaignLinksIndexRoute: AuthenticatedCampaignLinksIndexRoute,
   AuthenticatedChannelsIndexRoute: AuthenticatedChannelsIndexRoute,
   AuthenticatedDashboardIndexRoute: AuthenticatedDashboardIndexRoute,
   AuthenticatedEnterpriseApplicationsIndexRoute:
