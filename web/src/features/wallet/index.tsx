@@ -141,6 +141,9 @@ export function Wallet(props: WalletProps) {
   const userLoading = selfQuery.isPending
   const refreshSelf = useRefreshSelf()
   const paymentWait = usePaymentConfirmation()
+  // The inviter manages this account's funds: show the balance and its
+  // credits, but no way to pay, redeem or invite.
+  const managed = user?.managed_wallet === true
 
   const refreshBalance = useCallback(async () => {
     await refreshSelf()
@@ -366,68 +369,72 @@ export function Wallet(props: WalletProps) {
               onDismiss={paymentWait.dismiss}
             />
             <PlanGateBanner />
-            <ConcurrencyTierCard info={topupInfo?.concurrency} />
+            {!managed && <ConcurrencyTierCard info={topupInfo?.concurrency} />}
 
-            <div
-              className={
-                showSubscriptionPanel
-                  ? 'grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] xl:items-start'
-                  : 'grid gap-4'
-              }
-            >
-              <div id='wallet-add-funds' className='scroll-mt-4'>
-                <RechargeFormCard
+            {!managed && (
+              <div
+                className={
+                  showSubscriptionPanel
+                    ? 'grid gap-4 xl:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.95fr)] xl:items-start'
+                    : 'grid gap-4'
+                }
+              >
+                <div id='wallet-add-funds' className='scroll-mt-4'>
+                  <RechargeFormCard
+                    topupInfo={topupInfo}
+                    presetAmounts={presetAmounts}
+                    onSelectPreset={handleSelectPreset}
+                    topupAmount={topupAmount}
+                    onTopupAmountChange={handleTopupAmountChange}
+                    paymentAmount={paymentAmount}
+                    paymentAmountType={getCurrentPaymentType()}
+                    calculating={calculating}
+                    calculationFailed={calculationFailed}
+                    onPaymentMethodSelect={handlePaymentMethodSelect}
+                    paymentLoading={paymentLoading}
+                    redemptionCode={redemptionCode}
+                    onRedemptionCodeChange={setRedemptionCode}
+                    onRedeem={handleRedeem}
+                    redeeming={redeeming}
+                    topupLink={topupInfo?.topup_link}
+                    loading={topupLoading}
+                    priceRatio={(status?.price as number) || 1}
+                    usdExchangeRate={effectiveUsdExchangeRate}
+                    onOpenBilling={() => setBillingDialogOpen(true)}
+                    creemProducts={topupInfo?.creem_products}
+                    enableCreemTopup={topupInfo?.enable_creem_topup}
+                    onCreemProductSelect={handleCreemProductSelect}
+                    enableWaffoTopup={topupInfo?.enable_waffo_topup}
+                    waffoPayMethods={topupInfo?.waffo_pay_methods}
+                    waffoMinTopup={topupInfo?.waffo_min_topup}
+                    onWaffoMethodSelect={handleWaffoMethodSelect}
+                    enableWaffoPancakeTopup={
+                      topupInfo?.enable_waffo_pancake_topup
+                    }
+                  />
+                </div>
+
+                <SubscriptionPlansCard
                   topupInfo={topupInfo}
-                  presetAmounts={presetAmounts}
-                  onSelectPreset={handleSelectPreset}
-                  topupAmount={topupAmount}
-                  onTopupAmountChange={handleTopupAmountChange}
-                  paymentAmount={paymentAmount}
-                  paymentAmountType={getCurrentPaymentType()}
-                  calculating={calculating}
-                  calculationFailed={calculationFailed}
-                  onPaymentMethodSelect={handlePaymentMethodSelect}
-                  paymentLoading={paymentLoading}
-                  redemptionCode={redemptionCode}
-                  onRedemptionCodeChange={setRedemptionCode}
-                  onRedeem={handleRedeem}
-                  redeeming={redeeming}
-                  topupLink={topupInfo?.topup_link}
-                  loading={topupLoading}
-                  priceRatio={(status?.price as number) || 1}
-                  usdExchangeRate={effectiveUsdExchangeRate}
-                  onOpenBilling={() => setBillingDialogOpen(true)}
-                  creemProducts={topupInfo?.creem_products}
-                  enableCreemTopup={topupInfo?.enable_creem_topup}
-                  onCreemProductSelect={handleCreemProductSelect}
-                  enableWaffoTopup={topupInfo?.enable_waffo_topup}
-                  waffoPayMethods={topupInfo?.waffo_pay_methods}
-                  waffoMinTopup={topupInfo?.waffo_min_topup}
-                  onWaffoMethodSelect={handleWaffoMethodSelect}
-                  enableWaffoPancakeTopup={
-                    topupInfo?.enable_waffo_pancake_topup
-                  }
+                  onAvailabilityChange={handleSubscriptionAvailabilityChange}
+                  userQuota={user?.quota}
+                  onPurchaseSuccess={refreshBalance}
+                  onPaymentStarted={watchOrder}
                 />
               </div>
-
-              <SubscriptionPlansCard
-                topupInfo={topupInfo}
-                onAvailabilityChange={handleSubscriptionAvailabilityChange}
-                userQuota={user?.quota}
-                onPurchaseSuccess={refreshBalance}
-                onPaymentStarted={watchOrder}
-              />
-            </div>
+            )}
 
             <RecentCreditsCard />
 
-            <AffiliateRewardsCard
-              user={user}
-              complianceConfirmed={
-                topupInfo?.payment_compliance_confirmed !== false
-              }
-              onBalanceChange={refreshBalance}
-            />
+            {!managed && (
+              <AffiliateRewardsCard
+                user={user}
+                complianceConfirmed={
+                  topupInfo?.payment_compliance_confirmed !== false
+                }
+                onBalanceChange={refreshBalance}
+              />
+            )}
           </div>
         </SectionPageLayout.Content>
       </SectionPageLayout>

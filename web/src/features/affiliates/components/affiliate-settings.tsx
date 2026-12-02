@@ -42,6 +42,7 @@ const AFFILIATE_DEFAULTS: AffiliateValues = {
   'affiliate_setting.gift_blocked_email_domains': '',
   'affiliate_setting.reserved_code_words':
     'corecode\nalphafox\nanthropic\nclaude\nofficial\nguanfang\nadmin\nsupport\nkefu',
+  'affiliate_setting.managed_wallet_inviters': '',
 }
 
 /** The program's terms, saved as option rows like any system setting. */

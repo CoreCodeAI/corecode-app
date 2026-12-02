@@ -46,6 +46,11 @@ type AffiliateSetting struct {
 	// ReservedCodeWords lists words, one per line or comma separated, that a
 	// user may not choose as their code. Root's codes are not checked.
 	ReservedCodeWords string `json:"reserved_code_words"`
+	// ManagedWalletInviters lists user ids, one per line or comma separated,
+	// whose invitees' funds the inviter manages: their wallet shows the
+	// balance and its credits but no way to pay, redeem or invite. The
+	// console hides those; the server still accepts them.
+	ManagedWalletInviters string `json:"managed_wallet_inviters"`
 }
 
 var affiliateSetting = AffiliateSetting{
@@ -79,6 +84,12 @@ func ValidateAffiliateOption(field string, value string) error {
 		if number, err := strconv.Atoi(value); err != nil || number < 0 {
 			return fmt.Errorf("Affiliate %s must be a non-negative whole number", field)
 		}
+	case "managed_wallet_inviters":
+		for entry := range strings.FieldsFuncSeq(value, affiliateListSeparator) {
+			if id, err := strconv.Atoi(entry); err != nil || id <= 0 {
+				return fmt.Errorf("Affiliate %s must list user ids, got %q", field, entry)
+			}
+		}
 	case "invite_bonus":
 		if number, err := strconv.ParseFloat(value, 64); err != nil || number < 0 || number > 1000 {
 			return fmt.Errorf("Affiliate %s must be an amount between 0 and 1000", field)
@@ -95,9 +106,7 @@ func ValidateAffiliateOption(field string, value string) error {
 func (s *AffiliateSetting) CodeReserved(code string) bool {
 	normalize := strings.NewReplacer("-", "", "_", "")
 	code = normalize.Replace(strings.ToLower(code))
-	for word := range strings.FieldsFuncSeq(strings.ToLower(s.ReservedCodeWords), func(r rune) bool {
-		return r == ',' || r == '\n' || r == '\r' || r == ' ' || r == '\t'
-	}) {
+	for word := range strings.FieldsFuncSeq(strings.ToLower(s.ReservedCodeWords), affiliateListSeparator) {
 		if word = normalize.Replace(word); code == word {
 			return true
 		}
@@ -129,11 +138,27 @@ func (s *AffiliateSetting) GiftEmailDomainBlocked(email string) bool {
 		return false
 	}
 	domain := strings.ToLower(strings.TrimSpace(email[at+1:]))
-	for blocked := range strings.FieldsFuncSeq(strings.ToLower(s.GiftBlockedEmailDomains), func(r rune) bool {
-		return r == ',' || r == '\n' || r == '\r' || r == ' ' || r == '\t'
-	}) {
+	for blocked := range strings.FieldsFuncSeq(strings.ToLower(s.GiftBlockedEmailDomains), affiliateListSeparator) {
 		blocked = strings.TrimPrefix(blocked, "@")
 		if domain == blocked || strings.HasSuffix(domain, "."+blocked) {
+			return true
+		}
+	}
+	return false
+}
+
+func affiliateListSeparator(r rune) bool {
+	return r == ',' || r == '\n' || r == '\r' || r == ' ' || r == '\t'
+}
+
+// ManagesWalletOf reports whether inviterId is in ManagedWalletInviters, so
+// the users it invited see a wallet without payment, redemption or invites.
+func (s *AffiliateSetting) ManagesWalletOf(inviterId int) bool {
+	if inviterId <= 0 {
+		return false
+	}
+	for field := range strings.FieldsFuncSeq(s.ManagedWalletInviters, affiliateListSeparator) {
+		if id, err := strconv.Atoi(field); err == nil && id == inviterId {
 			return true
 		}
 	}
