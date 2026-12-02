@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Superseded on 2026-12-02 by [limit the newcomer plan only when it is bought](2026-12-02-limit-the-newcomer-plan-only-when-it-is-bought.md): the gate no longer runs.
+
 ## Problem
 
 The purchase check (`CheckSubscriptionPurchaseFrom`, `checkLimitedPlanAddressFarm`) sees

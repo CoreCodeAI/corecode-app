@@ -3,6 +3,8 @@
 Status: implemented. Refines [gate the newcomer plan when a request is
 billed](2026-11-21-gate-the-newcomer-plan-at-billing-time.md).
 
+Superseded on 2026-12-02 by [limit the newcomer plan only when it is bought](2026-12-02-limit-the-newcomer-plan-only-when-it-is-bought.md): the gate no longer runs.
+
 ## Problem
 
 Three weaknesses of the per-address gate, found on 2026-11-21 within hours of its release:

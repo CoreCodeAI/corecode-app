@@ -22,8 +22,8 @@ import (
 //     "context canceled", and those are counted as client_cancel, apart.
 //   - gate_wallet: the newcomer plan's address gate moved the request onto the
 //     wallet (admin_info.limited_plan_ip_gate = wallet). The customer paid cash
-//     for a request their plan would have covered. This view counts it from
-//     the customer's side; the risk tab counts what the gate saved.
+//     for a request their plan would have covered. The gate ran from
+//     2026-11-21 to 2026-12-02; later requests carry no such marker.
 //
 // A request is counted once, under the first kind above that fits. Apart from
 // the waste: requests the customer cancelled and was charged for

@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Superseded in part on 2026-12-02 by [limit the newcomer plan only when it is bought](2026-12-02-limit-the-newcomer-plan-only-when-it-is-bought.md): its newcomer-plan gate view was removed with the gate.
+
 ## Problem
 
 The owner gave away quota in several ways (invite gift plans, the ¥29.9 newcomer plan,

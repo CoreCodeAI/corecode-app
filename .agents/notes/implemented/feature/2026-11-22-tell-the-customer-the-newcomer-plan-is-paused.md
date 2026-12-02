@@ -3,6 +3,8 @@
 Status: implemented. Display only; the judgment of
 [the gate](2026-11-21-gate-the-newcomer-plan-by-network-and-account.md) is unchanged.
 
+Superseded on 2026-12-02 by [limit the newcomer plan only when it is bought](2026-12-02-limit-the-newcomer-plan-only-when-it-is-bought.md): the gate no longer runs.
+
 ## Problem
 
 Feedback #52 (2026-11-22): a customer bought the $50 newcomer plan, the gate judged
