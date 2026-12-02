@@ -56,6 +56,11 @@ say what finally brought a visitor who first came from somewhere else.
   write through one `writeTouchCookie`, which saves the shared flags a second copy. The console's
   `cc_ft` is unchanged. A first landing on a sign-in return page, such as a magic link
   opened on a new phone, still records the mail client as its referrer, as before.
+- **`/sign-in`'s first-load budget goes from 355 to 356 KB, with the owner's approval.**
+  Every console route puts its definition and its role check in the entry, so the new
+  page costs the boot pages too; with the lazy last-touch loader the branch adds about 183
+  brotli bytes to `/sign-in` in CI, where main had 140 left. The other two budgets still
+  have room.
 - **Any administrator makes links; only root reads the figures.** The figures carry paid
   amounts, like site insights. The stats credit each customer created in the window to a
   link, a campaign and a channel (`AcquisitionChannel`), once by first touch and once by
@@ -92,7 +97,8 @@ say what finally brought a visitor who first came from somewhere else.
   `/dashboard/overview` 287 → 193, `/keys` 998 → 904. Main's CI reported 158 bytes left
   on `/sign-in`. Rebased on 0c8681a93, which grew the core pages, the branch was 22 bytes
   over on `/sign-in`; with the shared cookie writer it leaves 29, `/dashboard/overview`
-  168 and `/keys` 879.
+  168 and `/keys` 879. CI measured the same branch 43 bytes over on `/sign-in` (main: 140
+  left), 96 left on `/dashboard/overview` and 807 on `/keys`, hence the raise.
 - End to end on a local server with SQLite and a real browser: `/c/LD-LAUNCH?aff=magpie&utm_source=evil`
   answered 302 to `/sign-up?aff=magpie&utm_source=linuxdo&…&utm_content=pinned` with
   `no-store` and no cookie. The landing wrote `cc_ft` and `cc_lt`. A later
