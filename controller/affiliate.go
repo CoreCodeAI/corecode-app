@@ -591,6 +591,55 @@ type adminAffiliateWithdrawalRequest struct {
 	Note string `json:"note"`
 }
 
+// adminRecordAffiliateWithdrawalRequest is a payout already made to a
+// channel outside new-api. PaidAt defaults to now and cannot be in the future.
+type adminRecordAffiliateWithdrawalRequest struct {
+	Quota   int64  `json:"quota"`
+	Account string `json:"account"`
+	Note    string `json:"note"`
+	PaidAt  int64  `json:"paid_at"`
+}
+
+// AdminRecordAffiliateWithdrawal records a payout already made to a channel
+// as a paid withdrawal, taking its quota out of the balance
+// (model.RecordPaidAffiliateWithdrawal). Like paying a pending withdrawal it
+// only moves quota out of a balance, so it needs root and writes an audit
+// entry, but no step-up proof.
+func AdminRecordAffiliateWithdrawal(c *gin.Context) {
+	user, ok := affiliateManagedUser(c)
+	if !ok {
+		return
+	}
+	var req adminRecordAffiliateWithdrawalRequest
+	if err := common.DecodeJson(c.Request.Body, &req); err != nil || req.Quota <= 0 {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	now := common.GetTimestamp()
+	if req.PaidAt == 0 {
+		req.PaidAt = now
+	}
+	if req.PaidAt < 0 || req.PaidAt > now {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	withdrawal, err := model.RecordPaidAffiliateWithdrawal(user.Id, req.Quota, req.Account, req.Note, req.PaidAt, c.GetInt("id"))
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
+	recordManageAuditFor(c, user.Id, "user.manage", map[string]any{
+		"username":      user.Username,
+		"id":            user.Id,
+		"action":        "record_affiliate_withdrawal",
+		"withdrawal_id": withdrawal.Id,
+		"quota":         withdrawal.Quota,
+		"money":         withdrawal.Money,
+		"paid_at":       withdrawal.ProcessedAt,
+	})
+	common.ApiSuccess(c, withdrawal)
+}
+
 // AdminPayAffiliateWithdrawal records that a pending withdrawal was paid
 // out offline.
 func AdminPayAffiliateWithdrawal(c *gin.Context) {

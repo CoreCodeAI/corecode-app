@@ -1026,6 +1026,61 @@ func RequestAffiliateWithdrawal(userId int, quota int64, account string) (*Affil
 	return withdrawal, nil
 }
 
+// RecordPaidAffiliateWithdrawal records a payout an administrator already made
+// to a channel outside new-api: it takes quota out of the balance and stores
+// the withdrawal as paid at paidAt, in one transaction. It skips the minimum
+// withdrawal, which bounds requests and not what was actually paid.
+func RecordPaidAffiliateWithdrawal(userId int, quota int64, account string, note string, paidAt int64, adminId int) (*AffiliateWithdrawal, error) {
+	account = strings.TrimSpace(account)
+	if len(account) > affiliateAccountMaxLen {
+		return nil, ErrAffiliateAccountInvalid
+	}
+	note = strings.TrimSpace(note)
+	if len(note) > affiliateNoteMaxLen {
+		note = note[:affiliateNoteMaxLen]
+	}
+	affiliate, err := GetAffiliate(userId)
+	if err != nil {
+		return nil, err
+	}
+	if affiliate == nil {
+		return nil, ErrAffiliateNotFound
+	}
+	if !affiliate.Channel {
+		return nil, ErrAffiliateNotChannel
+	}
+	money := AffiliateMoneyFromQuota(quota)
+	if quota <= 0 || money <= 0 {
+		return nil, ErrAffiliateWithdrawalTooSmall
+	}
+	withdrawal := &AffiliateWithdrawal{
+		UserId:      userId,
+		Quota:       quota,
+		Money:       money,
+		Account:     account,
+		Status:      AffiliateWithdrawalPaid,
+		Note:        note,
+		CreatedAt:   paidAt,
+		ProcessedAt: paidAt,
+		ProcessedBy: adminId,
+	}
+	err = DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&Affiliate{}).Where("user_id = ? AND balance >= ?", userId, quota).
+			Update("balance", gorm.Expr("balance - ?", quota))
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return ErrAffiliateBalanceInsufficient
+		}
+		return tx.Create(withdrawal).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	return withdrawal, nil
+}
+
 // ProcessAffiliateWithdrawal settles a pending withdrawal as paid or
 // rejected. A rejection returns the quota to the balance in the same
 // transaction; a request that is no longer pending is left unchanged.
