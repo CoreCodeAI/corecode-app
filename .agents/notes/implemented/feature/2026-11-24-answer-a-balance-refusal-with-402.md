@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Superseded in part on 2026-12-02 by [limit the newcomer plan only when it is bought](2026-12-02-limit-the-newcomer-plan-only-when-it-is-bought.md): the newcomer-plan gate and its 403 were removed.
+
 ## Problem
 
 A request the wallet and subscription could not cover was refused with HTTP 403 and a long English

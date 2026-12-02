@@ -68,7 +68,6 @@ const (
 	MsgQuotaShortfallAboveCap                 = "quota.shortfall_above_cap"
 	MsgQuotaSubscriptionInsufficient          = "quota.subscription_insufficient"
 	MsgQuotaSubscriptionAndWalletInsufficient = "quota.subscription_and_wallet_insufficient"
-	MsgQuotaLimitedPlanGate                   = "quota.limited_plan_gate"
 
 	// English one-line summaries of the quota refusals, appended in brackets
 	// to the Chinese text for a reader who stated no language

@@ -25,17 +25,11 @@ import {
   campaignReturn,
   campaignScale,
   funnelSteps,
-  gateMistakeRate,
-  gatedRequests,
   newcomerNet,
   orderedCampaigns,
 } from '../../campaign-analysis'
-import type { CampaignInsights, CampaignRow, GateInsights } from '../../types'
+import type { CampaignInsights, CampaignRow } from '../../types'
 import { CampaignRoiPanel } from '../campaign-roi'
-import { GateEffectPanel } from '../risk-gate-effect'
-
-const DAY = 86400
-const START = 1761408000
 
 function row(kind: string, overrides: Partial<CampaignRow> = {}): CampaignRow {
   return {
@@ -87,49 +81,6 @@ const campaigns: CampaignInsights = {
 
 const newcomer = campaigns.newcomer as NonNullable<CampaignInsights['newcomer']>
 
-const gate: GateInsights = {
-  days: [
-    {
-      day: START,
-      wallet: 3,
-      other_plan: 0,
-      refused: 1,
-      wallet_usd: 6,
-      users: 3,
-      exits: 0,
-    },
-    {
-      day: START + DAY,
-      wallet: 1,
-      other_plan: 1,
-      refused: 0,
-      wallet_usd: 5,
-      users: 2,
-      exits: 2,
-    },
-  ],
-  exits: [{ kind: 'crowd', requests: 1, users: 1 }],
-  wallet: 4,
-  other_plan: 1,
-  refused: 1,
-  wallet_usd: 11,
-  users: 4,
-  crowd: {
-    accounts: 2,
-    gated: 2,
-    granted_usd: 100,
-    used_usd: 50,
-    unused_usd: 50,
-  },
-  exemptions: {
-    accounts: 1,
-    in_range: 1,
-    gated: 1,
-    wallet_before_usd: 3,
-    refunded_usd: 4,
-  },
-}
-
 describe('campaign analysis', () => {
   it('measures return as payments plus a newcomer plan’s own price, over the cost', () => {
     const plan = campaigns.rows[1]
@@ -166,12 +117,6 @@ describe('campaign analysis', () => {
     expect(funnelSteps(undefined)).toEqual([])
     expect(funnelSteps({ ...newcomer, bought: 0 })).toEqual([])
     expect(newcomerNet(newcomer)).toBeCloseTo(59.8 + 50 - 53)
-  })
-
-  it('counts every gated request and the mistake rate over the accounts acted on', () => {
-    expect(gatedRequests(gate)).toBe(6)
-    expect(gateMistakeRate(gate)).toBe(0.25)
-    expect(gateMistakeRate({ ...gate, users: 0 })).toBeNull()
   })
 })
 
@@ -226,45 +171,6 @@ describe('CampaignRoiPanel', () => {
     ).toBeInTheDocument()
     expect(
       screen.queryByLabelText('Newcomer plan funnel')
-    ).not.toBeInTheDocument()
-  })
-})
-
-describe('GateEffectPanel', () => {
-  it('leads with the one-line conclusion and lists the shared exits', () => {
-    render(
-      <GateEffectPanel
-        data={gate}
-        range={{ start: START, end: START + 2 * DAY, days: 2, hourly: false }}
-      />
-    )
-    expect(screen.getByText('Newcomer plan gate')).toBeInTheDocument()
-    expect(
-      screen.getByText(/acted on 4 accounts in 6 requests/)
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/1 accounts it acted on were exempted.*\(25%\)/)
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText(/Used by many accounts without the plan 1/)
-    ).toBeInTheDocument()
-    expect(screen.getByText('Exempted as mistakes')).toBeInTheDocument()
-  })
-
-  it('says so when no shared exit was let through', () => {
-    render(<GateEffectPanel data={{ ...gate, exits: [] }} />)
-    expect(
-      screen.getByText('No shared exit was let through in this range.')
-    ).toBeInTheDocument()
-  })
-
-  it('shows the error state, not zeros, when the read failed', () => {
-    render(
-      <GateEffectPanel data={undefined} source={{ status: 'error' } as never} />
-    )
-    expect(screen.getByText('Could not be read')).toBeInTheDocument()
-    expect(
-      screen.queryByText('Requests the gate acted on')
     ).not.toBeInTheDocument()
   })
 })

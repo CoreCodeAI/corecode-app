@@ -16,12 +16,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import type {
-  CampaignInsights,
-  CampaignRow,
-  GateInsights,
-  NewcomerFunnel,
-} from './types'
+import type { CampaignInsights, CampaignRow, NewcomerFunnel } from './types'
 
 /** The kinds of campaign, in the order the panel lists them. */
 export const CAMPAIGN_KINDS = [
@@ -94,17 +89,4 @@ export function funnelSteps(funnel: NewcomerFunnel | undefined): FunnelStep[] {
 /** The newcomer plan's net: what its buyers paid, for it and after, less the quota they used. */
 export function newcomerNet(funnel: NewcomerFunnel) {
   return funnel.pack_money + funnel.repaid_money - funnel.used_usd
-}
-
-/** Every request the gate kept off a plan: moved to the wallet, turned away, or paid by another plan. */
-export function gatedRequests(data: GateInsights) {
-  return data.wallet + data.refused + data.other_plan
-}
-
-/**
- * The share of the accounts the gate acted on that an administrator then
- * exempted: its known mistakes. Null when it acted on none.
- */
-export function gateMistakeRate(data: GateInsights): number | null {
-  return data.users > 0 ? data.exemptions.gated / data.users : null
 }
