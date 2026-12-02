@@ -298,6 +298,7 @@ func SetApiRouter(router *gin.Engine) {
 				affiliateRootRoute.PUT("/users/:id/address-exemption", controller.AdminSetUserAffiliateAddressExemption)
 				affiliateRootRoute.GET("/users/:id/commissions", controller.AdminGetUserAffiliateCommissions)
 				affiliateRootRoute.GET("/users/:id/invitees", controller.AdminGetUserAffiliateInvitees)
+				affiliateRootRoute.POST("/users/:id/withdrawals", controller.AdminRecordAffiliateWithdrawal)
 				affiliateRootRoute.GET("/withdrawals", controller.AdminGetAffiliateWithdrawals)
 				affiliateRootRoute.GET("/withdrawal-count", controller.AdminGetAffiliateWithdrawalCount)
 				affiliateRootRoute.POST("/withdrawals/:id/pay", controller.AdminPayAffiliateWithdrawal)

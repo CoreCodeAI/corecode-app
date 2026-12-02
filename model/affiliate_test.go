@@ -3,6 +3,7 @@ package model
 import (
 	"fmt"
 	"os"
+	"strings"
 	"sync"
 	"testing"
 
@@ -801,6 +802,59 @@ func TestSetUserInviterDatabaseMatrix(t *testing.T) {
 			var cleared User
 			require.NoError(t, DB.Select("inviter_id").Where("id = ?", c.Id).First(&cleared).Error)
 			assert.Zero(t, cleared.InviterId)
+		})
+	}
+}
+
+func TestRecordPaidAffiliateWithdrawalDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useAffiliateTestDB(t, dialect)
+			dollars := func(n int) int64 { return int64(n * affiliateDollar) }
+
+			// Only channels are paid out, as with a channel's own request.
+			plain := registerAffiliateTestUser(t, "aff_plain", "")
+			require.NoError(t, EnsureDefaultAffiliate(plain.Id))
+			require.NoError(t, DB.Model(&Affiliate{}).Where("user_id = ?", plain.Id).Update("balance", dollars(80)).Error)
+			_, err := RecordPaidAffiliateWithdrawal(plain.Id, dollars(75), "", "", 1_800_000_000, 1)
+			assert.ErrorIs(t, err, ErrAffiliateNotChannel)
+
+			// A channel was paid ¥75 by hand, below the ¥100 minimum a request
+			// needs, while its balance held ¥75 and a fraction of a cent.
+			ch := registerAffiliateTestUser(t, "aff_channel", "")
+			_, err = SetAffiliate(ch.Id, 10, AffiliateTierRetail, 1)
+			require.NoError(t, err)
+			balance := dollars(75) + 2986
+			require.NoError(t, DB.Model(&Affiliate{}).Where("user_id = ?", ch.Id).Update("balance", balance).Error)
+
+			_, err = RecordPaidAffiliateWithdrawal(ch.Id, balance+1, "", "", 1_800_000_000, 1)
+			assert.ErrorIs(t, err, ErrAffiliateBalanceInsufficient)
+			_, err = RecordPaidAffiliateWithdrawal(ch.Id, dollars(75), strings.Repeat("a", 256), "", 1_800_000_000, 1)
+			assert.ErrorIs(t, err, ErrAffiliateAccountInvalid)
+			_, err = RecordPaidAffiliateWithdrawal(ch.Id, 0, "", "", 1_800_000_000, 1)
+			assert.ErrorIs(t, err, ErrAffiliateWithdrawalTooSmall)
+			assert.Equal(t, balance, affiliateTestBalance(t, ch.Id), "a refused record leaves the balance")
+
+			paid, err := RecordPaidAffiliateWithdrawal(ch.Id, balance, " wechat ", " paid by hand ", 1_800_000_000, 7)
+			require.NoError(t, err)
+			assert.Zero(t, affiliateTestBalance(t, ch.Id))
+			var stored AffiliateWithdrawal
+			require.NoError(t, DB.First(&stored, paid.Id).Error)
+			assert.Equal(t, AffiliateWithdrawal{
+				Id: paid.Id, UserId: ch.Id, Quota: balance, Money: 75, Account: "wechat", Status: AffiliateWithdrawalPaid,
+				Note: "paid by hand", CreatedAt: 1_800_000_000, ProcessedAt: 1_800_000_000, ProcessedBy: 7,
+			}, stored)
+
+			// It is already settled: nothing waits for an administrator and
+			// it cannot be rejected back into the balance.
+			pending, err := CountPendingAffiliateWithdrawals()
+			require.NoError(t, err)
+			assert.Zero(t, pending)
+			_, err = ProcessAffiliateWithdrawal(paid.Id, false, 1, "")
+			assert.ErrorIs(t, err, ErrAffiliateWithdrawalProcessed)
+			assert.Zero(t, affiliateTestBalance(t, ch.Id))
+			_, err = RecordPaidAffiliateWithdrawal(ch.Id, 1, "", "", 1_800_000_000, 1)
+			assert.ErrorIs(t, err, ErrAffiliateWithdrawalTooSmall, "under a cent pays nothing")
 		})
 	}
 }
