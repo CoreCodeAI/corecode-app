@@ -68,6 +68,11 @@ const affiliateSchema = z
     invite_bonus: z.number().min(0).max(1000),
     gift_blocked_email_domains: z.string(),
     reserved_code_words: z.string(),
+    managed_wallet_inviters: z
+      .string()
+      .regex(/^[\s,]*(?:[1-9]\d*[\s,]+)*(?:[1-9]\d*)?[\s,]*$/, {
+        message: 'One user ID per line',
+      }),
   })
   .refine((v) => v.self_serve_rate <= v.max_rate, {
     path: ['self_serve_rate'],
@@ -89,6 +94,7 @@ export type AffiliateValues = {
   'affiliate_setting.invite_bonus': number
   'affiliate_setting.gift_blocked_email_domains': string
   'affiliate_setting.reserved_code_words': string
+  'affiliate_setting.managed_wallet_inviters': string
 }
 
 type AffiliateFormProps = {
@@ -108,6 +114,7 @@ const toFormValues = (d: AffiliateValues): AffiliateFormValues => ({
   invite_bonus: d['affiliate_setting.invite_bonus'],
   gift_blocked_email_domains: d['affiliate_setting.gift_blocked_email_domains'],
   reserved_code_words: d['affiliate_setting.reserved_code_words'],
+  managed_wallet_inviters: d['affiliate_setting.managed_wallet_inviters'],
 })
 
 const toOptionValues = (v: AffiliateFormValues): AffiliateValues => ({
@@ -124,12 +131,17 @@ const toOptionValues = (v: AffiliateFormValues): AffiliateValues => ({
   'affiliate_setting.gift_blocked_email_domains':
     v.gift_blocked_email_domains.trim(),
   'affiliate_setting.reserved_code_words': v.reserved_code_words.trim(),
+  'affiliate_setting.managed_wallet_inviters': v.managed_wallet_inviters.trim(),
 })
 
 type PlanName = 'gift_plan_id' | 'retail_gift_plan_id'
 type NumberName = Exclude<
   keyof AffiliateFormValues,
-  'enabled' | 'gift_blocked_email_domains' | 'reserved_code_words' | PlanName
+  | 'enabled'
+  | 'gift_blocked_email_domains'
+  | 'reserved_code_words'
+  | 'managed_wallet_inviters'
+  | PlanName
 >
 
 export function AffiliateForm(props: AffiliateFormProps) {
@@ -361,6 +373,24 @@ export function AffiliateForm(props: AffiliateFormProps) {
                     'One per line. Users cannot choose one of these words as their code, ignoring case, hyphens and underscores; a code that only contains one is allowed. Simple codes such as 888, 6688 or 123 are always reserved. Codes you set for a user are not checked.'
                   )}
                 </FormDescription>
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name='managed_wallet_inviters'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('Inviters who manage wallets')}</FormLabel>
+                <FormControl>
+                  <Textarea rows={3} placeholder='6077' {...field} />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'One user ID per line. Users these accounts invited see only their balance, spending and credit history in the wallet: no top-up, redemption, plans or invitations. Their payment and invitation APIs still work.'
+                  )}
+                </FormDescription>
+                <FormMessage />
               </FormItem>
             )}
           />

@@ -77,6 +77,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
   const pendingWithdrawals = usePendingWithdrawalCount()
   const { status } = useStatus()
   const role = useAuthStore((s) => s.auth.user?.role)
+  const managedWallet = useAuthStore((s) => s.auth.user?.managed_wallet)
   // Customers get a plainer name; "Dashboard" sits beside "Overview" for them.
   const isCustomer = (role ?? ROLE.GUEST) < ROLE.ADMIN
 
@@ -149,11 +150,16 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
                 },
               ]
             : []),
-          {
-            title: t('Invitations'),
-            url: '/invitations',
-            icon: UserPlus,
-          },
+          // An account whose inviter manages its funds does not invite.
+          ...(managedWallet
+            ? []
+            : [
+                {
+                  title: t('Invitations'),
+                  url: '/invitations',
+                  icon: UserPlus,
+                },
+              ]),
           {
             title: t('Profile'),
             url: '/profile',

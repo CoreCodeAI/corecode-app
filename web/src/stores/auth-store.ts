@@ -59,6 +59,8 @@ export interface AuthUser {
   terms_version?: string
   sidebar_modules?: string
   permissions?: UserPermissions
+  /** The inviter manages this account's funds: no way to pay or invite */
+  managed_wallet?: boolean
 }
 
 export interface LoginSession {

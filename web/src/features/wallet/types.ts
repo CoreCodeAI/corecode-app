@@ -381,6 +381,8 @@ export interface UserWalletData {
   aff_count: number
   /** User group */
   group: string
+  /** The inviter manages this account's funds: no way to pay or invite */
+  managed_wallet?: boolean
 }
 
 /**

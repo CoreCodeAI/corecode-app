@@ -156,6 +156,29 @@ describe('security sidebar visibility', () => {
   })
 })
 
+describe('managed wallet sidebar', () => {
+  it('hides Invitations from a user whose inviter manages their wallet', () => {
+    const { result, rerender } = sidebarFor()
+    const personalTitles = () =>
+      result.current
+        .find((group) => group.id === 'personal')
+        ?.items.map((item) => item.title)
+    expect(personalTitles()).toContain('Invitations')
+
+    act(() => {
+      const { user, setUser } = useAuthStore.getState().auth
+      if (user) setUser({ ...user, managed_wallet: true })
+    })
+    rerender()
+    expect(personalTitles()).toEqual([
+      'Wallet',
+      'Profile',
+      'Security & Access',
+      'Feedback',
+    ])
+  })
+})
+
 describe('audit log sidebar entry', () => {
   it('admin settings default Audit Logs to visible and preserve its independent toggle when saved', () => {
     const config = parseSidebarModulesAdmin(

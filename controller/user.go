@@ -632,6 +632,7 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"terms_version":     acceptedTermsVersion(user.Id),
 		"sidebar_modules":   userSetting.SidebarModules, // 正确提取sidebar_modules字段
 		"permissions":       permissions,
+		"managed_wallet":    operation_setting.GetAffiliateSetting().ManagesWalletOf(user.InviterId), // the wallet shows no way to pay or invite
 	}
 }
 
