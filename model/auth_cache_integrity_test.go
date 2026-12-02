@@ -51,7 +51,16 @@ func TestAuthCacheIntegrityDatabaseMatrix(t *testing.T) {
 				initCol()
 				assert.NoError(t, sqlDB.Close())
 			})
+			// Drop only the tables this test created, so later tests in the
+			// package that require an empty database still find one.
+			var created []any
+			for _, table := range []any{&User{}, &Token{}, &UserSession{}} {
+				if !db.Migrator().HasTable(table) {
+					created = append(created, table)
+				}
+			}
 			require.NoError(t, db.AutoMigrate(&User{}, &Token{}, &UserSession{}))
+			t.Cleanup(func() { assert.NoError(t, db.Migrator().DropTable(created...)) })
 			var version string
 			query := "SELECT version()"
 			if dialect == "sqlite" {
