@@ -196,6 +196,8 @@ func TestValidateSettingsRejectsUnknownBalanceSource(t *testing.T) {
 	require.NoError(t, channel.ValidateSettings())
 	channel.OtherSettings = `{"balance_source":"newapi"}`
 	require.NoError(t, channel.ValidateSettings())
+	channel.OtherSettings = `{"balance_source":"derouter"}`
+	require.NoError(t, channel.ValidateSettings())
 	channel.OtherSettings = `{"balance_source":"openai"}`
 	require.EqualError(t, channel.ValidateSettings(), "invalid balance_source: openai")
 }

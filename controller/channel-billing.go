@@ -483,6 +483,37 @@ func updateChannelSub2APIBalance(channel *model.Channel) (float64, error) {
 	return *balance, nil
 }
 
+// derouterBalanceURL is derouter.ai's management endpoint for the account
+// balance. It is not on the host models are called through, so it does not
+// follow the channel's base URL. A test points it at a local server.
+var derouterBalanceURL = "https://cf-api.derouter.ai/balance"
+
+// updateChannelDerouterBalance reads the derouter.ai account balance behind
+// the channel's account key. derouter answers decimal strings and holds back
+// the cost of requests in flight as locked_balance; available is what is
+// left to spend, in derouter's USD credits.
+func updateChannelDerouterBalance(channel *model.Channel) (float64, error) {
+	body, err := GetResponseBody("GET", derouterBalanceURL, channel, GetAuthHeader(channel.Key))
+	if err != nil {
+		return 0, err
+	}
+	var answer struct {
+		Available *string `json:"available"`
+	}
+	if err := common.Unmarshal(body, &answer); err != nil {
+		return 0, err
+	}
+	if answer.Available == nil {
+		return 0, errors.New("derouter /balance response has no available field")
+	}
+	balance, err := strconv.ParseFloat(*answer.Available, 64)
+	if err != nil || math.IsNaN(balance) || math.IsInf(balance, 0) {
+		return 0, fmt.Errorf("derouter /balance answered an invalid available balance %q", *answer.Available)
+	}
+	channel.UpdateBalance(balance)
+	return balance, nil
+}
+
 // updateChannelAnthropicPoolBalance reads the remaining quota of a gpt-load subscription
 // pool behind an Anthropic channel. Anthropic itself has no balance endpoint, so a channel
 // on the official host keeps the unsupported answer instead of calling one.
@@ -689,6 +720,8 @@ func updateStandardChannelBalance(channel *model.Channel) (float64, error) {
 		return updateChannelSub2APIBalance(channel)
 	case dto.BalanceSourceNewAPI:
 		return updateChannelNewAPIBalance(channel)
+	case dto.BalanceSourceDerouter:
+		return updateChannelDerouterBalance(channel)
 	}
 	baseURL := constant.GetChannelBaseURL(channel.Type)
 	if channel.GetBaseURL() == "" {
