@@ -96,17 +96,13 @@ func GetSubscriptionSelf(c *gin.Context) {
 	})
 }
 
-// GetSubscriptionPlanGate tells a customer whether the newcomer plan they hold
-// was paused for the network they send requests from, and what that did to the
-// last day's requests. The data is null for a customer with no such plan.
+// GetSubscriptionPlanGate answered whether the newcomer plan a customer holds
+// was paused for their network. Since 2026-12-02 nothing pauses a plan once it
+// is bought, so the answer is always null, which the console reads as nothing
+// to show. The route stays only until the console release that stopped calling
+// it is live.
 func GetSubscriptionPlanGate(c *gin.Context) {
-	notice, err := model.GetLimitedPlanNotice(c.GetInt("id"), common.GetTimestamp())
-	if err != nil {
-		common.SysError(common.LogText("plan gate notice for user %d: %s", c.GetInt("id"), err.Error()))
-		common.ApiErrorT(c, "Failed to query logs")
-		return
-	}
-	common.ApiSuccess(c, notice)
+	common.ApiSuccess(c, nil)
 }
 
 func UpdateSubscriptionPreference(c *gin.Context) {

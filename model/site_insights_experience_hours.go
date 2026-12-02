@@ -170,7 +170,7 @@ func experienceEventKind(other experienceOther) (kind, category string) {
 		return ExperienceClientCancel, ""
 	case slices.Contains(experienceAbnormalEnds, reason):
 		return WasteFailedBilled, experienceFailureCause(reason, endError)
-	case other.AdminInfo.LimitedPlanIPGate == LimitedPlanGateWallet:
+	case other.AdminInfo.LimitedPlanIPGate == "wallet":
 		return WasteGateWallet, ""
 	}
 	return "", ""

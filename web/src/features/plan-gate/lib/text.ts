@@ -17,9 +17,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * CoreCode fork: the words for the newcomer plan limit, one place for the
- * usage log, the banner and the plan card. The server's refusal message
- * (i18n/locales, quota.limited_plan_gate) says the same.
+ * CoreCode fork: the usage log's words for a request the newcomer plan limit
+ * acted on while it ran (until 2026-12-02).
  */
 import type { TFunction } from 'i18next'
 

@@ -328,7 +328,6 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/site-insights/personas":                                                        accessTokenScopeRule("user:read"),
 	"GET /api/site-insights/experience":                                                      accessTokenScopeRule("user:read"),
 	"GET /api/site-insights/campaigns":                                                       accessTokenScopeRule("user:read"),
-	"GET /api/site-insights/gate":                                                            accessTokenScopeRule("user:read"),
 
 	// router/api-router.go: /api/plugin/task
 	"GET /api/plugin/task":                           accessTokenScopeRule("plugin:read"),

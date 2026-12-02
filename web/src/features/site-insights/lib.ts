@@ -42,12 +42,7 @@ export type InsightsTab =
   | 'overview'
   | Exclude<
       InsightsView,
-      | 'business'
-      | 'keys'
-      | 'customers'
-      | 'model-behavior'
-      | 'campaigns'
-      | 'gate'
+      'business' | 'keys' | 'customers' | 'model-behavior' | 'campaigns'
     >
 
 /** Tabs in the order shown, grouped by what they answer. */
@@ -349,8 +344,6 @@ export type InsightsSources = {
   behavior?: SourceState
   /** The channels tab's campaigns view; absent on other tabs. */
   campaigns?: SourceState
-  /** The risk tab's gate view; absent on other tabs. */
-  gate?: SourceState
 }
 
 /** A query's state as a SourceState; a disabled query reads as pending. */

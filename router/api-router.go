@@ -532,7 +532,6 @@ func SetApiRouter(router *gin.Engine) {
 			siteInsightsRoute.GET("/personas", controller.GetPersonaInsights)
 			siteInsightsRoute.GET("/experience", controller.GetExperienceInsights)
 			siteInsightsRoute.GET("/campaigns", controller.GetCampaignInsights)
-			siteInsightsRoute.GET("/gate", controller.GetGateInsights)
 			siteInsightsRoute.GET("/keys", controller.GetKeyInsights)
 			siteInsightsRoute.GET("/quality", controller.GetQualityInsights)
 			siteInsightsRoute.GET("/model-behavior", controller.GetModelBehavior)

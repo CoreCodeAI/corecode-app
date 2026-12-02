@@ -3,6 +3,8 @@
 Status: implemented. Refines [gate the newcomer plan by network and
 account](2026-11-21-gate-the-newcomer-plan-by-network-and-account.md).
 
+Superseded on 2026-12-02 by [limit the newcomer plan only when it is bought](2026-12-02-limit-the-newcomer-plan-only-when-it-is-bought.md): the gate no longer runs.
+
 ## Problem
 
 On 2026-11-22 feedback #52: a customer who registered at 00:28, bought the newcomer plan and

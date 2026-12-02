@@ -27,7 +27,6 @@ import { getUptimeStatus } from '@/features/dashboard/api'
 import { prefetchOverviewPage } from '@/features/dashboard/lib/prefetch-overview'
 import { getFeedbackUnreadCount } from '@/features/feedback/api'
 import { prefetchApiKeys } from '@/features/keys/api-keys-query'
-import { getPlanGateNotice } from '@/features/plan-gate/api'
 import { getUserLogStats } from '@/features/usage-logs/api'
 import {
   buildApiParams,
@@ -228,9 +227,8 @@ describe('the page data index.html fetches', () => {
     runBootScript('/wallet')
     // The loader's requests go out only for URLs index.html did not fetch.
     prefetchWalletPage(new QueryClient())
-    await getPlanGateNotice()
 
-    expect(prefetchedUrls()).toHaveLength(9)
+    expect(prefetchedUrls()).toHaveLength(8)
     expect(prefetchedUrls()).toEqual(expect.arrayContaining(BALANCE_URLS))
     expect(dataRequests()).toEqual([])
     expect(network).toEqual([])
