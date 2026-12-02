@@ -17,8 +17,8 @@ the amount, the bonus and the time, and on 11-12 the credit was $400 too high.
 ## Decision
 
 - **A fourth mode, offline order, beside add, subtract and override.** The
-  administrator enters the whole quota dollars bought. The dialog shows the
-  user's contract rate (`GET /api/user/:id/contract-bonus`) and asks
+  administrator enters one figure, the money received in CNY. The dialog shows
+  the user's contract rate (`GET /api/user/:id/contract-bonus`) and asks
   `GET /api/user/topup/offline/quote` for the bonus. It then lists the amount
   bought, the bonus at the rate applied, and the credited total. The rate
   applied is the contract rate or the site's tier for the amount, whichever is
@@ -28,10 +28,14 @@ the amount, the bonus and the time, and on 11-12 the credit was $400 too high.
 - **Credit, not backfill.** The order is sent with `backfill: false`, so one
   step credits `amount + bonus` and records the revenue. Backfilling quota
   already added by hand stays with the script.
-- **Money received defaults to the amount.** The site sells $1 of quota for
-  ¥1 (`Price` = 1), and 14 of the 15 offline orders before this change had
-  equal money and amount. An optional field takes a different sum for a
-  negotiated price.
+- **The money received sets the amount bought.** The amount is the money
+  divided by the site's top-up price (`price` from `/api/status`, yuan per
+  quota dollar, 1 on 2026-12-02), rounded down to whole dollars, because the
+  endpoint takes whole quota dollars. The dialog first had a separate amount
+  field and an optional money field for a negotiated price. The owner chose
+  one field on 12-02: 14 of the 15 offline orders before this change had equal
+  money and amount, and two figures were read as a question to answer each
+  time. A payment at a negotiated price goes through the script.
 - **Same step-up as the script.** The dialog asks for an
   `admin.user.topup.offline` proof bound to the exact payment and sends the
   same fields with it. `paid_at` is set one minute in the past, because the
@@ -55,18 +59,22 @@ the amount, the bonus and the time, and on 11-12 the credit was $400 too high.
 
 ## Trade-offs
 
-- The amount is in whole US dollars of quota, whatever currency the console
-  displays, because the endpoint takes whole quota dollars.
-- The money field is labelled CNY. A payment in another currency would need a
-  label or a field of its own.
+- A fraction of a dollar the money buys is dropped from the amount but stays
+  in the revenue: at `price` 1, ¥5000.50 buys $5000 and records ¥5000.50.
+- The field is labelled CNY. A payment in another currency would need a label
+  or a field of its own.
 
 ## Verification
 
 - `user-quota-dialog.test.tsx`: in offline mode the dialog shows a 10% contract
-  rate, and for 5000 it shows a $500 bonus and $5,500 credited, with Record
-  order disabled until the quote arrives. Recording sends `/api/verify` the
+  rate, and for ¥5000 at `price` 1 it shows a $500 bonus and $5,500 credited,
+  with Record order disabled until the quote arrives. At `price` 2, ¥5000 buys
+  $2,500 and credits $2,750; with the division by the price removed, that test
+  fails. Recording sends `/api/verify` the
   context `{user_id, money: 5000, amount: 5000, bonus: 500, paid_at,
   backfill: false}` and posts the same body with the single-use proof. With
   `bonus` forced to 0 in the dialog, the second test fails.
-- First-load: every core page keeps its file count, and the local room is 27
-  bytes above main's CI figure on each, the known local-vs-CI gap.
+- First-load: every core page keeps its file count. Merging the fields cost
+  each core page 47 bytes against main built on the same machine, and the
+  entry script is identical to main's with chunk hashes masked: the bytes are
+  brotli on new chunk names.

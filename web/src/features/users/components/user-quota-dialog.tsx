@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDebounce } from '@/hooks/use-debounce'
+import { useStatus } from '@/hooks/use-status'
 import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -52,8 +53,9 @@ interface UserQuotaDialogProps {
 }
 
 // 'offline' records a bank transfer as a paid order (POST
-// /api/user/topup/offline): the wallet gets the amount plus the bonus the
-// server quotes, and the money counts as revenue.
+// /api/user/topup/offline). The administrator enters the money received; it
+// buys whole quota dollars at the site's top-up price, the wallet gets those
+// plus the bonus the server quotes, and the money counts as revenue.
 type DialogMode = QuotaAdjustMode | 'offline'
 
 const MODES: DialogMode[] = ['add', 'subtract', 'override', 'offline']
@@ -64,9 +66,9 @@ const MAX_OFFLINE_AMOUNT = 1_000_000_000
 export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const { t } = useTranslation()
   const { requestVerification, verificationActive } = useUsers()
+  const { status } = useStatus()
   const [mode, setMode] = useState<DialogMode>('add')
   const [amount, setAmount] = useState('')
-  const [money, setMoney] = useState('')
   const [loading, setLoading] = useState(false)
 
   const { config: currencyConfig, meta: currencyMeta } = getCurrencyDisplay()
@@ -77,14 +79,19 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const amountValue = Number.parseFloat(amount) || 0
   const quotaValue = parseQuotaFromDollars(Math.abs(amountValue))
 
-  // An offline order buys whole quota dollars, whatever the display currency.
-  const trimmedAmount = amount.trim()
+  // In offline mode the field holds the money received (CNY). It buys whole
+  // quota dollars at the site's price (`Price`, yuan per dollar), whatever
+  // the display currency; the epsilon keeps 5000 / 1 from flooring to 4999.
+  const price =
+    typeof status?.price === 'number' && status.price > 0 ? status.price : null
+  const moneyValue = Number.parseFloat(amount)
+  const moneyValid = Number.isFinite(moneyValue) && moneyValue > 0
+  const bought =
+    offline && moneyValid && price !== null
+      ? Math.floor(moneyValue / price + 1e-9)
+      : 0
   const offlineAmount =
-    /^\d+$/.test(trimmedAmount) &&
-    Number(trimmedAmount) > 0 &&
-    Number(trimmedAmount) <= MAX_OFFLINE_AMOUNT
-      ? Number(trimmedAmount)
-      : null
+    bought > 0 && bought <= MAX_OFFLINE_AMOUNT ? bought : null
   const quotedAmount = useDebounce(offlineAmount, 300)
   const contractBonus = useQuery({
     queryKey: ['user-contract-bonus', props.userId],
@@ -104,10 +111,6 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
   const creditedQuota = quote
     ? (quote.amount + quote.bonus) * currencyConfig.quotaPerUnit
     : 0
-  const moneyValue = money.trim()
-    ? Number.parseFloat(money)
-    : (offlineAmount ?? Number.NaN)
-  const moneyValid = Number.isFinite(moneyValue) && moneyValue > 0
 
   const getPreviewText = () => {
     const current = props.currentQuota
@@ -130,7 +133,6 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
 
   const reset = () => {
     setAmount('')
-    setMoney('')
     setMode('add')
   }
 
@@ -226,7 +228,10 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
     currency: currencyLabel,
   })
   if (tokensOnly) placeholder = t('Enter amount in tokens')
-  if (offline) placeholder = t('Whole dollars, such as 5000')
+  if (offline) placeholder = t('Such as 5000')
+
+  let inputStep = tokensOnly ? 1 : 0.000001
+  if (offline) inputStep = 0.01
 
   let confirmText = offline ? t('Record order') : t('Confirm')
   if (loading) confirmText = t('Processing...')
@@ -278,7 +283,6 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
                 onClick={() => {
                   setMode(m)
                   setAmount('')
-                  setMoney('')
                 }}
               >
                 {modeLabels[m]}
@@ -289,13 +293,15 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
 
         <div className='space-y-2'>
           <Label htmlFor='quota-dialog-amount'>
-            {t('Amount')} ({offline ? 'USD' : currencyLabel})
+            {offline
+              ? t('Money received (CNY)')
+              : `${t('Amount')} (${currencyLabel})`}
           </Label>
           <Input
             id='quota-dialog-amount'
             type='number'
-            inputMode={offline ? 'numeric' : 'decimal'}
-            step={tokensOnly || offline ? 1 : 0.000001}
+            inputMode='decimal'
+            step={inputStep}
             min={mode === 'override' ? undefined : 0}
             placeholder={placeholder}
             value={amount}
@@ -308,26 +314,6 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
 
         {offline && (
           <>
-            <div className='space-y-2'>
-              <Label htmlFor='quota-dialog-money'>
-                {t('Money received (CNY)')}
-              </Label>
-              <Input
-                id='quota-dialog-money'
-                type='number'
-                inputMode='decimal'
-                step={0.01}
-                min={0}
-                placeholder={
-                  offlineAmount === null
-                    ? t('Same as the amount when left empty')
-                    : String(offlineAmount)
-                }
-                value={money}
-                onChange={(e) => setMoney(e.target.value)}
-              />
-            </div>
-
             <dl
               className='bg-muted/40 space-y-1.5 rounded-md border p-3 text-sm'
               aria-live='polite'

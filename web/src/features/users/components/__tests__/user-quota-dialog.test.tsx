@@ -29,9 +29,13 @@ import { UsersProvider } from '../users-provider'
 const USER_ID = 3163
 
 // The contract rate is 10% and the site's tier for 5000 is 7%, as on
-// production for this enterprise; the server quotes the higher one.
-function mockServer() {
+// production for this enterprise; the server quotes the higher one. `price`
+// is the site's yuan per quota dollar from /api/status.
+function mockServer(price = 1) {
   vi.spyOn(api, 'get').mockImplementation(async (url, config) => {
+    if (url === '/api/status') {
+      return { data: { success: true, data: { price } } }
+    }
     if (url === '/api/verify/methods') {
       return {
         data: {
@@ -102,7 +106,7 @@ it('an offline order shows the contract rate and what the wallet receives', asyn
   await waitFor(() => expect(rate.nextElementSibling).toHaveTextContent('10%'))
   expect(screen.getByRole('button', { name: 'Record order' })).toBeDisabled()
 
-  await userEvent.type(screen.getByLabelText('Amount (USD)'), '5000')
+  await userEvent.type(screen.getByLabelText('Money received (CNY)'), '5000')
 
   const credited = screen.getByText('Credited').nextElementSibling
   await waitFor(() => expect(credited).toHaveTextContent('$5,500'))
@@ -132,7 +136,7 @@ it('recording an offline order sends the quoted bonus with a proof bound to the 
   })
   const onSuccess = renderDialog()
   await userEvent.click(screen.getByRole('button', { name: 'Offline order' }))
-  await userEvent.type(screen.getByLabelText('Amount (USD)'), '5000')
+  await userEvent.type(screen.getByLabelText('Money received (CNY)'), '5000')
   const record = screen.getByRole('button', { name: 'Record order' })
   await waitFor(() => expect(record).toBeEnabled())
   await userEvent.click(record)
@@ -167,5 +171,18 @@ it('recording an offline order sends the quoted bonus with a proof bound to the 
       headers: { 'X-Security-Proof': 'offline-proof' },
       singleUseAuthorization: true,
     })
+  )
+})
+
+it('the money received buys quota dollars at the site price', async () => {
+  mockServer(2)
+  renderDialog()
+  await userEvent.click(screen.getByRole('button', { name: 'Offline order' }))
+  await userEvent.type(screen.getByLabelText('Money received (CNY)'), '5000')
+
+  const bought = screen.getByText('Amount bought').nextElementSibling
+  await waitFor(() => expect(bought).toHaveTextContent('$2,500'))
+  expect(screen.getByText('Credited').nextElementSibling).toHaveTextContent(
+    '$2,750'
   )
 })
