@@ -10311,6 +10311,7 @@
     "Another link already carries these tags": "Một liên kết khác đã mang các thẻ này",
     "Link not found": "Không tìm thấy liên kết",
     "{{credits}} upstream credit at {{price}} each": "{{credits}} tín dụng nhà cung cấp, giá {{price}} mỗi đô",
+    "Paid {{paid}}, at {{price}} per upstream dollar": "Đã trả {{paid}}, mỗi đô-la hạn mức {{price}}",
     "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
     "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
     "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",

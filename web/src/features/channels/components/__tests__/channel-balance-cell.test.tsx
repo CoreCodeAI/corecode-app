@@ -140,7 +140,7 @@ test('an unlimited balance says so', async () => {
   expect(await screen.findByText('Unlimited')).toBeInTheDocument()
 })
 
-test('a balance bought at a bonus is shown in dollars paid, with the upstream credits on hover, and a query reports it the same way', async () => {
+test('a balance bought at a bonus keeps the upstream dollars and gives what they cost on hover, and a query reports it the same way', async () => {
   const success = vi.spyOn(toast, 'success')
   const user = userEvent.setup()
   vi.mocked(api.get).mockImplementation(async (url) => {
@@ -159,15 +159,15 @@ test('a balance bought at a bonus is shown in dollars paid, with the upstream cr
   })
 
   // The site currency formatter spaces the symbol on some ICU builds.
-  const badge = await screen.findByText(/^\$\s?199\.92$/)
+  const badge = await screen.findByText(/^\$\s?285\.6$/)
   await user.hover(badge)
   expect(
-    await screen.findByText('$285.60 upstream credit at $0.70 each')
+    await screen.findByText('Paid $199.92, at $0.70 per upstream dollar')
   ).toBeVisible()
   await user.click(badge)
   await waitFor(() =>
     expect(success).toHaveBeenCalledWith(
-      expect.stringMatching(/^Balance updated: \$\s?70$/)
+      expect.stringMatching(/^Balance updated: \$\s?100$/)
     )
   )
 })

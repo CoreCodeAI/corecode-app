@@ -10311,6 +10311,7 @@
     "Another link already carries these tags": "Another link already carries these tags",
     "Link not found": "Link not found",
     "{{credits}} upstream credit at {{price}} each": "{{credits}} upstream credit at {{price}} each",
+    "Paid {{paid}}, at {{price}} per upstream dollar": "Paid {{paid}}, at {{price}} per upstream dollar",
     "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
     "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
     "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",

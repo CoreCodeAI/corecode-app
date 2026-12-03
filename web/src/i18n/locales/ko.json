@@ -10311,6 +10311,7 @@
     "Another link already carries these tags": "이 태그 조합은 다른 링크가 이미 사용 중입니다",
     "Link not found": "링크를 찾을 수 없습니다",
     "{{credits}} upstream credit at {{price}} each": "상위 크레딧 {{credits}}(1달러당 {{price}})",
+    "Paid {{paid}}, at {{price}} per upstream dollar": "실제 결제 {{paid}} (업스트림 1달러당 {{price}})",
     "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
     "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
     "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",

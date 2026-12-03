@@ -10311,6 +10311,7 @@
     "Another link already carries these tags": "已有其他链接使用这组参数",
     "Link not found": "链接不存在",
     "{{credits}} upstream credit at {{price}} each": "上游额度 {{credits}}，每 1 美元额度 {{price}}",
+    "Paid {{paid}}, at {{price}} per upstream dollar": "实付 {{paid}}，每 1 美元额度 {{price}}",
     "Input did not pass content review. Modify your prompt or reference images and try again.": "输入内容未通过审核，请修改提示词或参考素材后重试。",
     "Output did not pass content review. Modify your prompt or reference images and try again.": "生成结果未通过审核，请修改提示词或参考素材后重试。",
     "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "当前生成资源不足，本单未扣费，请稍后重试。",

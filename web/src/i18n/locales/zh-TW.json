@@ -10311,6 +10311,7 @@
     "Another link already carries these tags": "已有其他連結使用這組參數",
     "Link not found": "找不到連結",
     "{{credits}} upstream credit at {{price}} each": "上游額度 {{credits}}，每 1 美元額度 {{price}}",
+    "Paid {{paid}}, at {{price}} per upstream dollar": "實付 {{paid}}，每 1 美元額度 {{price}}",
     "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
     "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
     "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",
