@@ -24,7 +24,11 @@ it.each([
   ['Claude 原生 /v1/messages', 'https://corecode.live', 'claude'],
   ['Нативный Claude /v1/messages', 'https://corecode.live', 'claude'],
   ['Messages', 'https://api.example.com/v1/messages', 'claude'],
-  ['Codex / OpenAI Responses /v1/responses', 'https://corecode.live/v1', 'openai'],
+  [
+    'Codex / OpenAI Responses /v1/responses',
+    'https://corecode.live/v1',
+    'openai',
+  ],
   ['Chat', 'https://api.example.com/v1/chat/completions', 'openai'],
   ['模型列表 /v1/models', 'https://corecode.live/v1/models', null],
   ['Asia', 'https://asia.example.com/gateway/v1/', null],

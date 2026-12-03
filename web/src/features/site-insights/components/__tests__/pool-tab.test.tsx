@@ -599,7 +599,12 @@ describe('account order', () => {
               eligible: false,
               status: 'cooldown',
             }),
-            account({ credential_id: 4, group_id: 2, group: 'two', five_hour: 50 }),
+            account({
+              credential_id: 4,
+              group_id: 2,
+              group: 'two',
+              five_hour: 50,
+            }),
           ]
         )}
       />
@@ -615,7 +620,9 @@ describe('account order', () => {
       'Not schedulable',
     ])
     expect(rows()).toEqual(['#1', '#2', '#4', '#3'])
-    await user.click(screen.getByRole('button', { name: 'Sort by Pool account' }))
+    await user.click(
+      screen.getByRole('button', { name: 'Sort by Pool account' })
+    )
     expect(headings()).toEqual([])
   })
 

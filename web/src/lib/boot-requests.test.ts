@@ -212,7 +212,10 @@ describe('the page data index.html fetches', () => {
   test('leaves the sidebar balance out on a phone', () => {
     usePhone()
     runBootScript('/keys')
-    expect(prefetchedUrls()).toEqual(['/api/token/?p=1&size=20', ...HEADER_URLS])
+    expect(prefetchedUrls()).toEqual([
+      '/api/token/?p=1&size=20',
+      ...HEADER_URLS,
+    ])
   })
 
   test('asks only for the header data on the keys page with search parameters', () => {
@@ -278,17 +281,20 @@ describe('the page data index.html fetches', () => {
       ['a desktop', false, undefined, 100],
       ['a phone', true, undefined, 20],
       ['the stored page size', false, '50', 50],
-    ])('serves the table and its totals on %s', async (_, phone, stored, rows) => {
-      if (phone) usePhone()
-      if (stored) localStorage.setItem('page-size', stored)
-      runBootScript('/usage-logs/common')
-      await loadLogs(rows)
+    ])(
+      'serves the table and its totals on %s',
+      async (_, phone, stored, rows) => {
+        if (phone) usePhone()
+        if (stored) localStorage.setItem('page-size', stored)
+        runBootScript('/usage-logs/common')
+        await loadLogs(rows)
 
-      expect(prefetchedUrls()).toHaveLength(phone ? 4 : 6)
-      expect(prefetchedUrls()[0]).toContain(`page_size=${rows}&`)
-      expect(dataRequests()).toEqual([])
-      expect(network).toEqual([])
-    })
+        expect(prefetchedUrls()).toHaveLength(phone ? 4 : 6)
+        expect(prefetchedUrls()[0]).toContain(`page_size=${rows}&`)
+        expect(dataRequests()).toEqual([])
+        expect(network).toEqual([])
+      }
+    )
 
     test('asks only for the header data with search parameters', () => {
       runBootScript('/usage-logs/common?page=2')

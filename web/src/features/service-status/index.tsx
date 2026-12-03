@@ -50,11 +50,7 @@ import {
   formatRate,
   stripSummary,
 } from './lib/format'
-import {
-  groupVendorKey,
-  sortGroupsByVendor,
-  vendorCounts,
-} from './lib/vendor'
+import { groupVendorKey, sortGroupsByVendor, vendorCounts } from './lib/vendor'
 import type { OverallStatus, StatusStripData } from './types'
 
 type BannerState = OverallStatus | 'unknown'

@@ -228,7 +228,9 @@ export function UsersTable() {
       skeletonKeyPrefix='users-skeleton'
       applyHeaderSize
       toolbarProps={{
-        searchPlaceholder: t('Filter by ID, username, name, email or remark...'),
+        searchPlaceholder: t(
+          'Filter by ID, username, name, email or remark...'
+        ),
         searchDebounceMs: 500,
         filters: [
           {

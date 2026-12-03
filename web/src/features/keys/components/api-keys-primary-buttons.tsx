@@ -120,44 +120,44 @@ export function ApiKeysPrimaryButtons() {
                 const vendor = addressVendor(address)
                 const accent = addressAccent(vendor, address.color)
                 return (
-                <Item
-                  key={address.url}
-                  role='listitem'
-                  variant='muted'
-                  size='xs'
-                  className='flex-nowrap items-start'
-                  style={
-                    accent
-                      ? {
-                          backgroundColor: tint(accent, 7),
-                          borderLeft: `3px solid ${accent}`,
-                        }
-                      : undefined
-                  }
-                >
-                  <AddressMark vendor={vendor} accent={accent} />
-                  <ItemContent className='min-w-0 gap-1'>
-                    <ItemTitle className='line-clamp-none break-words'>
-                      {address.route}
-                    </ItemTitle>
-                    <code className='text-xs break-all select-text'>
-                      {address.url}
-                    </code>
-                    {address.description && (
-                      <ItemDescription className='line-clamp-none break-words'>
-                        {address.description}
-                      </ItemDescription>
-                    )}
-                  </ItemContent>
-                  <ItemActions>
-                    <CopyButton
-                      value={address.url}
-                      size='sm'
-                      tooltip={t('Copy API URL')}
-                      aria-label={`${t('Copy API URL')}: ${address.url}`}
-                    />
-                  </ItemActions>
-                </Item>
+                  <Item
+                    key={address.url}
+                    role='listitem'
+                    variant='muted'
+                    size='xs'
+                    className='flex-nowrap items-start'
+                    style={
+                      accent
+                        ? {
+                            backgroundColor: tint(accent, 7),
+                            borderLeft: `3px solid ${accent}`,
+                          }
+                        : undefined
+                    }
+                  >
+                    <AddressMark vendor={vendor} accent={accent} />
+                    <ItemContent className='min-w-0 gap-1'>
+                      <ItemTitle className='line-clamp-none break-words'>
+                        {address.route}
+                      </ItemTitle>
+                      <code className='text-xs break-all select-text'>
+                        {address.url}
+                      </code>
+                      {address.description && (
+                        <ItemDescription className='line-clamp-none break-words'>
+                          {address.description}
+                        </ItemDescription>
+                      )}
+                    </ItemContent>
+                    <ItemActions>
+                      <CopyButton
+                        value={address.url}
+                        size='sm'
+                        tooltip={t('Copy API URL')}
+                        aria-label={`${t('Copy API URL')}: ${address.url}`}
+                      />
+                    </ItemActions>
+                  </Item>
                 )
               })}
             </ItemGroup>
