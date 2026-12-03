@@ -355,11 +355,11 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const layout = useContext(ChannelRowActionsLayoutContext)
   const { sensitiveVisible, setCurrentRow, setOpen } = useChannels()
   const isTagRow = isTagAggregateRow(channel)
-  // The stored balance is in the upstream's credits; show it in dollars paid,
-  // as site insights do.
+  // The stored balance is the upstream's own dollars, one per dollar of its
+  // price list; a top-up bonus only changes what those dollars cost us, which
+  // the tooltip gives in dollars paid.
   const creditPrice = getChannelCreditPrice(channel.settings)
-  const credits = channel.balance || 0
-  const balance = credits * creditPrice
+  const balance = channel.balance || 0
   const usedQuota = channel.used_quota || 0
   const balanceQueryable = useChannelBalanceQueryable(channel)
   const detail = channel.balance_detail
@@ -516,7 +516,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           t('Balance updated: {{balance}}', {
             balance: formatChannelBalanceSummary(
               response.balance_detail,
-              response.balance * creditPrice,
+              response.balance,
               { digitsLarge: 2, digitsSmall: 4, abbreviate: false, locale }
             ),
           })
@@ -621,8 +621,8 @@ export function BalanceCell({ channel }: { channel: Channel }) {
             <p>{remainingTooltipLabel}</p>
             {sensitiveVisible && balanceQueryable && creditPrice !== 1 && (
               <p>
-                {t('{{credits}} upstream credit at {{price}} each', {
-                  credits: formatUpstreamUSD(credits, locale),
+                {t('Paid {{paid}}, at {{price}} per upstream dollar', {
+                  paid: formatUpstreamUSD(balance * creditPrice, locale),
                   price: formatUpstreamUSD(creditPrice, locale),
                 })}
               </p>
