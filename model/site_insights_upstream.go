@@ -346,9 +346,10 @@ const (
 // for a multi-key channel still enabled, why and when its latest key was.
 // KeyCount is how many keys the channel holds and DisabledKeys how many of
 // them are disabled. Tasks counts the async tasks submitted to it in the range.
-// Balance is the balance last read from the upstream, in dollars, and
-// BalanceUpdatedAt when it was read in unix seconds; 0 means no balance has
-// ever been read, whatever Balance says.
+// Balance is the balance last read from the upstream, in dollars paid: the
+// upstream's dollars times CreditPrice, the channel's credit_price setting (1
+// when unset). BalanceUpdatedAt is when it was read in unix seconds; 0 means
+// no balance has ever been read, whatever Balance says.
 type UpstreamChannel struct {
 	ID               int          `json:"id"`
 	Name             string       `json:"name"`
@@ -385,6 +386,7 @@ type UpstreamChannel struct {
 	Reasons          []NamedCount `json:"reasons"`
 	Balance          float64      `json:"balance"`
 	BalanceUpdatedAt int64        `json:"balance_updated_at"`
+	CreditPrice      float64      `json:"credit_price"`
 }
 
 // UpstreamModel is one model on one channel over the range, with the
@@ -724,6 +726,7 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 		}
 		reason, at := channelDisableNote(channel)
 		keys, disabledKeys := channelKeyCounts(channel)
+		creditPrice := channelCreditPrice(channel)
 		row := UpstreamChannel{
 			ID:               channel.Id,
 			Name:             channel.Name,
@@ -750,8 +753,9 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			CacheRead:        total.cacheRead,
 			CompletionTokens: total.completion,
 			Reasons:          topNamedCounts(total.reasons, 5),
-			Balance:          channel.Balance,
+			Balance:          channel.Balance * creditPrice,
 			BalanceUpdatedAt: channel.BalanceUpdatedTime,
+			CreditPrice:      creditPrice,
 			CostSource:       UpstreamCostSourceNone,
 		}
 		if outcome != nil {

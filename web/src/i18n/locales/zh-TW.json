@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "請從清單中選擇到達頁",
     "The note must be at most 200 characters": "備註最多 200 個字元",
     "Another link already carries these tags": "已有其他連結使用這組參數",
-    "Link not found": "找不到連結"
+    "Link not found": "找不到連結",
+    "{{credits}} upstream credit at {{price}} each": "上游額度 {{credits}}，每 1 美元額度 {{price}}"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

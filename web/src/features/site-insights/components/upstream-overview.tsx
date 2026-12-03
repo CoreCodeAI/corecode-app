@@ -33,6 +33,7 @@ import type { UpstreamChannel, UpstreamInsights } from '../types'
 import {
   SPEND_SERIES,
   attemptsOf,
+  balanceCredits,
   readBalance,
   upstreamHourSlots,
   upstreamSpendSeries,
@@ -85,6 +86,7 @@ function ChannelCard(props: { row: UpstreamChannel }) {
   const fmt = useInsightsFormat()
   const row = props.row
   const balance = readBalance(row)
+  const credits = balance && balanceCredits(balance.amount, row.credit_price)
   const attempts = attemptsOf(row)
   const enough = attempts >= SMALL_SAMPLE
   return (
@@ -103,7 +105,16 @@ function ChannelCard(props: { row: UpstreamChannel }) {
           value={balance ? fmt.usd(balance.amount) : '—'}
           hint={
             balance
-              ? t('read {{time}}', { time: fmt.time(balance.at) })
+              ? [
+                  credits != null &&
+                    t('{{credits}} upstream credit at {{price}} each', {
+                      credits: fmt.usd(credits),
+                      price: fmt.usd(row.credit_price ?? 1),
+                    }),
+                  t('read {{time}}', { time: fmt.time(balance.at) }),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
               : t('No balance is read for this upstream')
           }
         />

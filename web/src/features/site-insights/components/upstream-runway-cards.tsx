@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 
 import { TONES, useInsightsFormat, type SourceState } from '../lib'
 import type { UpstreamAccount, UpstreamPool, UpstreamRunway } from '../types'
+import { balanceCredits } from '../upstream'
 import {
   formatDays,
   runwayAccounts,
@@ -114,6 +115,7 @@ function AccountCard(props: { account: UpstreamAccount }) {
       days: account.daily.length || 7,
     })
   }
+  const credits = balanceCredits(account.balance, account.credit_price)
   return (
     <li className={cn('bg-card min-w-0 rounded-lg border p-3', BORDERS[tone])}>
       <p className='truncate text-sm font-medium' title={account.host}>
@@ -145,9 +147,16 @@ function AccountCard(props: { account: UpstreamAccount }) {
         <Stat
           label={t('Balance')}
           value={fmt.usd(account.balance)}
-          hint={t('read {{time}}', {
-            time: fmt.time(account.balance_updated_at),
-          })}
+          hint={
+            credits == null
+              ? t('read {{time}}', {
+                  time: fmt.time(account.balance_updated_at),
+                })
+              : t('{{credits}} upstream credit at {{price}} each', {
+                  credits: fmt.usd(credits),
+                  price: fmt.usd(account.credit_price ?? 1),
+                })
+          }
         />
         <Stat
           label={t('Daily spend')}

@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "Выберите целевую страницу из списка",
     "The note must be at most 200 characters": "Заметка должна быть не длиннее 200 символов",
     "Another link already carries these tags": "Эти метки уже использует другая ссылка",
-    "Link not found": "Ссылка не найдена"
+    "Link not found": "Ссылка не найдена",
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} в кредитах поставщика по {{price}} за доллар"
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

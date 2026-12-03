@@ -110,6 +110,34 @@ func TestUpstreamRunwayWithoutABillHasNoDaysLeft(t *testing.T) {
 	assert.Zero(t, idle.SpentUSD)
 }
 
+// TestUpstreamRunwayCreditPrice pins that an upstream whose top-up granted a
+// bonus shows its balance and spending in dollars paid, so the days left are
+// unchanged, and that a channel without the setting keeps the upstream's dollars.
+func TestUpstreamRunwayCreditPrice(t *testing.T) {
+	const now = int64(1_800_000_000)
+	unit := 500000.0
+	bonus := runwayChannel(11, "derouter", "https://api-direct.derouter.ai/proxy", common.ChannelStatusEnabled, 285.6, now-10)
+	bonus.OtherSettings = `{"balance_source":"derouter","credit_price":0.7}`
+	plain := runwayChannel(7, "gpt", "https://usdj.example.com", common.ChannelStatusEnabled, 100, now-10)
+	costs := []upstreamCostRow{
+		{ChannelId: 11, CreatedAt: now - 3600, Quota: int64(70 * unit), QuotaPerUnit: unit},
+		{ChannelId: 7, CreatedAt: now - 3600, Quota: int64(10 * unit), QuotaPerUnit: unit},
+	}
+	runway := buildUpstreamRunway(now, []*Channel{bonus, plain}, costs, map[int]bool{7: true, 11: true}, nil)
+
+	derouter := accountAt(t, runway, "api-direct.derouter.ai")
+	assert.InDelta(t, 199.92, derouter.Balance, 1e-9, "285.6 credits at $0.70")
+	assert.InDelta(t, 49, derouter.SpentUSD, 1e-9, "70 credits at $0.70")
+	assert.InDelta(t, 0.7, derouter.CreditPrice, 1e-9)
+	require.NotNil(t, derouter.DaysLeft)
+	assert.InDelta(t, 285.6/10, *derouter.DaysLeft, 0.01, "the price scales both sides")
+
+	usdj := accountAt(t, runway, "usdj.example.com")
+	assert.InDelta(t, 100, usdj.Balance, 1e-9)
+	assert.InDelta(t, 10, usdj.SpentUSD, 1e-9)
+	assert.InDelta(t, 1, usdj.CreditPrice, 1e-9)
+}
+
 // TestUpstreamRunwayDatabaseMatrix reads balances, request-level costs and
 // supplier day bills from the database, not from fixtures: one account of two
 // channels, one of them read per request and one by day.

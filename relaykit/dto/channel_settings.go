@@ -153,6 +153,12 @@ type ChannelOtherSettings struct {
 	// reseller. Empty keeps the channel type's own query. Accepted values: "",
 	// "sub2api", "newapi", "derouter".
 	BalanceSource string `json:"balance_source,omitempty"`
+	// CreditPrice is what one dollar of the upstream's balance cost, in US
+	// dollars, when a top-up there granted a bonus: $200 that bought $285.60
+	// prices a credit at 0.7003. Site insights show the balance and the
+	// runway's spend in dollars paid; the channel's own balance stays in the
+	// upstream's dollars. 0 means a credit costs a dollar.
+	CreditPrice float64 `json:"credit_price,omitempty"`
 }
 
 // BalanceSourceSub2API reads the balance from the upstream's GET /v1/usage, as
@@ -181,6 +187,22 @@ func (s *ChannelOtherSettings) ValidateBalanceSource() error {
 	default:
 		return fmt.Errorf("invalid balance_source: %s", s.BalanceSource)
 	}
+}
+
+// ValidateCreditPrice rejects a negative credit price.
+func (s *ChannelOtherSettings) ValidateCreditPrice() error {
+	if s != nil && s.CreditPrice < 0 {
+		return fmt.Errorf("invalid credit_price: %v", s.CreditPrice)
+	}
+	return nil
+}
+
+// PaidPerCredit is CreditPrice, or 1 when none is set.
+func (s *ChannelOtherSettings) PaidPerCredit() float64 {
+	if s == nil || s.CreditPrice <= 0 {
+		return 1
+	}
+	return s.CreditPrice
 }
 
 func (s *ChannelOtherSettings) IsOpenRouterEnterprise() bool {

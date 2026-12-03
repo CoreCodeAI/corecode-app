@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "Choose a landing page from the list",
     "The note must be at most 200 characters": "The note must be at most 200 characters",
     "Another link already carries these tags": "Another link already carries these tags",
-    "Link not found": "Link not found"
+    "Link not found": "Link not found",
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} upstream credit at {{price}} each"
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"
