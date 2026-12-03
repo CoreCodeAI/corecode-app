@@ -10342,7 +10342,12 @@
     "The note must be at most 200 characters": "Заметка должна быть не длиннее 200 символов",
     "Another link already carries these tags": "Эти метки уже использует другая ссылка",
     "Link not found": "Ссылка не найдена",
-    "{{credits}} upstream credit at {{price}} each": "{{credits}} в кредитах поставщика по {{price}} за доллар"
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} в кредитах поставщика по {{price}} за доллар",
+    "If you use Claude, please hold off on topping up": "Если вы пользуетесь Claude, пока лучше не пополнять баланс",
+    "Claude accounts are being banned heavily, and the pool can barely offer any new Claude service. Other models are working as usual.": "Аккаунты Claude массово блокируют, и пул почти не может предоставлять новый сервис Claude. Остальные модели работают как обычно.",
+    "Claude models": "Модели Claude",
+    "Hold off on topping up": "Пока лучше не пополнять",
+    "Working as usual": "Работают как обычно"
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"
