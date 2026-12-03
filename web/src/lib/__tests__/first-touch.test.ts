@@ -65,17 +65,32 @@ describe('buildFirstTouch', () => {
 
   test('records an external referrer hostname and ignores same-site or malformed referrers', () => {
     expect(
-      buildFirstTouch(landing({ referrer: 'https://www.google.com/search?q=corecode' })).r
+      buildFirstTouch(
+        landing({ referrer: 'https://www.google.com/search?q=corecode' })
+      ).r
     ).toBe('google.com')
-    expect(buildFirstTouch(landing({ referrer: 'https://corecode.live/pricing' })).r).toBe('')
-    expect(buildFirstTouch(landing({ referrer: 'https://www.corecode.live/' })).r).toBe('')
+    expect(
+      buildFirstTouch(landing({ referrer: 'https://corecode.live/pricing' })).r
+    ).toBe('')
+    expect(
+      buildFirstTouch(landing({ referrer: 'https://www.corecode.live/' })).r
+    ).toBe('')
     expect(buildFirstTouch(landing({ referrer: 'not a url' })).r).toBe('')
-    expect(buildFirstTouch(landing({ referrer: 'android-app://com.google.android.googlequicksearchbox' })).r).toBe('')
+    expect(
+      buildFirstTouch(
+        landing({
+          referrer: 'android-app://com.google.android.googlequicksearchbox',
+        })
+      ).r
+    ).toBe('')
   })
 
   test('clips every field to 100 characters', () => {
     const touch = buildFirstTouch(
-      landing({ search: `?utm_source=${'a'.repeat(150)}`, pathname: `/${'p'.repeat(150)}` })
+      landing({
+        search: `?utm_source=${'a'.repeat(150)}`,
+        pathname: `/${'p'.repeat(150)}`,
+      })
     )
     expect(touch.s).toHaveLength(100)
     expect(touch.l).toHaveLength(100)
@@ -101,7 +116,9 @@ describe('captureFirstTouchValue', () => {
   })
 
   test('the second visit keeps the first touch and writes nothing', () => {
-    const first = captureFirstTouchValue(landing({ search: '?utm_source=google', cookie: null }))
+    const first = captureFirstTouchValue(
+      landing({ search: '?utm_source=google', cookie: null })
+    )
     const second = captureFirstTouchValue(
       landing({ search: '?utm_source=twitter', cookie: first.cookie })
     )
@@ -133,7 +150,12 @@ describe('captureFirstTouchValue', () => {
 describe('parseFirstTouchCookie', () => {
   test('sanitizes a stored value', () => {
     const touch = parseFirstTouchCookie(
-      cookieOf({ s: 'google', r: 'Bad Host<script>.Example.COM', l: '/docs?utm_source=x', a: '17' })
+      cookieOf({
+        s: 'google',
+        r: 'Bad Host<script>.Example.COM',
+        l: '/docs?utm_source=x',
+        a: '17',
+      })
     )
     expect(touch?.r).toBe('badhostscript.example.com')
     expect(touch?.l).toBe('/docs')
@@ -150,14 +172,18 @@ describe('parseFirstTouchCookie', () => {
 
 describe('readFirstTouchCookie', () => {
   test('finds cc_ft among other cookies without matching a longer name', () => {
-    expect(readFirstTouchCookie('a=1; cc_ft=hello; cc_ft_extra=no')).toBe('hello')
+    expect(readFirstTouchCookie('a=1; cc_ft=hello; cc_ft_extra=no')).toBe(
+      'hello'
+    )
     expect(readFirstTouchCookie('cc_ft_extra=no; b=2')).toBeNull()
   })
 })
 
 describe('firstTouchEventParams', () => {
   test('sends the source, medium and campaign', () => {
-    const touch = parseFirstTouchCookie(cookieOf({ s: 'v2ex', m: 'community', c: 'launch' }))
+    const touch = parseFirstTouchCookie(
+      cookieOf({ s: 'v2ex', m: 'community', c: 'launch' })
+    )
     expect(firstTouchEventParams(touch)).toEqual({
       first_source: 'v2ex',
       first_medium: 'community',
@@ -166,10 +192,32 @@ describe('firstTouchEventParams', () => {
   })
 
   test('falls back to the referrer hostname, then direct, and sends nothing without a first touch', () => {
-    expect(firstTouchEventParams({ s: '', m: '', c: '', t: '', n: '', r: 'linux.do', l: '/', a: 1 })).toEqual({
+    expect(
+      firstTouchEventParams({
+        s: '',
+        m: '',
+        c: '',
+        t: '',
+        n: '',
+        r: 'linux.do',
+        l: '/',
+        a: 1,
+      })
+    ).toEqual({
       first_source: 'linux.do',
     })
-    expect(firstTouchEventParams({ s: '', m: '', c: '', t: '', n: '', r: '', l: '/', a: 1 })).toEqual({
+    expect(
+      firstTouchEventParams({
+        s: '',
+        m: '',
+        c: '',
+        t: '',
+        n: '',
+        r: '',
+        l: '/',
+        a: 1,
+      })
+    ).toEqual({
       first_source: 'direct',
     })
     expect(firstTouchEventParams(null)).toEqual({})

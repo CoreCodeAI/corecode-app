@@ -1849,7 +1849,9 @@ export function SimpleTable<T>(props: {
                     </TableRow>
                   )}
                   <TableRow
-                    className={cn(props.faded?.(row) && 'text-muted-foreground')}
+                    className={cn(
+                      props.faded?.(row) && 'text-muted-foreground'
+                    )}
                   >
                     {props.columns.map((column) => (
                       <TableCell

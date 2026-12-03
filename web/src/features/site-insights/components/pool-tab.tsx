@@ -221,7 +221,10 @@ export function PoolTab(props: {
   }
   const accountsInGroup = new Map<number, number>()
   for (const row of accounts) {
-    accountsInGroup.set(row.group_id, (accountsInGroup.get(row.group_id) ?? 0) + 1)
+    accountsInGroup.set(
+      row.group_id,
+      (accountsInGroup.get(row.group_id) ?? 0) + 1
+    )
   }
   // In the engine's order each group ranks its own accounts, so each gets a
   // heading; the accounts it would not pick come last, under one heading.
@@ -229,11 +232,14 @@ export function PoolTab(props: {
     ranks.has(row.credential_id)
       ? {
           key: row.group_id,
-          label: t('{{group}} · {{eligible}} of {{accounts}} accounts schedulable', {
-            group: row.group,
-            eligible: rankedInGroup.get(row.group_id) ?? 0,
-            accounts: accountsInGroup.get(row.group_id) ?? 0,
-          }),
+          label: t(
+            '{{group}} · {{eligible}} of {{accounts}} accounts schedulable',
+            {
+              group: row.group,
+              eligible: rankedInGroup.get(row.group_id) ?? 0,
+              accounts: accountsInGroup.get(row.group_id) ?? 0,
+            }
+          ),
         }
       : { key: 'unschedulable', label: t('Not schedulable') }
   const shown = sortPoolAccounts(

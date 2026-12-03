@@ -16,13 +16,13 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { MODEL_ORDER_SORTS } from '../constants'
 /**
  * CoreCode fork: search and sort for the price board's rows. The `search` and
  * `sort` URL params of /pricing carry the query and the sort key, so a filtered
  * list is a shareable link.
  */
 import type { ModelOrder, PricingModel } from '../types'
-import { MODEL_ORDER_SORTS } from '../constants'
 import type { ParsedTaskTier } from './billing-expr'
 import { compileBillingExpression } from './billing-expression/parser'
 import { evaluateBillingExpression } from './billing-expression/runtime'
