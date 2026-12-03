@@ -153,6 +153,11 @@ export interface ChannelOtherSettings {
   plugin_config?: Record<string, unknown>
   /** The upstream endpoint the balance is read from: '', 'sub2api', 'newapi' or 'derouter'. */
   balance_source?: string
+  /**
+   * What one dollar of the upstream's balance cost in US dollars, when a
+   * top-up there granted a bonus; the balance column shows dollars paid.
+   */
+  credit_price?: number
 }
 
 export interface AdvancedCustomConfig {

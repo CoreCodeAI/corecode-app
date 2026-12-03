@@ -140,6 +140,38 @@ test('an unlimited balance says so', async () => {
   expect(await screen.findByText('Unlimited')).toBeInTheDocument()
 })
 
+test('a balance bought at a bonus is shown in dollars paid, with the upstream credits on hover, and a query reports it the same way', async () => {
+  const success = vi.spyOn(toast, 'success')
+  const user = userEvent.setup()
+  vi.mocked(api.get).mockImplementation(async (url) => {
+    if (url === '/api/task_plugin_options') {
+      return { data: { success: true, data: pluginOptions } }
+    }
+    if (url === '/api/channel/update_balance/5') {
+      return { data: { success: true, message: '', balance: 100 } }
+    }
+    throw new Error(`Unexpected GET ${url}`)
+  })
+  renderCell({
+    ...pluginChannel('with-balance'),
+    balance: 285.6,
+    settings: JSON.stringify({ balance_source: 'derouter', credit_price: 0.7 }),
+  })
+
+  // The site currency formatter spaces the symbol on some ICU builds.
+  const badge = await screen.findByText(/^\$\s?199\.92$/)
+  await user.hover(badge)
+  expect(
+    await screen.findByText('$285.60 upstream credit at $0.70 each')
+  ).toBeVisible()
+  await user.click(badge)
+  await waitFor(() =>
+    expect(success).toHaveBeenCalledWith(
+      expect.stringMatching(/^Balance updated: \$\s?70$/)
+    )
+  )
+})
+
 test('a balance of limits only shows its fullest limit, and the hover lists every limit, the update time and the last error', async () => {
   const user = userEvent.setup()
   renderCell(

@@ -26,6 +26,28 @@ import {
 import { formatNumber } from '@/lib/format'
 
 import type { ChannelBalanceResult, ChannelBalanceWindow } from '../types'
+import { parseChannelOtherSettings } from './channel-utils'
+
+/**
+ * What one dollar of the channel's upstream balance cost, from its
+ * credit_price setting, or 1 when unset. The balance column and site insights
+ * multiply the stored balance, which stays in the upstream's credits, by it.
+ */
+export function getChannelCreditPrice(
+  settings: string | null | undefined
+): number {
+  const price = parseChannelOtherSettings(settings).credit_price
+  return typeof price === 'number' && price > 0 ? price : 1
+}
+
+/** A US dollar amount as the upstream reports it, whatever the site currency. */
+export function formatUpstreamUSD(amount: number, locale?: string): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 4,
+  }).format(amount)
+}
 
 /**
  * A balance amount in the currency the upstream reports it in. A USD amount

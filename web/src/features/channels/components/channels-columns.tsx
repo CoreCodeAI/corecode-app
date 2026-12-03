@@ -91,7 +91,9 @@ import {
 } from '../lib'
 import {
   formatChannelBalanceSummary,
+  formatUpstreamUSD,
   getChannelBalanceUsedPercent,
+  getChannelCreditPrice,
 } from '../lib/channel-balance'
 import { parseUpstreamUpdateMeta } from '../lib/upstream-update-utils'
 import type { Channel } from '../types'
@@ -353,7 +355,11 @@ export function BalanceCell({ channel }: { channel: Channel }) {
   const layout = useContext(ChannelRowActionsLayoutContext)
   const { sensitiveVisible, setCurrentRow, setOpen } = useChannels()
   const isTagRow = isTagAggregateRow(channel)
-  const balance = channel.balance || 0
+  // The stored balance is in the upstream's credits; show it in dollars paid,
+  // as site insights do.
+  const creditPrice = getChannelCreditPrice(channel.settings)
+  const credits = channel.balance || 0
+  const balance = credits * creditPrice
   const usedQuota = channel.used_quota || 0
   const balanceQueryable = useChannelBalanceQueryable(channel)
   const detail = channel.balance_detail
@@ -510,7 +516,7 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           t('Balance updated: {{balance}}', {
             balance: formatChannelBalanceSummary(
               response.balance_detail,
-              response.balance,
+              response.balance * creditPrice,
               { digitsLarge: 2, digitsSmall: 4, abbreviate: false, locale }
             ),
           })
@@ -613,6 +619,14 @@ export function BalanceCell({ channel }: { channel: Channel }) {
           />
           <TooltipContent className='flex-col items-start'>
             <p>{remainingTooltipLabel}</p>
+            {sensitiveVisible && balanceQueryable && creditPrice !== 1 && (
+              <p>
+                {t('{{credits}} upstream credit at {{price}} each', {
+                  credits: formatUpstreamUSD(credits, locale),
+                  price: formatUpstreamUSD(creditPrice, locale),
+                })}
+              </p>
+            )}
             {sensitiveVisible && balanceQueryHint && (
               <ChannelBalanceDetails
                 result={detail}
