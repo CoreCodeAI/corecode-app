@@ -10342,7 +10342,12 @@
     "The note must be at most 200 characters": "La note doit faire au plus 200 caractères",
     "Another link already carries these tags": "Un autre lien porte déjà ces balises",
     "Link not found": "Lien introuvable",
-    "{{credits}} upstream credit at {{price}} each": "{{credits}} de crédit chez le fournisseur à {{price}} l’unité"
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} de crédit chez le fournisseur à {{price}} l’unité",
+    "If you use Claude, please hold off on topping up": "Si vous utilisez Claude, mieux vaut ne pas recharger pour l'instant",
+    "Claude accounts are being banned heavily, and the pool can barely offer any new Claude service. Other models are working as usual.": "Les comptes Claude sont suspendus en grand nombre, et le pool peut à peine fournir un nouveau service Claude. Les autres modèles fonctionnent normalement.",
+    "Claude models": "Modèles Claude",
+    "Hold off on topping up": "Mieux vaut ne pas recharger",
+    "Working as usual": "Fonctionnent normalement"
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

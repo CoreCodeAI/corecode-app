@@ -34,6 +34,7 @@ import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 
 import { AffiliateRewardsCard } from './components/affiliate-rewards-card'
+import { ClaudeSupplyNotice } from './components/claude-supply-notice'
 import { ConcurrencyTierCard } from './components/concurrency-tier-card'
 import { BillingHistoryDialog } from './components/dialogs/billing-history-dialog'
 import { CreemConfirmDialog } from './components/dialogs/creem-confirm-dialog'
@@ -361,6 +362,7 @@ export function Wallet(props: WalletProps) {
         <SectionPageLayout.Title>{t('Wallet')}</SectionPageLayout.Title>
         <SectionPageLayout.Content>
           <div className='mx-auto flex w-full max-w-7xl flex-col gap-4 sm:gap-5'>
+            <ClaudeSupplyNotice />
             <WalletStatsCard user={user} loading={userLoading} />
             <PaymentPendingBanner
               status={paymentWait.status}
