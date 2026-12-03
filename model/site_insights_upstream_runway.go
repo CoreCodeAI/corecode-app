@@ -24,8 +24,10 @@ const (
 // same balance, so the balance is the freshest one read on any of them
 // (BalanceChannel, BalanceUpdatedAt) and the spending is all of their bills.
 //
-// SpentUSD is the upstream's own bill, the amount it deducted, in the
-// upstream's dollars. Basis says how it was read: "request" is the upstream's
+// SpentUSD is the upstream's own bill, the amount it deducted. It and Balance
+// are in dollars paid: the upstream's dollars times the channel's
+// credit_price (CreditPrice, 1 when unset) where a top-up there granted a
+// bonus. Basis says how it was read: "request" is the upstream's
 // log per request over the last seven 24-hour blocks, "day" is the supplier's
 // day totals over the seven whole days before today (its zone is UTC+8), and
 // "none" means no bill is read for any of the account's channels, so there is no
@@ -44,6 +46,7 @@ type UpstreamAccount struct {
 	DailyUSD         float64   `json:"daily_usd"`
 	Daily            []float64 `json:"daily"`
 	DaysLeft         *float64  `json:"days_left"`
+	CreditPrice      float64   `json:"credit_price"`
 }
 
 // UpstreamPool is a channel served inside the deployment whose balance is the
@@ -104,6 +107,7 @@ func buildUpstreamRunway(now int64, channels []*Channel, costs []upstreamCostRow
 	ordered := slices.Clone(channels)
 	slices.SortFunc(ordered, func(a, b *Channel) int { return cmp.Compare(a.Id, b.Id) })
 	hostOf := make(map[int]string, len(channels))
+	priceOf := make(map[int]float64, len(channels))
 	accounts := map[string]*UpstreamAccount{}
 	for _, channel := range ordered {
 		listed := channel.Status == common.ChannelStatusEnabled || channel.Status == common.ChannelStatusAutoDisabled
@@ -119,6 +123,7 @@ func buildUpstreamRunway(now int64, channels []*Channel, costs []upstreamCostRow
 		}
 		host := upstreamHost(baseURL)
 		hostOf[channel.Id] = host
+		priceOf[channel.Id] = channelCreditPrice(channel)
 		if !listed || channel.BalanceUpdatedTime <= 0 {
 			continue
 		}
@@ -128,7 +133,9 @@ func buildUpstreamRunway(now int64, channels []*Channel, costs []upstreamCostRow
 			accounts[host] = account
 		}
 		if channel.BalanceUpdatedTime > account.BalanceUpdatedAt {
-			account.Balance, account.BalanceUpdatedAt, account.BalanceChannel = channel.Balance, channel.BalanceUpdatedTime, channel.Id
+			price := priceOf[channel.Id]
+			account.Balance, account.BalanceUpdatedAt, account.BalanceChannel = channel.Balance*price, channel.BalanceUpdatedTime, channel.Id
+			account.CreditPrice = price
 		}
 	}
 	// A channel's spending lands in its host's account; slot 0 is the newest block.
@@ -148,7 +155,7 @@ func buildUpstreamRunway(now int64, channels []*Channel, costs []upstreamCostRow
 		if back < 0 || back >= UpstreamRunwayDays {
 			continue
 		}
-		daily[back] += float64(cost.Quota) / upstreamQuotaPerUnit(cost.QuotaPerUnit)
+		daily[back] += float64(cost.Quota) / upstreamQuotaPerUnit(cost.QuotaPerUnit) * priceOf[cost.ChannelId]
 	}
 	today := (now+UpstreamBillDayOffset)/86400*86400 - UpstreamBillDayOffset
 	for _, bill := range bills {
@@ -163,7 +170,7 @@ func buildUpstreamRunway(now int64, channels []*Channel, costs []upstreamCostRow
 		if back < 0 || back >= UpstreamRunwayDays {
 			continue
 		}
-		daily[back] += bill.CostUSD
+		daily[back] += bill.CostUSD * priceOf[bill.ChannelId]
 	}
 	// The basis is how the account's bill is read, not whether it spent: a
 	// channel read per request, else one with day totals stored, else none. An
@@ -215,4 +222,11 @@ func buildUpstreamRunway(now int64, channels []*Channel, costs []upstreamCostRow
 	})
 	slices.SortFunc(result.Pools, func(a, b UpstreamPool) int { return cmp.Compare(a.Channel, b.Channel) })
 	return result
+}
+
+// channelCreditPrice is what one dollar of the channel's upstream balance
+// cost, from its credit_price setting.
+func channelCreditPrice(channel *Channel) float64 {
+	settings := channel.GetOtherSettings()
+	return settings.PaidPerCredit()
 }

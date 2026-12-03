@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "목록에서 랜딩 페이지를 선택하세요",
     "The note must be at most 200 characters": "메모는 최대 200자입니다",
     "Another link already carries these tags": "이 태그 조합은 다른 링크가 이미 사용 중입니다",
-    "Link not found": "링크를 찾을 수 없습니다"
+    "Link not found": "링크를 찾을 수 없습니다",
+    "{{credits}} upstream credit at {{price}} each": "상위 크레딧 {{credits}}(1달러당 {{price}})"
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

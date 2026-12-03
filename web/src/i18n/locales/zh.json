@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "请从列表中选择落地页",
     "The note must be at most 200 characters": "备注最多 200 个字符",
     "Another link already carries these tags": "已有其他链接使用这组参数",
-    "Link not found": "链接不存在"
+    "Link not found": "链接不存在",
+    "{{credits}} upstream credit at {{price}} each": "上游额度 {{credits}}，每 1 美元额度 {{price}}"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "Choisissez une page d'arrivée dans la liste",
     "The note must be at most 200 characters": "La note doit faire au plus 200 caractères",
     "Another link already carries these tags": "Un autre lien porte déjà ces balises",
-    "Link not found": "Lien introuvable"
+    "Link not found": "Lien introuvable",
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} de crédit chez le fournisseur à {{price}} l’unité"
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

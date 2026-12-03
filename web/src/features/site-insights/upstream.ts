@@ -833,3 +833,15 @@ export function readBalance(
   if (!channel.balance_updated_at) return null
   return { amount: channel.balance ?? 0, at: channel.balance_updated_at }
 }
+
+/**
+ * The upstream's own dollars behind a balance shown in dollars paid, or null
+ * when a credit costs a dollar and the two are the same.
+ */
+export function balanceCredits(
+  paid: number,
+  price: number | undefined
+): number | null {
+  if (!price || price === 1) return null
+  return paid / price
+}

@@ -10341,7 +10341,8 @@
     "Choose a landing page from the list": "ランディングページを一覧から選択してください",
     "The note must be at most 200 characters": "メモは 200 文字以内にしてください",
     "Another link already carries these tags": "このタグの組み合わせは別のリンクで使われています",
-    "Link not found": "リンクが見つかりません"
+    "Link not found": "リンクが見つかりません",
+    "{{credits}} upstream credit at {{price}} each": "上流クレジット {{credits}}（1 ドルあたり {{price}}）"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

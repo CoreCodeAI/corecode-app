@@ -1787,10 +1787,12 @@ export type UpstreamChannel = {
   cache_read_tokens: number
   completion_tokens: number
   reasons: NamedCount[]
-  /** The balance last read from the upstream, dollars; absent before the server's release. */
+  /** The balance last read from the upstream, in dollars paid (the upstream's dollars times credit_price); absent before the server's release. */
   balance?: number
   /** When it was read, unix seconds; 0 when no balance has ever been read, whatever balance says. Absent before the server's release. */
   balance_updated_at?: number
+  /** Dollars paid per dollar of the upstream's balance, below 1 where a top-up granted a bonus; absent before the server's release. */
+  credit_price?: number
 }
 
 /** cost_usd includes bills under the name the channel's model mapping sent upstream, split by served requests when several names map to one. */
@@ -2162,6 +2164,8 @@ export type UpstreamAccount = {
   daily_usd: number
   daily: number[]
   days_left: number | null
+  /** Dollars paid per dollar of the upstream's balance; balance and spend are already multiplied by it. Absent before the server's release. */
+  credit_price?: number
 }
 
 /** A channel served inside the deployment whose balance is the pool's own figure, not money: never given a runway. */
