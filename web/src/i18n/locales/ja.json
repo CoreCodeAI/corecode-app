@@ -10342,7 +10342,7 @@
     "The note must be at most 200 characters": "メモは 200 文字以内にしてください",
     "Another link already carries these tags": "このタグの組み合わせは別のリンクで使われています",
     "Link not found": "リンクが見つかりません",
-    "{{credits}} upstream credit at {{price}} each": "上流クレジット {{credits}}（1 ドルあたり {{price}}）",
+    "Paid {{paid}}, at {{price}} per upstream dollar": "支払額 {{paid}}（上流 1 ドルあたり {{price}}）",
     "If you use Claude, please hold off on topping up": "Claude を使う場合は、今はチャージをお控えください",
     "Claude accounts are being banned heavily, and the pool can barely offer any new Claude service. Other models are working as usual.": "Claude のアカウント停止が深刻で、新しい Claude のサービスをほとんど提供できません。その他のモデルは現在通常どおりです。",
     "Claude models": "Claude モデル",
