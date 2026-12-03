@@ -138,6 +138,12 @@ jobs:
         working-directory: web
         run: bun run lint:check
 
+      # oxfmt over web/, protected license headers left alone. Without it,
+      # unformatted files merged unnoticed: 11 had drifted by 2026-12-03.
+      - name: Check the console's formatting
+        working-directory: web
+        run: bun run format:check
+
       # What a cold visit downloads before each core page renders, against
       # web/first-load-budget.json: an import that pulls a page into the entry
       # passes review and the build but fails here.
