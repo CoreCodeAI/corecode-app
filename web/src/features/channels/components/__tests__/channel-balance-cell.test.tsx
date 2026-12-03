@@ -158,14 +158,17 @@ test('a balance bought at a bonus is shown in dollars paid, with the upstream cr
     settings: JSON.stringify({ balance_source: 'derouter', credit_price: 0.7 }),
   })
 
-  const badge = await screen.findByText('$ 199.92')
+  // The site currency formatter spaces the symbol on some ICU builds.
+  const badge = await screen.findByText(/^\$\s?199\.92$/)
   await user.hover(badge)
   expect(
     await screen.findByText('$285.60 upstream credit at $0.70 each')
   ).toBeVisible()
   await user.click(badge)
   await waitFor(() =>
-    expect(success).toHaveBeenCalledWith('Balance updated: $70')
+    expect(success).toHaveBeenCalledWith(
+      expect.stringMatching(/^Balance updated: \$\s?70$/)
+    )
   )
 })
 
