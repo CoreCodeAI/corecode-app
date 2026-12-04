@@ -2,8 +2,10 @@ package service
 
 import (
 	"net/http"
+	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -61,19 +63,38 @@ func StartSessionCapture(c *gin.Context) *sessioncapture.Request {
 }
 
 // BeginSessionCaptureAttempt opens the attempt for the channel selected for
-// the next upstream call. Attempts on channels outside the option's list are
-// not copied.
+// the next upstream call. Every channel is copied except the relay's own
+// engine channels, which the engine already captures, and channels the
+// operator explicitly excludes.
 func BeginSessionCaptureAttempt(c *gin.Context, channel *model.Channel) {
 	request := sessioncapture.RequestFrom(c)
 	if request == nil || channel == nil {
 		return
 	}
 	setting := operation_setting.GetSessionCaptureSetting()
-	if setting == nil || !slices.Contains(setting.ChannelIDs, channel.Id) {
+	if setting == nil || slices.Contains(setting.ExcludeChannelIDs, channel.Id) || isEngineChannel(channel) {
 		return
 	}
 	attempt := request.StartAttempt(channel.Id, constant.GetChannelTypeName(channel.Type))
 	sessioncapture.AttachAttempt(c, attempt)
+}
+
+// isEngineChannel reports whether the channel is served by the relay's own
+// gpt-load engine. The engine captures its own requests, so copying them here
+// would duplicate every event.
+func isEngineChannel(channel *model.Channel) bool {
+	if channel.BaseURL == nil {
+		return false
+	}
+	base := strings.TrimSpace(*channel.BaseURL)
+	if base == "" {
+		return false
+	}
+	if parsed, err := url.Parse(base); err == nil && parsed.Hostname() != "" {
+		return strings.EqualFold(parsed.Hostname(), "gpt-load")
+	}
+	lower := strings.ToLower(base)
+	return lower == "gpt-load" || strings.HasPrefix(lower, "gpt-load:")
 }
 
 // EndSessionCaptureAttempt closes the attempt BeginSessionCaptureAttempt

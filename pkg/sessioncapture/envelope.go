@@ -15,7 +15,7 @@ const (
 	EventObjectName = "event.json"
 )
 
-// Session key sources the ingest accepts. new-api has no session key to offer.
+// Session key sources the ingest accepts.
 const (
 	SessionSourceClaudeCode = "claude_code_session"
 	SessionSourceAffinity   = "affinity_log_id"

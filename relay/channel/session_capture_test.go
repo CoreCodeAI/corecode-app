@@ -109,7 +109,7 @@ func newCaptureFixture(t *testing.T, config sessioncapture.Config) *captureFixtu
 	fixture.saved = *fixture.setting
 	fixture.setting.Enabled = true
 	fixture.setting.SamplePercent = 100
-	fixture.setting.ChannelIDs = []int{captureChannelID}
+	fixture.setting.ExcludeChannelIDs = nil
 
 	config.Environment = captureEnvironment
 	config.Store = fixture.store
@@ -171,7 +171,16 @@ func newCaptureUpstream(t *testing.T, status int, payload []byte) *httptest.Serv
 // get, then close the attempt with its outcome.
 func runCaptureAttempt(t *testing.T, c *gin.Context, upstreamURL string, channelID, channelType int, modelName, upstreamModel string, status int, failureCategory string) []byte {
 	t.Helper()
-	service.BeginSessionCaptureAttempt(c, &model.Channel{Id: channelID, Type: channelType})
+	return runCaptureAttemptOn(t, c, upstreamURL, "", channelID, channelType, modelName, upstreamModel, status, failureCategory)
+}
+
+func runCaptureAttemptOn(t *testing.T, c *gin.Context, upstreamURL, baseURL string, channelID, channelType int, modelName, upstreamModel string, status int, failureCategory string) []byte {
+	t.Helper()
+	channel := &model.Channel{Id: channelID, Type: channelType}
+	if baseURL != "" {
+		channel.BaseURL = &baseURL
+	}
+	service.BeginSessionCaptureAttempt(c, channel)
 	request, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, upstreamURL, nil)
 	require.NoError(t, err)
 	info := &relaycommon.RelayInfo{OriginModelName: modelName, ChannelMeta: &relaycommon.ChannelMeta{}}
@@ -326,7 +335,6 @@ func TestSessionCaptureStoresListedChatRequestAndResponse(t *testing.T) {
 // served, and each keeps its own response object.
 func TestSessionCaptureFailoverKeepsEveryAttemptInOrder(t *testing.T) {
 	fixture := newCaptureFixture(t, sessioncapture.Config{})
-	fixture.setting.ChannelIDs = []int{captureChannelID, captureFailoverID}
 
 	body := []byte(`{"model":"gpt-test","messages":[{"role":"user","content":"failover-marker"}]}`)
 	firstPayload := []byte(`{"error":{"message":"first channel failed"}}`)
@@ -369,10 +377,11 @@ func TestSessionCaptureFailoverKeepsEveryAttemptInOrder(t *testing.T) {
 	}
 }
 
-// TestSessionCaptureFailoverToUnlistedChannelServesNoCapturedAttempt covers a
-// listed channel that fails before an unlisted one serves: the only captured
-// attempt failed, so it must not read as the one the client got.
-func TestSessionCaptureFailoverToUnlistedChannelServesNoCapturedAttempt(t *testing.T) {
+// TestSessionCaptureFailoverToEngineChannelServesNoCapturedAttempt covers a
+// direct channel that fails before the engine serves: the engine already
+// captures its own attempt, so the new-api event must not read the failed
+// attempt as the one the client got.
+func TestSessionCaptureFailoverToEngineChannelServesNoCapturedAttempt(t *testing.T) {
 	fixture := newCaptureFixture(t, sessioncapture.Config{})
 
 	body := []byte(`{"model":"gpt-test","messages":[{"role":"user","content":"unlisted-failover"}]}`)
@@ -384,7 +393,7 @@ func TestSessionCaptureFailoverToUnlistedChannelServesNoCapturedAttempt(t *testi
 	require.NotNil(t, request)
 
 	runCaptureAttempt(t, c, first.URL, captureChannelID, constant.ChannelTypeOpenAI, "gpt-client", "gpt-first", http.StatusInternalServerError, "upstream_error")
-	runCaptureAttempt(t, c, second.URL, captureFailoverID, constant.ChannelTypeOpenAI, "gpt-client", "gpt-second", http.StatusOK, "ok")
+	runCaptureAttemptOn(t, c, second.URL, "http://gpt-load:3001", captureFailoverID, constant.ChannelTypeOpenAI, "gpt-client", "gpt-second", http.StatusOK, "ok")
 	completeCapture(c, request, types.RelayFormatOpenAI, http.StatusOK, false)
 	fixture.drain()
 
@@ -397,17 +406,32 @@ func TestSessionCaptureFailoverToUnlistedChannelServesNoCapturedAttempt(t *testi
 	assert.False(t, event.Attempts[0].Served)
 }
 
-// TestSessionCaptureCopiesNothingWhenNotSelected covers the four ways a
-// request must leave no object and no message: an unlisted channel, the
-// switch off, an unsampled customer, and no pipeline.
+// TestSessionCaptureCopiesNothingWhenNotSelected covers the ways a request
+// must leave no object and no message: the engine channel, an explicitly
+// excluded channel, the switch off, an unsampled customer, and no pipeline.
 func TestSessionCaptureCopiesNothingWhenNotSelected(t *testing.T) {
 	upstreamPayload := []byte(`{"id":"chatcmpl-3"}`)
 	body := []byte(`{"model":"gpt-test","messages":[{"role":"user","content":"not-selected"}]}`)
 
-	t.Run("unlisted channel", func(t *testing.T) {
+	t.Run("engine channel", func(t *testing.T) {
 		fixture := newCaptureFixture(t, sessioncapture.Config{})
 		upstream := newCaptureUpstream(t, http.StatusOK, upstreamPayload)
-		c := newCaptureContext(t, body, "req-capture-unlisted")
+		c := newCaptureContext(t, body, "req-capture-engine")
+		request := service.StartSessionCapture(c)
+		require.NotNil(t, request)
+		served := runCaptureAttemptOn(t, c, upstream.URL, "http://gpt-load:3001", 999, constant.ChannelTypeOpenAI, "gpt-client", "gpt-upstream", http.StatusOK, "ok")
+		require.Equal(t, upstreamPayload, served)
+		completeCapture(c, request, types.RelayFormatOpenAI, http.StatusOK, false)
+		fixture.drain()
+		assert.Empty(t, fixture.store.names())
+		assert.Empty(t, fixture.publisher.published())
+	})
+
+	t.Run("excluded channel", func(t *testing.T) {
+		fixture := newCaptureFixture(t, sessioncapture.Config{})
+		fixture.setting.ExcludeChannelIDs = []int{999}
+		upstream := newCaptureUpstream(t, http.StatusOK, upstreamPayload)
+		c := newCaptureContext(t, body, "req-capture-excluded")
 		request := service.StartSessionCapture(c)
 		require.NotNil(t, request)
 		served := runCaptureAttempt(t, c, upstream.URL, 999, constant.ChannelTypeOpenAI, "gpt-client", "gpt-upstream", http.StatusOK, "ok")
@@ -446,7 +470,6 @@ func TestSessionCaptureCopiesNothingWhenNotSelected(t *testing.T) {
 		t.Cleanup(func() { *setting = saved })
 		setting.Enabled = true
 		setting.SamplePercent = 100
-		setting.ChannelIDs = []int{captureChannelID}
 		sessioncapture.Install(nil)
 		c := newCaptureContext(t, body, "req-capture-no-pipeline")
 		assert.Nil(t, service.StartSessionCapture(c))
@@ -457,6 +480,50 @@ func TestSessionCaptureCopiesNothingWhenNotSelected(t *testing.T) {
 // TestSessionCaptureDropsOverBudgetStreamAndServesTheClient covers an exhausted
 // budget mid-stream: the capture is dropped and counted, and the client still
 // reads every upstream byte.
+// TestSessionCaptureAttributesClaudeCodeSession covers the session key the
+// catalog assembles by: the request's own metadata.user_id, or the header a
+// client sends instead.
+func TestSessionCaptureAttributesClaudeCodeSession(t *testing.T) {
+	const session = "0f8fad5b-d9cb-469f-a165-70867728950e"
+	cases := []struct {
+		name string
+		body string
+		set  bool
+	}{
+		{
+			name: "legacy metadata",
+			body: `{"model":"claude-opus-5-5","metadata":{"user_id":"user_x_account_y_session_` + session + `"},"messages":[{"role":"user","content":"hi"}]}`,
+		},
+		{
+			name: "header fallback",
+			body: `{"model":"claude-opus-5-5","messages":[{"role":"user","content":"hi"}]}`,
+			set:  true,
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			fixture := newCaptureFixture(t, sessioncapture.Config{})
+			upstream := newCaptureUpstream(t, http.StatusOK, []byte(`{"id":"msg_1"}`))
+			c := newCaptureContext(t, []byte(test.body), "req-capture-session")
+			if test.set {
+				c.Request.Header.Set("X-Claude-Code-Session-Id", session)
+			}
+			request := service.StartSessionCapture(c)
+			require.NotNil(t, request)
+			runCaptureAttempt(t, c, upstream.URL, captureChannelID, constant.ChannelTypeAnthropic, "claude-opus-5-5", "claude-opus-5-5", http.StatusOK, "ok")
+			completeCapture(c, request, types.RelayFormatClaude, http.StatusOK, false)
+			fixture.drain()
+
+			published := fixture.publisher.published()
+			require.Len(t, published, 1)
+			var event sessioncapture.Envelope
+			require.NoError(t, json.Unmarshal(published[0], &event))
+			assert.Equal(t, session, event.Session.Key)
+			assert.Equal(t, sessioncapture.SessionSourceClaudeCode, event.Session.Source)
+		})
+	}
+}
+
 func TestSessionCaptureDropsOverBudgetStreamAndServesTheClient(t *testing.T) {
 	fixture := newCaptureFixture(t, sessioncapture.Config{BudgetBytes: 128, MaxRequestBytes: 1 << 20})
 	body := []byte(`{"model":"gpt-test","messages":[{"role":"user","content":"budget-marker"}]}`)
