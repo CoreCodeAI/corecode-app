@@ -338,30 +338,41 @@ type meterRise struct {
 	read    int64
 }
 
-// meterTotal is what a channel's counter spent over the range, and when it was
-// last read.
+// meterTotal is what a channel's counter spent over the range, when it was
+// last read, and the first reading inside the range when the counter had none
+// before it started. That first reading is where the cost begins, so the
+// range's earlier days carry revenue with no cost.
 type meterTotal struct {
 	spent float64
 	read  int64
+	since int64
 }
 
 // meterSpend charges the rise between two readings of a channel's counter to
 // the day the later reading falls on, in the reader's own currency. The last
 // reading before the range is the baseline; a channel first seen inside the
 // range has only that first reading as its baseline, so the counter's earlier
-// history is dropped rather than charged to one day. A counter that fell,
-// as a replaced account's does, charges only its rises.
-func meterSpend(r InsightsRange, reads []UpstreamMeterRead) map[meterRise]float64 {
+// history is dropped rather than charged to one day, and that reading is
+// returned as where the channel's cost starts. A counter that fell, as a
+// replaced account's does, charges only its rises.
+func meterSpend(r InsightsRange, reads []UpstreamMeterRead) (map[meterRise]float64, map[int]int64) {
 	spent := map[meterRise]float64{}
+	since := map[int]int64{}
 	last := map[int]float64{}
 	seen := map[int]bool{}
 	for _, read := range reads {
 		if read.ReadAt >= r.End {
 			continue
 		}
-		if read.ReadAt < r.Start || !seen[read.ChannelId] {
+		if read.ReadAt < r.Start {
 			last[read.ChannelId] = read.UsedUSD
 			seen[read.ChannelId] = true
+			continue
+		}
+		if !seen[read.ChannelId] {
+			last[read.ChannelId] = read.UsedUSD
+			seen[read.ChannelId] = true
+			since[read.ChannelId] = read.ReadAt
 			continue
 		}
 		if rise := read.UsedUSD - last[read.ChannelId]; rise > 0 {
@@ -369,7 +380,7 @@ func meterSpend(r InsightsRange, reads []UpstreamMeterRead) map[meterRise]float6
 		}
 		last[read.ChannelId] = read.UsedUSD
 	}
-	return spent
+	return spent, since
 }
 
 // UpstreamChannel is one channel over the range. Attempts are Requests plus
@@ -419,6 +430,11 @@ type UpstreamChannel struct {
 	CostUSD          float64      `json:"cost_usd"`
 	CostSource       string       `json:"cost_source"`
 	CostGranularity  string       `json:"cost_granularity,omitempty"`
+	// CostSince is where a counter's cost begins: the first reading of a
+	// counter that had none before the range. The days before it carry
+	// revenue with no cost, so the channel's margin is overstated; 0 means the
+	// cost covers the whole range.
+	CostSince        int64        `json:"cost_since,omitempty"`
 	MonthlyFeeUSD    float64      `json:"monthly_fee_usd"`
 	LatestCostAt     int64        `json:"latest_cost_at"`
 	LatestRevenueAt  int64        `json:"latest_revenue_at"`
@@ -790,7 +806,7 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 	// channel served by the charge each carried. A channel whose request rows
 	// cover only part of its traffic owes the difference, so the counter tops
 	// those rows up rather than replacing them.
-	meterRises := meterSpend(r, meterReads)
+	meterRises, meterStarts := meterSpend(r, meterReads)
 	for rise, spend := range meterRises {
 		if _, billed := billReads[rise.channel]; billed {
 			delete(meterRises, rise)
@@ -799,6 +815,9 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 		total := meterOf[rise.channel]
 		total.spent += spend
 		total.read = max(total.read, rise.read)
+		if start := meterStarts[rise.channel]; start > 0 && (total.since == 0 || start < total.since) {
+			total.since = start
+		}
 		meterOf[rise.channel] = total
 	}
 	for channel, total := range meterOf {
@@ -900,6 +919,7 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			row.CostUSD = metered.spent
 			row.LatestCostAt = metered.read
 			row.CostGranularity = UpstreamCostGranularityMeter
+			row.CostSince = metered.since
 		} else if fee := fees[channel.Id]; fee > 0 {
 			row.CostSource = UpstreamCostSourceFee
 			row.CostUSD = fee * span / 30

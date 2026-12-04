@@ -53,6 +53,7 @@ import {
   channelTokens,
   UPSTREAM_COST_MAX_KEYS,
   faultsOf,
+  meterStart,
   partialBill,
   rescuedFrom,
   revenuePerRequest,
@@ -133,6 +134,7 @@ function CostSourceLabel(props: { row: UpstreamChannel; stale: boolean }) {
     if (row.cost_granularity === 'meter') {
       // A site that bills nothing readable still reports a cumulative spend
       // counter; the channel's cost is the rise this range added to it.
+      const start = meterStart(row)
       return (
         <span className='text-muted-foreground block text-[11px] whitespace-nowrap'>
           <span className='block'>{t('Spend counter')}</span>
@@ -143,6 +145,11 @@ function CostSourceLabel(props: { row: UpstreamChannel; stale: boolean }) {
                 })
               : t('read {{time}}', { time: fmt.time(row.latest_cost_at) })}
           </span>
+          {start > 0 && (
+            <span className={cn('block', TONES.warning)}>
+              {t('Costed from {{time}} only', { time: fmt.time(start) })}
+            </span>
+          )}
         </span>
       )
     }
@@ -286,31 +293,38 @@ function ChannelTable(props: {
     }
     const behind = stale.has(row.id)
     const short = partialBill(row)?.kind === 'keys'
+    // A counter the range first read costs only the days since that reading,
+    // so its margin covers fewer days than its revenue does.
+    const gapped = meterStart(row) > 0
     let tone: Tone = 'default'
     if (value.margin < 0) {
       tone = 'danger'
-    } else if (behind || short) {
+    } else if (behind || short || gapped) {
       tone = 'warning'
+    }
+    let note: ReactNode = null
+    if (behind) {
+      note = t('Overstated: recent revenue has no cost yet')
+    } else if (gapped) {
+      note = t('Overstated: the counter covers part of the range')
+    } else if (short) {
+      note = t('Overstated: part of the bill is not read')
     }
     return (
       <span className='block'>
         <span className={cn('tabular-nums', TONES[tone])}>
           {fmt.usd(value.margin)}
         </span>
-        {behind && (
+        {note !== null ? (
           <span className='text-muted-foreground block text-[11px]'>
-            {t('Overstated: recent revenue has no cost yet')}
+            {note}
           </span>
-        )}
-        {!behind && short && (
-          <span className='text-muted-foreground block text-[11px]'>
-            {t('Overstated: part of the bill is not read')}
-          </span>
-        )}
-        {!behind && !short && value.rate !== null && (
-          <span className='text-muted-foreground block text-[11px] tabular-nums'>
-            {fmt.pct(value.rate)}
-          </span>
+        ) : (
+          value.rate !== null && (
+            <span className='text-muted-foreground block text-[11px] tabular-nums'>
+              {fmt.pct(value.rate)}
+            </span>
+          )
         )}
       </span>
     )
