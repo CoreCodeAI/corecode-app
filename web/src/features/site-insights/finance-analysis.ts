@@ -426,6 +426,8 @@ export type MarginRow = VendorMarginRow & {
   accountCost: number
   /** Upstream bills (their quota dollars, one for one) plus fees at the rate. */
   upstreamCost: number
+  /** Customers' charge on its channels with no bill or fee, quota dollars. */
+  uncostedRevenue: number
 }
 
 export type FinanceMargins = {
@@ -449,6 +451,12 @@ export type FinanceMargins = {
   paymentFee: number
   /** The server sent upstream bills by vendor, so they are subtracted. */
   upstreamRead: boolean
+  /**
+   * Customers' charge behind the vendors' billed channels, and behind the ones
+   * with no bill or fee, in the same quota dollars as the bills.
+   */
+  costedRevenue: number
+  uncostedRevenue: number
   /** Accounts with no recorded price, counted as free. */
   unpricedAccounts: number
   /** Accounts in no engine group, so with no vendor: counted as free too. */
@@ -482,9 +490,11 @@ export function financeMargins(
   const rows = new Map<string, MarginRow>(
     vendorMargins(data, rate).map((row) => [
       row.vendor,
-      { ...row, accountCost: row.cost, upstreamCost: 0 },
+      { ...row, accountCost: row.cost, upstreamCost: 0, uncostedRevenue: 0 },
     ])
   )
+  let costedRevenue = 0
+  let uncostedRevenue = 0
   const end = data.end_time ?? 0
   const staleBills: FinanceMargins['staleBills'] = []
   for (const item of data.vendor_upstream ?? []) {
@@ -499,9 +509,13 @@ export function financeMargins(
         unpriced: 0,
         accountCost: 0,
         upstreamCost: 0,
+        uncostedRevenue: 0,
       }
       rows.set(item.vendor, row)
     }
+    costedRevenue += item.costed_revenue_usd
+    uncostedRevenue += item.uncosted_revenue_usd
+    row.uncostedRevenue += item.uncosted_revenue_usd
     row.upstreamCost += item.bill_usd + item.fee_usd * rate
     if (
       item.oldest_bill_at > 0 &&
@@ -543,6 +557,8 @@ export function financeMargins(
     ipCost,
     paymentFee,
     upstreamRead: data.vendor_upstream != null,
+    costedRevenue,
+    uncostedRevenue,
     unpricedAccounts: list.reduce((sum, row) => sum + row.unpriced, 0),
     ungroupedAccounts: (data.plan_accounts ?? []).reduce(
       (sum, plan) => sum + (plan.vendor ? 0 : plan.accounts),

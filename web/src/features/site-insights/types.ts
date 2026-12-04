@@ -1734,8 +1734,18 @@ export type UserSpend = {
   users: UserSpendRow[]
 }
 
-/** Where a channel's cost comes from: the upstream's bill, a monthly fee, or nowhere. */
+/**
+ * Where a channel's cost comes from: the upstream's bill, its spend counter,
+ * a monthly fee, or nowhere.
+ */
 export type UpstreamCostSource = 'upstream' | 'fee' | 'none'
+
+/**
+ * How a channel's cost is measured: the upstream's own bill, the requests'
+ * sample, or its cumulative spend counter, whose rise over the range is the
+ * cost. Absent before the server's release.
+ */
+export type UpstreamCostGranularity = 'day' | 'request' | 'meter'
 
 /**
  * One channel over the range. requests and errors count attempts, root's
@@ -1771,6 +1781,8 @@ export type UpstreamChannel = {
   revenue_usd: number
   cost_usd: number
   cost_source: UpstreamCostSource
+  /** Absent before the server's release. */
+  cost_granularity?: UpstreamCostGranularity
   monthly_fee_usd: number
   latest_cost_at: number
   /**

@@ -333,3 +333,111 @@ func TestUpstreamBillDaysDatabaseMatrix(t *testing.T) {
 		})
 	}
 }
+
+// A channel whose site answers only a spend counter is costed from the rise
+// between two readings, spread over its models by the charge each carried. A
+// channel with a bill keeps the bill, whatever its counter says.
+func TestUpstreamMeterDatabaseMatrix(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useInsightsTestDB(t, dialect)
+			previousMap := common.OptionMap
+			common.OptionMap = map[string]string{}
+			t.Cleanup(func() { common.OptionMap = previousMap })
+
+			const day = int64(1759248000) // 2025-10-01 00:00 UTC+8
+			dollar := int64(common.QuotaPerUnit)
+			site := "https://usdj.example.cc"
+			require.NoError(t, DB.Create(&[]Channel{
+				{Id: 25, Name: "metered", Type: 1, Key: "k25", Status: common.ChannelStatusEnabled, BaseURL: &site},
+				{Id: 26, Name: "billed", Type: 1, Key: "k26", Status: common.ChannelStatusEnabled, BaseURL: &site},
+			}).Error)
+			alice := registerAffiliateTestUser(t, "alice", "")
+			require.NoError(t, LOG_DB.Create(&[]Log{
+				{UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 14*3600, UseTime: 1, ChannelId: 25, ModelName: "claude-a", Quota: int(3 * dollar), Other: `{}`},
+				{UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 15*3600, UseTime: 1, ChannelId: 25, ModelName: "claude-b", Quota: int(dollar), Other: `{}`},
+				{UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 16*3600, UseTime: 1, ChannelId: 26, ModelName: "claude-a", Quota: int(dollar), Other: `{}`},
+			}).Error)
+			require.NoError(t, SaveUpstreamBillDays(26, day, []UpstreamBillDay{
+				{ChannelId: 26, DayStart: day, ModelName: "claude-a", Requests: 1, CostUSD: 5, StandardCostUSD: 5, ReadAt: day + 3600},
+			}))
+			for _, read := range []UpstreamMeterRead{
+				{ChannelId: 25, ReadAt: day + 11*3600, UsedUSD: 1000},
+				{ChannelId: 25, ReadAt: day + 20*3600, UsedUSD: 1004},
+				{ChannelId: 25, ReadAt: day + 30*3600, UsedUSD: 1009},
+				{ChannelId: 26, ReadAt: day + 11*3600, UsedUSD: 700},
+				{ChannelId: 26, ReadAt: day + 30*3600, UsedUSD: 900},
+			} {
+				require.NoError(t, SaveUpstreamMeterRead(read))
+			}
+
+			r := InsightsRange{Start: day + 12*3600, End: day + 36*3600, Offset: 8 * 3600}
+			insights, err := GetUpstreamInsights(r)
+			require.NoError(t, err)
+			byID := map[int]UpstreamChannel{}
+			for _, channel := range insights.Channels {
+				byID[channel.ID] = channel
+			}
+
+			metered := byID[25]
+			assert.Equal(t, UpstreamCostSourceUpstream, metered.CostSource)
+			assert.Equal(t, UpstreamCostGranularityMeter, metered.CostGranularity)
+			assert.InDelta(t, 9, metered.CostUSD, 1e-9, "the rise from the reading before the range")
+			assert.Equal(t, day+30*3600, metered.LatestCostAt, "the newest reading")
+			assert.InDelta(t, 4, metered.RevenueUSD, 1e-9)
+			assert.Zero(t, metered.UnmatchedCostUSD, "every model the channel served took a share")
+
+			// The counter is read per day, so the days carry it and the hours
+			// do not.
+			var dayCost, hourCost float64
+			for _, row := range insights.Daily {
+				if row.ChannelID == 25 {
+					dayCost += row.CostUSD
+				}
+			}
+			for _, hour := range insights.Hourly {
+				if hour.ChannelID == 25 {
+					hourCost += hour.CostUSD
+				}
+			}
+			assert.InDelta(t, 9, dayCost, 1e-9)
+			assert.Zero(t, hourCost)
+
+			// The rise is split by what each model earned: 3/4 and 1/4.
+			costs := map[string]float64{}
+			for _, model := range insights.Models {
+				if model.ChannelID == 25 {
+					costs[model.Model] = model.CostUSD
+				}
+			}
+			assert.Equal(t, map[string]float64{"claude-a": 6.75, "claude-b": 2.25}, costs)
+
+			billed := byID[26]
+			assert.Equal(t, UpstreamCostGranularityDay, billed.CostGranularity)
+			assert.InDelta(t, 5, billed.CostUSD, 1e-9, "a bill outranks the counter")
+		})
+	}
+}
+
+// The prune keeps one reading older than the retention: it is the baseline the
+// oldest stored rise is measured from.
+func TestPruneUpstreamMeterReadsKeepsTheBaseline(t *testing.T) {
+	useInsightsTestDB(t, "sqlite")
+	now := int64(1767225600)
+	old := now - (UpstreamCostRetentionDays+5)*86400
+	for _, read := range []UpstreamMeterRead{
+		{ChannelId: 25, ReadAt: old - 86400, UsedUSD: 1},
+		{ChannelId: 25, ReadAt: old, UsedUSD: 2},
+		{ChannelId: 25, ReadAt: now - 3600, UsedUSD: 3},
+	} {
+		require.NoError(t, SaveUpstreamMeterRead(read))
+	}
+	require.NoError(t, PruneUpstreamMeterReads(now))
+
+	rows, err := ReadUpstreamMeterReads(0, now+1)
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	assert.Equal(t, old, rows[0].ReadAt, "the newest reading before the retention stays")
+	assert.InDelta(t, 2, rows[0].UsedUSD, 1e-9)
+	assert.Equal(t, now-3600, rows[1].ReadAt)
+}

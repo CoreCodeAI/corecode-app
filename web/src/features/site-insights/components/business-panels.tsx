@@ -153,6 +153,18 @@ export function VendorMarginPanel(props: {
 
   // What the margin leaves out or reads high by, worst first.
   const warnings: string[] = []
+  const quoted = (margins?.costedRevenue ?? 0) + (margins?.uncostedRevenue ?? 0)
+  if (margins && margins.uncostedRevenue > 0 && quoted > 0) {
+    warnings.push(
+      t(
+        'Only {{share}} of customers’ charge runs on channels with a bill or fee: {{amount}} is on the pool and on channels with neither, so its cost is not measured and the margin over it reads high.',
+        {
+          share: fmt.pct(margins.costedRevenue / quoted),
+          amount: fmt.cny(margins.uncostedRevenue),
+        }
+      )
+    )
+  }
   if (data && freeAccounts > 0) {
     warnings.push(
       t(
@@ -176,6 +188,13 @@ export function VendorMarginPanel(props: {
     )
   }
   const notes: string[] = []
+  if (upstream) {
+    notes.push(
+      t(
+        "An upstream's bill is in that upstream's own quota dollars, compared with revenue one for one."
+      )
+    )
+  }
   if (margins && margins.unattributed > 0) {
     notes.push(
       t(
@@ -310,6 +329,13 @@ export function VendorMarginPanel(props: {
                   <div>
                     <dt className='text-muted-foreground'>{t('Earned')}</dt>
                     <dd className='text-sm'>{fmt.cny(row.revenue)}</dd>
+                    {row.uncostedRevenue > 0 && (
+                      <dd className='text-muted-foreground'>
+                        {t('{{amount}} with no bill', {
+                          amount: fmt.cny(row.uncostedRevenue),
+                        })}
+                      </dd>
+                    )}
                   </div>
                   <div>
                     <dt className='text-muted-foreground'>{costLabel}</dt>

@@ -677,3 +677,25 @@ describe('channels above a failure chart axis', () => {
     expect(offAxisSeries([])).toEqual([])
   })
 })
+
+describe('channels whose revenue carries no cost', () => {
+  it('names them and what they earned, so the table’s margin reads as partial', () => {
+    const ide: UpstreamChannel = {
+      ...idle,
+      id: 11,
+      name: 'Derouter',
+      requests: 40,
+      revenue_usd: 20,
+    }
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UpstreamTab data={{ ...data, channels: [engine, relay, ide] }} />
+      </QueryClientProvider>
+    )
+    expect(
+      screen.getByText(
+        'Derouter: no bill or fee in the range, so their $20.00 of revenue has no cost.'
+      )
+    ).toBeInTheDocument()
+  })
+})
