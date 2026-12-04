@@ -10342,12 +10342,7 @@
     "The note must be at most 200 characters": "Ghi chú tối đa 200 ký tự",
     "Another link already carries these tags": "Một liên kết khác đã mang các thẻ này",
     "Link not found": "Không tìm thấy liên kết",
-    "{{credits}} upstream credit at {{price}} each": "{{credits}} tín dụng nhà cung cấp, giá {{price}} mỗi đô",
-    "If you use Claude, please hold off on topping up": "Nếu bạn dùng Claude, tạm thời không nên nạp tiền",
-    "Claude accounts are being banned heavily, and the pool can barely offer any new Claude service. Other models are working as usual.": "Tài khoản Claude đang bị khóa rất nhiều, nên kho gần như không thể cung cấp dịch vụ Claude mới. Các mô hình khác hiện vẫn bình thường.",
-    "Claude models": "Mô hình Claude",
-    "Hold off on topping up": "Tạm thời không nên nạp",
-    "Working as usual": "Hiện vẫn bình thường"
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} tín dụng nhà cung cấp, giá {{price}} mỗi đô"
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"
