@@ -3,7 +3,9 @@ package model
 import (
 	"testing"
 
+	"github.com/QuantumNous/new-api/common"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // A counter's cost is the rise between two readings, charged to the day the
@@ -45,4 +47,82 @@ func TestMeterSpendViewerDay(t *testing.T) {
 	assert.Equal(t, map[meterRise]float64{
 		{channel: 1, day: 1000*86400 + 16*3600, read: 1000*86400 + 20*3600}: 3,
 	}, spent)
+}
+
+// A channel read both per request and by a counter owes whichever is larger:
+// rows that cover only part of the traffic are topped up by the counter, never
+// charged twice.
+func TestUpstreamMeterTopsUpRequestRows(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useInsightsTestDB(t, dialect)
+			previousMap := common.OptionMap
+			common.OptionMap = map[string]string{}
+			t.Cleanup(func() { common.OptionMap = previousMap })
+
+			const day = int64(1759248000)
+			dollar := int64(common.QuotaPerUnit)
+			site := "https://usdj.example.cc"
+			require.NoError(t, DB.Create(&[]Channel{
+				{Id: 31, Name: "partly read", Type: 1, Key: "k31", Status: common.ChannelStatusEnabled, BaseURL: &site},
+			}).Error)
+			alice := registerAffiliateTestUser(t, "alice", "")
+			require.NoError(t, LOG_DB.Create(&[]Log{
+				{UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 14*3600, UseTime: 1, ChannelId: 31, ModelName: "claude-a", Quota: int(3 * dollar), Other: `{}`},
+				{UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 15*3600, UseTime: 1, ChannelId: 31, ModelName: "claude-b", Quota: int(dollar), Other: `{}`},
+			}).Error)
+			_, err := SaveUpstreamCosts([]UpstreamCost{
+				{ChannelId: 31, RequestId: "r1", CreatedAt: day + 14*3600, ModelName: "claude-a", Quota: dollar, QuotaPerUnit: float64(dollar), GroupName: "Claude"},
+			})
+			require.NoError(t, err)
+			for _, read := range []UpstreamMeterRead{
+				{ChannelId: 31, ReadAt: day + 11*3600, UsedUSD: 1000},
+				{ChannelId: 31, ReadAt: day + 20*3600, UsedUSD: 1009},
+			} {
+				require.NoError(t, SaveUpstreamMeterRead(read))
+			}
+
+			r := InsightsRange{Start: day + 12*3600, End: day + 36*3600, Offset: 8 * 3600}
+			insights, err := GetUpstreamInsights(r)
+			require.NoError(t, err)
+			var row UpstreamChannel
+			for _, channel := range insights.Channels {
+				if channel.ID == 31 {
+					row = channel
+				}
+			}
+			assert.Equal(t, UpstreamCostGranularityMeter, row.CostGranularity, "the counter owed more than the rows")
+			assert.InDelta(t, 9, row.CostUSD, 1e-9, "not 1 and not 10")
+
+			var dayCost float64
+			for _, d := range insights.Daily {
+				if d.ChannelID == 31 {
+					dayCost += d.CostUSD
+				}
+			}
+			assert.InDelta(t, 9, dayCost, 1e-9, "the days carry the topped-up figure")
+
+			costs := map[string]float64{}
+			for _, model := range insights.Models {
+				if model.ChannelID == 31 {
+					costs[model.Model] = model.CostUSD
+				}
+			}
+			assert.Equal(t, map[string]float64{"claude-a": 7, "claude-b": 2}, costs, "the row keeps its own model, the shortfall splits by charge")
+
+			// Rows that already exceed the counter keep their own granularity.
+			_, err = SaveUpstreamCosts([]UpstreamCost{
+				{ChannelId: 31, RequestId: "r2", CreatedAt: day + 15*3600, ModelName: "claude-b", Quota: 20 * dollar, QuotaPerUnit: float64(dollar), GroupName: "Claude"},
+			})
+			require.NoError(t, err)
+			richer, err := GetUpstreamInsights(r)
+			require.NoError(t, err)
+			for _, channel := range richer.Channels {
+				if channel.ID == 31 {
+					assert.Equal(t, UpstreamCostGranularityRequest, channel.CostGranularity)
+					assert.InDelta(t, 21, channel.CostUSD, 1e-9)
+				}
+			}
+		})
+	}
 }

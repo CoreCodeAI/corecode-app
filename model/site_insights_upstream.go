@@ -786,31 +786,44 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 		}
 		return shares
 	}
-	for rise, spend := range meterSpend(r, meterReads) {
-		// A channel read per request or per day keeps those rows alone.
-		if _, requestLevel := latestOf[rise.channel]; requestLevel {
-			continue
-		}
+	// A counter names no model, so its rise is spread over the models the
+	// channel served by the charge each carried. A channel whose request rows
+	// cover only part of its traffic owes the difference, so the counter tops
+	// those rows up rather than replacing them.
+	meterRises := meterSpend(r, meterReads)
+	for rise, spend := range meterRises {
 		if _, billed := billReads[rise.channel]; billed {
+			delete(meterRises, rise)
 			continue
 		}
 		total := meterOf[rise.channel]
 		total.spent += spend
 		total.read = max(total.read, rise.read)
 		meterOf[rise.channel] = total
-		shares, seen := meterShares[rise.channel]
+	}
+	for channel, total := range meterOf {
+		shortfall := total.spent - costByChannel[channel]
+		if shortfall <= 0 {
+			continue
+		}
+		shares, seen := meterShares[channel]
 		if !seen {
-			shares = sharesOf(rise.channel)
-			meterShares[rise.channel] = shares
+			shares = sharesOf(channel)
+			meterShares[channel] = shares
 		}
 		if len(shares) == 0 {
-			unmatchedCost[rise.channel] += spend
+			unmatchedCost[channel] += shortfall
 		}
 		for name, share := range shares {
-			costByModel[insightChannelKey{rise.channel, name}] += spend * share
+			costByModel[insightChannelKey{channel, name}] += shortfall * share
 		}
-		costByChannel[rise.channel] += spend
-		dayOf(rise.day, rise.channel).CostUSD += spend
+		for rise, spend := range meterRises {
+			if rise.channel != channel {
+				continue
+			}
+			dayOf(rise.day, channel).CostUSD += shortfall * spend / total.spent
+		}
+		costByChannel[channel] += shortfall
 	}
 	fees, err := ReadUpstreamFees()
 	if err != nil {
@@ -865,7 +878,12 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			tasks := outcome.result()
 			row.Tasks = &tasks
 		}
-		if last, ok := latestOf[channel.Id]; ok {
+		metered, meteredOK := meterOf[channel.Id]
+		// A counter that owed more than the request rows measured is the
+		// figure to trust, and it says so on the panel.
+		meterWins := meteredOK && metered.spent > 0 &&
+			metered.spent >= costByChannel[channel.Id]
+		if last, ok := latestOf[channel.Id]; ok && !meterWins {
 			row.CostSource = UpstreamCostSourceUpstream
 			row.CostUSD = costByChannel[channel.Id]
 			row.LatestCostAt = last.CreatedAt
@@ -877,7 +895,7 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			row.CostUSD = costByChannel[channel.Id]
 			row.LatestCostAt = read
 			row.CostGranularity = UpstreamCostGranularityDay
-		} else if metered, ok := meterOf[channel.Id]; ok {
+		} else if meteredOK {
 			row.CostSource = UpstreamCostSourceUpstream
 			row.CostUSD = metered.spent
 			row.LatestCostAt = metered.read

@@ -359,12 +359,14 @@ export function VendorMarginPanel(props: {
                       )}
                     >
                       {fmt.cny(row.margin)}
-                      {row.revenue > 0 && (
-                        <span className='text-muted-foreground ml-1 text-xs font-normal'>
-                          {fmt.pct(row.margin / row.revenue)}
-                        </span>
-                      )}
                     </dd>
+                    {row.revenue > 0 && (
+                      <dd className='text-muted-foreground'>
+                        {t('{{share}} of charge', {
+                          share: fmt.pct(row.margin / row.revenue),
+                        })}
+                      </dd>
+                    )}
                   </div>
                 </dl>
               </li>
