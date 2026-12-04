@@ -130,6 +130,22 @@ function CostSourceLabel(props: { row: UpstreamChannel; stale: boolean }) {
   const fmt = useInsightsFormat()
   const row = props.row
   if (row.cost_source === 'upstream') {
+    if (row.cost_granularity === 'meter') {
+      // A site that bills nothing readable still reports a cumulative spend
+      // counter; the channel's cost is the rise this range added to it.
+      return (
+        <span className='text-muted-foreground block text-[11px] whitespace-nowrap'>
+          <span className='block'>{t('Spend counter')}</span>
+          <span className={cn('block', props.stale && TONES.warning)}>
+            {props.stale
+              ? t('read {{time}}, behind', {
+                  time: fmt.time(row.latest_cost_at),
+                })
+              : t('read {{time}}', { time: fmt.time(row.latest_cost_at) })}
+          </span>
+        </span>
+      )
+    }
     const partial = partialBill(row)
     return (
       <span className='text-muted-foreground block text-[11px] whitespace-nowrap'>
@@ -359,6 +375,53 @@ function ChannelTable(props: {
           render: (row) => <ChannelName row={row} />,
         },
         {
+          key: 'revenue',
+          label: t('Revenue'),
+          hint: joinSentences(
+            t(
+              'What customers were charged for the requests the channel served; root and staff are left out.'
+            ),
+            help.units
+          ),
+          align: 'right',
+          render: (row) => (
+            <span className='tabular-nums'>{fmt.usd(row.revenue_usd)}</span>
+          ),
+        },
+        {
+          key: 'cost',
+          label: t('Cost'),
+          hint: joinSentences(
+            t(
+              'The upstream bill read from the upstream site with the channel key, or the monthly fee spread over the range.'
+            ),
+            help.costUnits,
+            t(
+              'The reader reads a channel’s first {{count}} keys and stops once the channel is disabled, so a bill short of either reads as partial.',
+              { count: UPSTREAM_COST_MAX_KEYS }
+            )
+          ),
+          align: 'right',
+          render: (row) => (
+            <span className='block'>
+              <span className='tabular-nums'>
+                {row.cost_source === 'none' ? '—' : fmt.usd(row.cost_usd)}
+              </span>
+              <CostSourceLabel row={row} stale={stale.has(row.id)} />
+            </span>
+          ),
+        },
+        {
+          key: 'margin',
+          label: t('Gross margin'),
+          hint: joinSentences(
+            t('Revenue less cost, and that over revenue.'),
+            help.units
+          ),
+          align: 'right',
+          render: margin,
+        },
+        {
           key: 'requests',
           label: t('Served'),
           hint: t(
@@ -468,53 +531,6 @@ function ChannelTable(props: {
               </span>
             )
           },
-        },
-        {
-          key: 'revenue',
-          label: t('Revenue'),
-          hint: joinSentences(
-            t(
-              'What customers were charged for the requests the channel served; root and staff are left out.'
-            ),
-            help.units
-          ),
-          align: 'right',
-          render: (row) => (
-            <span className='tabular-nums'>{fmt.usd(row.revenue_usd)}</span>
-          ),
-        },
-        {
-          key: 'cost',
-          label: t('Cost'),
-          hint: joinSentences(
-            t(
-              'The upstream bill read from the upstream site with the channel key, or the monthly fee spread over the range.'
-            ),
-            help.costUnits,
-            t(
-              'The reader reads a channel’s first {{count}} keys and stops once the channel is disabled, so a bill short of either reads as partial.',
-              { count: UPSTREAM_COST_MAX_KEYS }
-            )
-          ),
-          align: 'right',
-          render: (row) => (
-            <span className='block'>
-              <span className='tabular-nums'>
-                {row.cost_source === 'none' ? '—' : fmt.usd(row.cost_usd)}
-              </span>
-              <CostSourceLabel row={row} stale={stale.has(row.id)} />
-            </span>
-          ),
-        },
-        {
-          key: 'margin',
-          label: t('Gross margin'),
-          hint: joinSentences(
-            t('Revenue less cost, and that over revenue.'),
-            help.units
-          ),
-          align: 'right',
-          render: margin,
         },
       ]}
     />
@@ -974,6 +990,11 @@ export function UpstreamTab(props: {
   const before = props.previous ? upstreamTotals(props.previous) : undefined
   const stale = staleCosts(props.data)
   const short = shortBills(props.data)
+  // A channel with neither a bill nor a fee reports revenue and no cost, so
+  // the table's margin reads as complete unless these are named.
+  const uncosted = (props.data?.channels ?? []).filter(
+    (row) => row.cost_source === 'none' && row.revenue_usd > 0
+  )
   const splits = splitsClientErrors(props.data)
   const viewError =
     props.sources?.view.status === 'error' && !props.data
@@ -1184,6 +1205,18 @@ export function UpstreamTab(props: {
       />
       <Panel
         title={t('Channels')}
+        description={
+          uncosted.length > 0 &&
+          t(
+            '{{names}}: no bill or fee in the range, so their {{revenue}} of revenue has no cost.',
+            {
+              names: uncosted.map((row) => row.name).join(t(', ')),
+              revenue: fmt.usd(
+                uncosted.reduce((sum, row) => sum + row.revenue_usd, 0)
+              ),
+            }
+          )
+        }
         error={viewError}
         help={t(
           'Every enabled channel, every automatically disabled one, and any other with traffic or tasks in the range, busiest first.'

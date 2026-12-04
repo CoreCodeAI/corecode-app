@@ -1013,6 +1013,7 @@ describe('gross margin with upstream bills', () => {
         unpriced: 0,
         accountCost: 1750,
         upstreamCost: 0,
+        uncostedRevenue: 0,
       },
       {
         vendor: 'media',
@@ -1023,6 +1024,7 @@ describe('gross margin with upstream bills', () => {
         unpriced: 0,
         accountCost: 0,
         upstreamCost: 270,
+        uncostedRevenue: 0,
       },
     ])
     expect(margins.cost).toBe(2050)
@@ -1031,6 +1033,32 @@ describe('gross margin with upstream bills', () => {
     expect(margins.upstreamRead).toBe(true)
     expect(margins.ungroupedAccounts).toBe(3)
     expect(margins.staleBills).toEqual([{ vendor: 'media', at: end - 7200 }])
+  })
+
+  it('says how much of the charge carries no cost', () => {
+    const unbilled = {
+      vendor: 'media',
+      bill_usd: 200,
+      fee_usd: 10,
+      costed_revenue_usd: 500,
+      uncosted_revenue_usd: 400,
+      oldest_bill_at: end - 7200,
+      channels: [9],
+    }
+    const margins = financeMargins({ ...data, vendor_upstream: [unbilled] }, 7)
+    expect(margins.costedRevenue).toBe(500)
+    expect(margins.uncostedRevenue).toBe(400)
+    render(
+      <FinanceTab
+        data={{ ...earned(), ...data, vendor_upstream: [unbilled] }}
+      />
+    )
+    expect(
+      screen.getByText(
+        'Only 55.6% of customers’ charge runs on channels with a bill or fee: ¥400 is on the pool and on channels with neither, so its cost is not measured and the margin over it reads high.'
+      )
+    ).toBeInTheDocument()
+    expect(screen.getByText('¥400 with no bill')).toBeInTheDocument()
   })
 
   it('says only accounts are subtracted on a server without bills', () => {

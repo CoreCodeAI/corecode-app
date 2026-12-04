@@ -325,6 +325,53 @@ const (
 	UpstreamCostGranularityDay     = "day"
 )
 
+// UpstreamCostGranularityMeter is a cost read from an upstream's cumulative
+// spend counter rather than from its bill: it has no request and no model, so
+// it is the counter's rise over the range.
+const UpstreamCostGranularityMeter = "meter"
+
+// meterRise is one rise of a channel's spend counter, and the reading that
+// ended it.
+type meterRise struct {
+	channel int
+	day     int64
+	read    int64
+}
+
+// meterTotal is what a channel's counter spent over the range, and when it was
+// last read.
+type meterTotal struct {
+	spent float64
+	read  int64
+}
+
+// meterSpend charges the rise between two readings of a channel's counter to
+// the day the later reading falls on, in the reader's own currency. The last
+// reading before the range is the baseline; a channel first seen inside the
+// range has only that first reading as its baseline, so the counter's earlier
+// history is dropped rather than charged to one day. A counter that fell,
+// as a replaced account's does, charges only its rises.
+func meterSpend(r InsightsRange, reads []UpstreamMeterRead) map[meterRise]float64 {
+	spent := map[meterRise]float64{}
+	last := map[int]float64{}
+	seen := map[int]bool{}
+	for _, read := range reads {
+		if read.ReadAt >= r.End {
+			continue
+		}
+		if read.ReadAt < r.Start || !seen[read.ChannelId] {
+			last[read.ChannelId] = read.UsedUSD
+			seen[read.ChannelId] = true
+			continue
+		}
+		if rise := read.UsedUSD - last[read.ChannelId]; rise > 0 {
+			spent[meterRise{channel: read.ChannelId, day: r.DayStart(read.ReadAt), read: read.ReadAt}] += rise
+		}
+		last[read.ChannelId] = read.UsedUSD
+	}
+	return spent
+}
+
 // UpstreamChannel is one channel over the range. Attempts are Requests plus
 // Errors; ClientErrors is the part of Errors the customers' requests caused
 // (customerFault), and FailureRate is the rest of Errors over the attempts.
@@ -709,6 +756,62 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			}
 		}
 	}
+	// A channel whose upstream reports only a spend counter has no bill: its
+	// cost is the rise of that counter between two readings, and it names no
+	// model, so it is spread over the models the channel served by the charge
+	// each carried.
+	meterReads, err := ReadUpstreamMeterReads(r.Start-2*86400, r.End)
+	if err != nil {
+		return nil, err
+	}
+	meterOf := map[int]meterTotal{}
+	// A counter names no model, so its cost follows the charge the channel's
+	// models carried.
+	meterShares := map[int]map[string]float64{}
+	sharesOf := func(channel int) map[string]float64 {
+		shares := map[string]float64{}
+		charged := int64(0)
+		for key, model := range models {
+			if key.channel == channel && model.quotaRevenue > 0 {
+				charged += model.quotaRevenue
+			}
+		}
+		if charged == 0 {
+			return shares
+		}
+		for key, model := range models {
+			if key.channel == channel && model.quotaRevenue > 0 {
+				shares[key.model] = float64(model.quotaRevenue) / float64(charged)
+			}
+		}
+		return shares
+	}
+	for rise, spend := range meterSpend(r, meterReads) {
+		// A channel read per request or per day keeps those rows alone.
+		if _, requestLevel := latestOf[rise.channel]; requestLevel {
+			continue
+		}
+		if _, billed := billReads[rise.channel]; billed {
+			continue
+		}
+		total := meterOf[rise.channel]
+		total.spent += spend
+		total.read = max(total.read, rise.read)
+		meterOf[rise.channel] = total
+		shares, seen := meterShares[rise.channel]
+		if !seen {
+			shares = sharesOf(rise.channel)
+			meterShares[rise.channel] = shares
+		}
+		if len(shares) == 0 {
+			unmatchedCost[rise.channel] += spend
+		}
+		for name, share := range shares {
+			costByModel[insightChannelKey{rise.channel, name}] += spend * share
+		}
+		costByChannel[rise.channel] += spend
+		dayOf(rise.day, rise.channel).CostUSD += spend
+	}
 	fees, err := ReadUpstreamFees()
 	if err != nil {
 		return nil, err
@@ -774,6 +877,11 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			row.CostUSD = costByChannel[channel.Id]
 			row.LatestCostAt = read
 			row.CostGranularity = UpstreamCostGranularityDay
+		} else if metered, ok := meterOf[channel.Id]; ok {
+			row.CostSource = UpstreamCostSourceUpstream
+			row.CostUSD = metered.spent
+			row.LatestCostAt = metered.read
+			row.CostGranularity = UpstreamCostGranularityMeter
 		} else if fee := fees[channel.Id]; fee > 0 {
 			row.CostSource = UpstreamCostSourceFee
 			row.CostUSD = fee * span / 30

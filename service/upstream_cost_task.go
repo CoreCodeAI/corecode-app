@@ -43,6 +43,9 @@ const (
 	upstreamBillInterval     = 15 * time.Minute
 	upstreamBillRefreshDays  = 3
 	upstreamBillBackfillDays = 90
+	// A spend counter is read this often. The range's split is by day, so a
+	// bill's cadence is enough.
+	upstreamMeterInterval = 15 * time.Minute
 )
 
 var (
@@ -53,6 +56,9 @@ var (
 	// upstreamBillNext holds, per channel id, when a Sub2API bill may be
 	// read again. Reads are idempotent, so each server keeps its own.
 	upstreamBillNext = map[int]time.Time{}
+	// upstreamMeterNext holds, per channel id, when its spend counter may be
+	// read again.
+	upstreamMeterNext = map[int]time.Time{}
 )
 
 // StartUpstreamCostTask reads the upstream bills every five minutes on the
@@ -82,7 +88,13 @@ func syncUpstreamCosts(ctx context.Context) {
 	}
 	now := time.Now()
 	owners := newBillOwners(channels)
+	meterOwners := newMeterOwners(channels)
 	for _, channel := range channels {
+		// A counter is read even when the request log is skipped: it is what
+		// a site answering only a usage counter has to offer.
+		if err := syncUpstreamMeter(ctx, channel, meterOwners, now); err != nil {
+			logger.LogInfo(ctx, common.LogText("upstream meter: channel %d not read: %v", channel.Id, err))
+		}
 		if until, ok := upstreamCostSkip[channel.Id]; ok && now.Before(until) {
 			continue
 		}
@@ -102,6 +114,9 @@ func syncUpstreamCosts(ctx context.Context) {
 	}
 	if err := model.PruneUpstreamBillDays(now.Unix()); err != nil {
 		logger.LogWarn(ctx, common.LogText("upstream bills: prune: %v", err))
+	}
+	if err := model.PruneUpstreamMeterReads(now.Unix()); err != nil {
+		logger.LogWarn(ctx, common.LogText("upstream meters: prune: %v", err))
 	}
 }
 
@@ -423,5 +438,81 @@ func syncSub2APIBills(ctx context.Context, client *http.Client, channel *model.C
 	}
 	upstreamBillNext[channel.Id] = now.Add(upstreamBillInterval)
 	logger.LogInfo(ctx, common.LogText("upstream bills: channel %d read %d days from a Sub2API site, %d model rows", channel.Id, count, len(owned)))
+	return nil
+}
+
+// upstreamMeterUsage is a new-api dashboard's answer for a key's spending:
+// total_usage is the site's cumulative charge in cents of a dollar.
+type upstreamMeterUsage struct {
+	Object     string   `json:"object"`
+	TotalUsage *float64 `json:"total_usage"`
+}
+
+// meterDay formats a reading's date the way the usage endpoint counts one: the
+// site's UTC+8 day.
+func meterDay(at int64) string {
+	return time.Unix(at+model.UpstreamBillDayOffset, 0).UTC().Format("2006-01-02")
+}
+
+// newMeterOwners decides which channel stores a key's spend counter: the
+// lowest-numbered channel holding it, so an account two channels share is
+// counted once.
+func newMeterOwners(channels []*model.Channel) func(key string) int {
+	owners := map[string]int{}
+	for _, channel := range channels {
+		for _, key := range billKeysOf(channel) {
+			if id, ok := owners[key]; !ok || channel.Id < id {
+				owners[key] = channel.Id
+			}
+		}
+	}
+	return func(key string) int { return owners[key] }
+}
+
+// syncUpstreamMeter stores what the channel's upstream says its key spent, for
+// the sites that answer only a cumulative counter: a new-api dashboard reports
+// it at /v1/dashboard/billing/usage. The counter ignores the dates it is asked
+// for, so a range's cost is the rise between two readings, and one reading a
+// channel is enough for that. A site that answers nothing here returns an
+// error and leaves the channel to whatever its bill says. A channel whose keys
+// are several counts its first: the table holds one reading per channel.
+func syncUpstreamMeter(ctx context.Context, channel *model.Channel, owners func(key string) int, now time.Time) error {
+	if next, ok := upstreamMeterNext[channel.Id]; ok && now.Before(next) {
+		return nil
+	}
+	setting := channel.GetSetting()
+	client, err := GetHttpClientWithProxySettings(setting.Proxy, setting)
+	if err != nil {
+		return err
+	}
+	base := strings.TrimSuffix(strings.TrimRight(strings.TrimSpace(channel.GetBaseURL()), "/"), "/v1")
+	start := channel.CreatedTime
+	if start <= 0 {
+		start = now.AddDate(0, 0, -upstreamBillBackfillDays).Unix()
+	}
+	url := fmt.Sprintf("%s/v1/dashboard/billing/usage?start_date=%s&end_date=%s", base, meterDay(start), meterDay(now.Unix()))
+	for _, key := range billKeysOf(channel) {
+		if owners(key) != channel.Id {
+			continue
+		}
+		var usage upstreamMeterUsage
+		if err := getUpstreamJSON(ctx, client, url, key, &usage); err != nil {
+			upstreamMeterNext[channel.Id] = now.Add(upstreamCostRetryAfter)
+			return err
+		}
+		if usage.Object != "list" || usage.TotalUsage == nil || *usage.TotalUsage < 0 {
+			upstreamMeterNext[channel.Id] = now.Add(upstreamCostRetryAfter)
+			return fmt.Errorf("usage answer without a counter")
+		}
+		if err := model.SaveUpstreamMeterRead(model.UpstreamMeterRead{
+			ChannelId: channel.Id,
+			ReadAt:    now.Unix(),
+			UsedUSD:   *usage.TotalUsage / 100,
+		}); err != nil {
+			return err
+		}
+		break
+	}
+	upstreamMeterNext[channel.Id] = now.Add(upstreamMeterInterval)
 	return nil
 }

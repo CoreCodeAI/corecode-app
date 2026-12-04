@@ -27,6 +27,8 @@ type upstreamStub struct {
 	raw        string            // when set, /v1/usage answers this body
 	newAPIBody string            // when set, /api/log/token answers this body
 	usageHits  int
+	meter      string // when set, the billing usage endpoint answers this counter
+	meterHits  int
 }
 
 func (s *upstreamStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -42,6 +44,13 @@ func (s *upstreamStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, s.newAPIBody)
 	case r.URL.Path == "/api/status" && s.newAPIBody != "":
 		fmt.Fprint(w, `{"success":true,"data":{"quota_per_unit":500000}}`)
+	case r.URL.Path == "/v1/dashboard/billing/usage":
+		s.meterHits++
+		if s.meter == "" {
+			http.Error(w, `{"error":"no counter"}`, http.StatusNotFound)
+			return
+		}
+		fmt.Fprint(w, `{"object":"list","total_usage":`+s.meter+`}`)
 	case r.URL.Path == "/v1/usage":
 		s.usageHits++
 		if s.raw != "" {
@@ -64,6 +73,12 @@ func (s *upstreamStub) hits() int {
 	return s.usageHits
 }
 
+func (s *upstreamStub) meters() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.meterHits
+}
+
 func setupUpstreamBillTestDB(t *testing.T) {
 	t.Helper()
 	previousDB := model.DB
@@ -72,10 +87,11 @@ func setupUpstreamBillTestDB(t *testing.T) {
 	sqlDB, err := db.DB()
 	require.NoError(t, err)
 	sqlDB.SetMaxOpenConns(1)
-	require.NoError(t, db.AutoMigrate(&model.UpstreamBillDay{}, &model.UpstreamCost{}))
+	require.NoError(t, db.AutoMigrate(&model.UpstreamBillDay{}, &model.UpstreamCost{}, &model.UpstreamMeterRead{}))
 	model.DB = db
 	// A read in an earlier test must not hold this one's off.
 	upstreamBillNext = map[int]time.Time{}
+	upstreamMeterNext = map[int]time.Time{}
 	t.Cleanup(func() { model.DB = previousDB })
 }
 
@@ -252,4 +268,50 @@ func TestNewAPIBillPathIsUnchanged(t *testing.T) {
 	require.NoError(t, model.DB.Find(&costs).Error)
 	require.Len(t, costs, 1)
 	assert.Equal(t, "req-1", costs[0].RequestId)
+}
+
+// A site that reports only a cumulative spend counter is charged from it: the
+// counter's dollars are stored for the one channel that owns the key.
+func TestMeterReadStoresTheCounterForTheOwner(t *testing.T) {
+	setupUpstreamBillTestDB(t)
+	stub := &upstreamStub{key: "sk-shared", meter: "310824.2962"}
+	server := httptest.NewServer(stub)
+	defer server.Close()
+	first := billChannel(3, server.URL, "sk-shared", "claude-x")
+	second := billChannel(4, server.URL, "sk-shared", "claude-x")
+	owners := newMeterOwners([]*model.Channel{first, second})
+
+	require.NoError(t, syncUpstreamMeter(context.Background(), first, owners, billNow))
+	require.NoError(t, syncUpstreamMeter(context.Background(), second, owners, billNow))
+
+	var rows []model.UpstreamMeterRead
+	require.NoError(t, model.DB.Order("channel_id").Find(&rows).Error)
+	require.Len(t, rows, 1, "the key's counter is read once, not once per channel")
+	assert.Equal(t, 3, rows[0].ChannelId)
+	assert.InDelta(t, 3108.242962, rows[0].UsedUSD, 1e-9, "the counter is read in cents")
+	assert.EqualValues(t, billNow.Unix(), rows[0].ReadAt)
+}
+
+// A site that answers no counter stores nothing and is left alone for six
+// hours, so a site without one does not spend a request every tick.
+func TestMeterReadFailureHoldsTheRetry(t *testing.T) {
+	setupUpstreamBillTestDB(t)
+	stub := &upstreamStub{key: "sk-none"}
+	server := httptest.NewServer(stub)
+	defer server.Close()
+	channel := billChannel(25, server.URL, "sk-none", "claude-x")
+	owners := newMeterOwners([]*model.Channel{channel})
+
+	assert.Error(t, syncUpstreamMeter(context.Background(), channel, owners, billNow))
+	var rows []model.UpstreamMeterRead
+	require.NoError(t, model.DB.Find(&rows).Error)
+	assert.Empty(t, rows)
+	held := stub.meters()
+	require.Equal(t, 1, held)
+
+	require.NoError(t, syncUpstreamMeter(context.Background(), channel, owners, billNow.Add(time.Hour)))
+	assert.Equal(t, held, stub.meters(), "a failed read is retried in six hours, not every tick")
+
+	assert.Error(t, syncUpstreamMeter(context.Background(), channel, owners, billNow.Add(6*time.Hour)))
+	assert.Equal(t, held+1, stub.meters(), "the retry runs once the hold is over")
 }
