@@ -27,6 +27,7 @@ var capturedRequestHeaders = []string{
 	"openai-beta",
 	"originator",
 	"session_id",
+	"x-claude-code-session-id",
 }
 
 // requestIDPattern is the ingest's request id rule. An id outside it would
@@ -350,10 +351,16 @@ func (request *Request) envelope(completion Completion, body []byte, header http
 		requestID = request.requestID
 	}
 	succeeded := completion.Status >= 200 && completion.Status < 300
+	session := Session{Source: SessionSourceNone}
+	if key := claudeCodeSessionID(body); key != "" {
+		session = Session{Key: key, Source: SessionSourceClaudeCode}
+	} else if key := canonicalSessionUUID(header.Get("X-Claude-Code-Session-Id")); key != "" {
+		session = Session{Key: key, Source: SessionSourceClaudeCode}
+	}
 	envelope := Envelope{
 		Version:         envelopeVersion,
 		RequestID:       requestID,
-		Session:         Session{Source: SessionSourceNone},
+		Session:         session,
 		Protocol:        completion.Protocol,
 		AccessKeyID:     0,
 		Model:           Model{Client: completion.Model},
