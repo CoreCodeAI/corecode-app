@@ -355,7 +355,13 @@ type meterTotal struct {
 // history is dropped rather than charged to one day, and that reading is
 // returned as where the channel's cost starts. A counter that fell, as a
 // replaced account's does, charges only its rises.
-func meterSpend(r InsightsRange, reads []UpstreamMeterRead) (map[meterRise]float64, map[int]int64) {
+//
+// A channel created inside the range is the exception: nothing was spent under
+// it before the range, so its first reading is all inside the range and is
+// charged as it stands. created holds each channel's creation, so a channel
+// whose key was opened before it is still read as starting at its first
+// reading.
+func meterSpend(r InsightsRange, reads []UpstreamMeterRead, created map[int]int64) (map[meterRise]float64, map[int]int64) {
 	spent := map[meterRise]float64{}
 	since := map[int]int64{}
 	last := map[int]float64{}
@@ -370,8 +376,12 @@ func meterSpend(r InsightsRange, reads []UpstreamMeterRead) (map[meterRise]float
 			continue
 		}
 		if !seen[read.ChannelId] {
-			last[read.ChannelId] = read.UsedUSD
 			seen[read.ChannelId] = true
+			last[read.ChannelId] = read.UsedUSD
+			if at, ok := created[read.ChannelId]; ok && at >= r.Start {
+				spent[meterRise{channel: read.ChannelId, day: r.DayStart(read.ReadAt), read: read.ReadAt}] += read.UsedUSD
+				continue
+			}
 			since[read.ChannelId] = read.ReadAt
 			continue
 		}
@@ -806,7 +816,11 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 	// channel served by the charge each carried. A channel whose request rows
 	// cover only part of its traffic owes the difference, so the counter tops
 	// those rows up rather than replacing them.
-	meterRises, meterStarts := meterSpend(r, meterReads)
+	created := make(map[int]int64, len(known))
+	for _, channel := range known {
+		created[channel.Id] = channel.CreatedTime
+	}
+	meterRises, meterStarts := meterSpend(r, meterReads, created)
 	for rise, spend := range meterRises {
 		if _, billed := billReads[rise.channel]; billed {
 			delete(meterRises, rise)
