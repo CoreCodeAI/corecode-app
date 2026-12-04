@@ -10,18 +10,19 @@ import (
 
 // A counter's cost is the rise between two readings, charged to the day the
 // later one falls on: the reading before the range is the baseline, a channel
-// first read inside the range charges nothing for its history, and a counter
-// that fell charges only its rises.
+// first read inside the range charges nothing for its history and starts
+// there, and a counter that fell charges only its rises.
 func TestMeterSpend(t *testing.T) {
 	r := InsightsRange{Start: 1000 * 86400, End: 1003 * 86400}
-	spent := meterSpend(r, []UpstreamMeterRead{
+	spent, since := meterSpend(r, []UpstreamMeterRead{
 		// Channel 1: the baseline is before the range, so only the rise from
 		// it counts, and each later rise is charged to its own day.
 		{ChannelId: 1, ReadAt: 999 * 86400, UsedUSD: 10},
 		{ChannelId: 1, ReadAt: 1000*86400 + 60, UsedUSD: 15},
 		{ChannelId: 1, ReadAt: 1001*86400 + 60, UsedUSD: 21},
 		// Channel 2: first read inside the range, so its 500 of history is
-		// not charged; the fall to 500 is a replaced account.
+		// not charged and its cost begins at that reading; the fall to 500 is
+		// a replaced account.
 		{ChannelId: 2, ReadAt: 1000*86400 + 60, UsedUSD: 5900},
 		{ChannelId: 2, ReadAt: 1001*86400 + 60, UsedUSD: 500},
 		{ChannelId: 2, ReadAt: 1002*86400 + 60, UsedUSD: 507},
@@ -33,13 +34,16 @@ func TestMeterSpend(t *testing.T) {
 		{channel: 1, day: 1001 * 86400, read: 1001*86400 + 60}: 6,
 		{channel: 2, day: 1002 * 86400, read: 1002*86400 + 60}: 7,
 	}, spent)
+	// A counter with a reading before the range covers all of it; the one
+	// first read inside starts at that reading.
+	assert.Equal(t, map[int]int64{2: 1000*86400 + 60}, since)
 }
 
 // The day a rise falls on is the viewer's day, so a reading after the viewer's
 // midnight belongs to the day that began at the offset's midnight.
 func TestMeterSpendViewerDay(t *testing.T) {
 	r := InsightsRange{Start: 1000 * 86400, End: 1002 * 86400, Offset: 8 * 3600}
-	spent := meterSpend(r, []UpstreamMeterRead{
+	spent, since := meterSpend(r, []UpstreamMeterRead{
 		{ChannelId: 1, ReadAt: 999 * 86400, UsedUSD: 0},
 		// 20:00 UTC is 04:00 of the next viewer day, which began at 16:00 UTC.
 		{ChannelId: 1, ReadAt: 1000*86400 + 20*3600, UsedUSD: 3},
@@ -47,6 +51,7 @@ func TestMeterSpendViewerDay(t *testing.T) {
 	assert.Equal(t, map[meterRise]float64{
 		{channel: 1, day: 1000*86400 + 16*3600, read: 1000*86400 + 20*3600}: 3,
 	}, spent)
+	assert.Empty(t, since)
 }
 
 // A channel read both per request and by a counter owes whichever is larger:
@@ -92,6 +97,7 @@ func TestUpstreamMeterTopsUpRequestRows(t *testing.T) {
 				}
 			}
 			assert.Equal(t, UpstreamCostGranularityMeter, row.CostGranularity, "the counter owed more than the rows")
+			assert.Zero(t, row.CostSince, "a counter read before the range covers all of it")
 			assert.InDelta(t, 9, row.CostUSD, 1e-9, "not 1 and not 10")
 
 			var dayCost float64
@@ -125,4 +131,45 @@ func TestUpstreamMeterTopsUpRequestRows(t *testing.T) {
 			}
 		})
 	}
+}
+
+// A counter first read inside the range can only cost what it rose by from
+// there, so the channel says where its cost begins and the panel can call its
+// margin overstated instead of printing a rate over days that cost nothing.
+func TestUpstreamMeterStartsInsideTheRange(t *testing.T) {
+	useInsightsTestDB(t, "sqlite")
+	previousMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousMap })
+
+	const day = int64(1759248000)
+	dollar := int64(common.QuotaPerUnit)
+	site := "https://aiyun.example.com"
+	require.NoError(t, DB.Create(&[]Channel{
+		{Id: 32, Name: "first read today", Type: 1, Key: "k32", Status: common.ChannelStatusEnabled, BaseURL: &site},
+	}).Error)
+	alice := registerAffiliateTestUser(t, "alice", "")
+	require.NoError(t, LOG_DB.Create(&Log{
+		UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 14*3600, UseTime: 1, ChannelId: 32, ModelName: "claude-a", Quota: int(3 * dollar), Other: `{}`,
+	}).Error)
+	for _, read := range []UpstreamMeterRead{
+		{ChannelId: 32, ReadAt: day + 13*3600, UsedUSD: 4000},
+		{ChannelId: 32, ReadAt: day + 20*3600, UsedUSD: 4004},
+	} {
+		require.NoError(t, SaveUpstreamMeterRead(read))
+	}
+
+	r := InsightsRange{Start: day + 12*3600, End: day + 36*3600, Offset: 8 * 3600}
+	insights, err := GetUpstreamInsights(r)
+	require.NoError(t, err)
+	var row UpstreamChannel
+	for _, channel := range insights.Channels {
+		if channel.ID == 32 {
+			row = channel
+		}
+	}
+	assert.Equal(t, UpstreamCostGranularityMeter, row.CostGranularity)
+	assert.InDelta(t, 4, row.CostUSD, 1e-9)
+	assert.Equal(t, day+13*3600, row.CostSince, "the cost begins at the first reading the range has")
+	assert.InDelta(t, 3, row.RevenueUSD, 1e-9)
 }

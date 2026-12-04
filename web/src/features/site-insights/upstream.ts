@@ -120,6 +120,16 @@ export function shortBills(
   )
 }
 
+/**
+ * When a counter's cost begins: the range's first reading of a counter read
+ * nowhere before it, so the days before carry revenue with no cost. 0 for a
+ * cost that covers the range, and for every other cost source.
+ */
+export function meterStart(row: UpstreamChannel): number {
+  if (row.cost_granularity !== 'meter') return 0
+  return row.cost_since ?? 0
+}
+
 /** The channels that ran async tasks in the range, most submitted first. */
 export function channelTasks(
   data: UpstreamInsights | undefined

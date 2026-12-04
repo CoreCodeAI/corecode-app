@@ -35,6 +35,7 @@ import {
   feeBreakEven,
   offAxisSeries,
   idleDisabled,
+  meterStart,
   partialBill,
   revenuePerRequest,
   routingHints,
@@ -436,6 +437,42 @@ describe('UpstreamTab', () => {
     expect(screen.queryByText('Incidents')).not.toBeInTheDocument()
   })
 
+  it('says where a counter starts and withholds its margin rate', () => {
+    const counter = {
+      ...relay,
+      cost_granularity: 'meter' as const,
+      latest_cost_at: H0 + 2 * HOUR,
+    }
+    const page = (row: UpstreamChannel) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <UpstreamTab data={{ ...data, channels: [row] }} />
+      </QueryClientProvider>
+    )
+    const { rerender } = render(page(counter))
+    const coveredRow = screen
+      .getAllByText('吱吱鼠渠道')
+      .find((el) => el.closest('tr') !== null)
+      ?.closest('tr')
+    const covered = [...(coveredRow?.querySelectorAll('td') ?? [])].map(
+      (cell) => cell.textContent ?? ''
+    )
+    const rate = covered.findIndex((cell) => cell.includes('%'))
+    expect(rate).toBeGreaterThanOrEqual(0)
+    rerender(page({ ...counter, cost_since: H0 + HOUR }))
+    const gappedRow = screen
+      .getAllByText('吱吱鼠渠道')
+      .find((el) => el.closest('tr') !== null)
+      ?.closest('tr')
+    const gapped = [...(gappedRow?.querySelectorAll('td') ?? [])].map(
+      (cell) => cell.textContent ?? ''
+    )
+    expect(gapped[rate]).not.toContain('%')
+    expect(gapped[rate]).toContain(
+      'Overstated: the counter covers part of the range'
+    )
+    expect(screen.getAllByText(/Costed from/).length).toBeGreaterThan(0)
+  })
+
   it('reads a short range by the hour: incidents, a stale bill, new channels', () => {
     const range = { start: H0, end: H0 + 3 * HOUR, days: 1, hourly: true }
     const hourly = [
@@ -566,6 +603,17 @@ describe('upstream round 2', () => {
       { ...relay, key_count: 8 },
     ])
     expect(rows.every((row) => row.marginRate === null)).toBe(true)
+  })
+
+  it('knows when a counter covers less than the range', () => {
+    const counter = {
+      ...relay,
+      cost_granularity: 'meter' as const,
+      latest_cost_at: H0 + 2 * HOUR,
+    }
+    expect(meterStart(counter)).toBe(0)
+    expect(meterStart({ ...counter, cost_since: H0 + HOUR })).toBe(H0 + HOUR)
+    expect(meterStart({ ...relay, cost_since: H0 + HOUR })).toBe(0)
   })
 
   it('lists idle auto-disabled channels, tasks and unmatched bills', () => {

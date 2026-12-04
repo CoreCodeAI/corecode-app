@@ -54,7 +54,11 @@ counter is the only ground truth for these three.
   charged to the day it closed, so the newest day reads low until the next
   reading lands.
 - The first reading of a channel starts its cost from there: a channel added
-  mid-range is charged only what it spent after its first reading.
+  mid-range is charged only what it spent after its first reading. That channel
+  reports `cost_since` and the vendor panel names the moment, withholding the
+  rate — forty minutes of cost against seven days of revenue read as a 97.3%
+  margin on AiyunRouter before this. The rate returns once a reading older than
+  the range exists.
 - The panel now prints the assumption a bill's dollars rely on — an upstream
   bill is in that upstream's own quota dollars, compared with revenue one for
   one — and the table says how much of the charge carries no cost.

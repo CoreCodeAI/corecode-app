@@ -1783,6 +1783,12 @@ export type UpstreamChannel = {
   cost_source: UpstreamCostSource
   /** Absent before the server's release. */
   cost_granularity?: UpstreamCostGranularity
+  /**
+   * Where a counter's cost begins: the first reading the range has of a
+   * counter read nowhere before it, so the days before carry revenue with no
+   * cost. Absent when the cost covers the whole range.
+   */
+  cost_since?: number
   monthly_fee_usd: number
   latest_cost_at: number
   /**
