@@ -141,7 +141,6 @@ export function OverviewDashboard() {
           <OverviewAlerts
             balanceHealth={balanceStatus.health}
             runwayDays={balanceStatus.runwayDays}
-            recent={overview.recent}
             firstRun={firstRun}
           />
           {hostsPlanGate && (

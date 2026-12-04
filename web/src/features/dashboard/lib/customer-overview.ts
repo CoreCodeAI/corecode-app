@@ -22,11 +22,7 @@ For commercial licensing, please contact support@quantumnous.com
  */
 import type { QuotaDataItem } from '@/features/dashboard/types'
 import type { UsageLog } from '@/features/usage-logs/data/schema'
-import {
-  getInputCacheTokens,
-  isCostlyCacheMiss,
-  isNonStreamCacheMiss,
-} from '@/features/usage-logs/lib/cost-check'
+import { getInputCacheTokens } from '@/features/usage-logs/lib/cost-check'
 import { parseLogOther } from '@/features/usage-logs/lib/format'
 
 const LOG_TYPE_CONSUME = 2
@@ -37,13 +33,6 @@ export interface RecentUsageSummary {
   cacheHitRate: number | null
   /** Mean time to first token in milliseconds; null when none recorded. */
   avgFirstTokenMs: number | null
-  /** Long requests that missed the cache, and what they were charged. */
-  costlyMisses: number
-  costlyMissQuota: number
-  /** Costly misses that did not stream; see isNonStreamCacheMiss. */
-  nonStreamMisses: number
-  /** Unix seconds of the oldest request counted; null without requests. */
-  oldestAt: number | null
 }
 
 /** Cache hit rate and first-token time over a set of request logs. */
@@ -53,29 +42,14 @@ export function summarizeRecentLogs(logs: UsageLog[]): RecentUsageSummary {
   let totalInput = 0
   let firstTokenTotal = 0
   let firstTokenCount = 0
-  let costlyMisses = 0
-  let costlyMissQuota = 0
-  let nonStreamMisses = 0
-  let oldestAt: number | null = null
 
   for (const log of logs) {
     if (log.type !== LOG_TYPE_CONSUME) continue
     requests++
-    if (
-      log.created_at > 0 &&
-      (oldestAt === null || log.created_at < oldestAt)
-    ) {
-      oldestAt = log.created_at
-    }
     const other = parseLogOther(log.other)
     const tokens = getInputCacheTokens(log, other)
     cacheRead += tokens.cacheRead
     totalInput += tokens.totalInput
-    if (isCostlyCacheMiss(log, other)) {
-      costlyMisses++
-      costlyMissQuota += log.quota || 0
-    }
-    if (isNonStreamCacheMiss(log, other)) nonStreamMisses++
 
     if (other?.frt && other.frt > 0) {
       firstTokenTotal += other.frt
@@ -88,10 +62,6 @@ export function summarizeRecentLogs(logs: UsageLog[]): RecentUsageSummary {
     cacheHitRate: totalInput > 0 ? cacheRead / totalInput : null,
     avgFirstTokenMs:
       firstTokenCount > 0 ? firstTokenTotal / firstTokenCount : null,
-    costlyMisses,
-    costlyMissQuota,
-    nonStreamMisses,
-    oldestAt,
   }
 }
 
