@@ -29,6 +29,7 @@ type upstreamStub struct {
 	usageHits  int
 	meter      string // when set, the billing usage endpoint answers this counter
 	meterHits  int
+	refuse     int // when set, /api/log/token answers this status
 }
 
 func (s *upstreamStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -37,6 +38,10 @@ func (s *upstreamStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Header.Get("Authorization") != "Bearer "+s.key {
 		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
+		return
+	}
+	if s.refuse != 0 && r.URL.Path == "/api/log/token" {
+		http.Error(w, `{"error":"rate limited"}`, s.refuse)
 		return
 	}
 	switch {
@@ -314,4 +319,21 @@ func TestMeterReadFailureHoldsTheRetry(t *testing.T) {
 
 	assert.Error(t, syncUpstreamMeter(context.Background(), channel, owners, billNow.Add(6*time.Hour)))
 	assert.Equal(t, held+1, stub.meters(), "the retry runs once the hold is over")
+}
+
+// A rate limit is asked again in minutes, not held for six hours: a new-api
+// site's log keeps only its newest requests, so a long hold loses them.
+func TestRateLimitedLogReadIsRetriedSoon(t *testing.T) {
+	setupUpstreamBillTestDB(t)
+	stub := &upstreamStub{key: "sk-limited", refuse: http.StatusTooManyRequests}
+	server := httptest.NewServer(stub)
+	defer server.Close()
+	channel := billChannel(23, server.URL, "sk-limited", "claude-x")
+
+	_, err := syncUpstreamChannel(context.Background(), channel, newBillOwners([]*model.Channel{channel}))
+	require.Error(t, err)
+	assert.Equal(t, upstreamCostRetrySoon, upstreamRetryAfter(err), "a rate limit passes, so it is not held for six hours")
+	assert.Equal(t, upstreamCostRetrySoon, upstreamRetryAfter(fmt.Errorf("wrapped: %w", upstreamStatus(http.StatusBadGateway))))
+	assert.Equal(t, upstreamCostRetryAfter, upstreamRetryAfter(upstreamStatus(http.StatusNotFound)), "a site without the path keeps the long hold")
+	assert.Equal(t, upstreamCostRetryAfter, upstreamRetryAfter(fmt.Errorf("no key")), "an error that is not an answer keeps the long hold")
 }

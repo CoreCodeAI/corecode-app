@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -28,8 +29,12 @@ const (
 	upstreamCostTickInterval = 5 * time.Minute
 	upstreamCostTimeout      = 20 * time.Second
 	// A channel whose upstream does not answer as a new-api site is tried
-	// again after this long.
+	// again after this long: its answer will not change.
 	upstreamCostRetryAfter = 6 * time.Hour
+	// A rate limit or a server error clears in minutes, and a new-api site's
+	// log holds only its newest entries, so an hour spent held loses requests
+	// for good rather than delaying them.
+	upstreamCostRetrySoon = 2 * time.Minute
 	// Keys read per channel; a multi-key channel's further keys are left out.
 	upstreamCostMaxKeys = 5
 	// The most bytes read from one answer; a new-api site returns at most
@@ -100,8 +105,9 @@ func syncUpstreamCosts(ctx context.Context) {
 		}
 		added, err := syncUpstreamChannel(ctx, channel, owners)
 		if err != nil {
-			upstreamCostSkip[channel.Id] = now.Add(upstreamCostRetryAfter)
-			logger.LogInfo(ctx, common.LogText("upstream costs: channel %d not read, retried in %s: %v", channel.Id, upstreamCostRetryAfter, err))
+			wait := upstreamRetryAfter(err)
+			upstreamCostSkip[channel.Id] = now.Add(wait)
+			logger.LogInfo(ctx, common.LogText("upstream costs: channel %d not read, retried in %s: %v", channel.Id, wait, err))
 			continue
 		}
 		delete(upstreamCostSkip, channel.Id)
@@ -238,13 +244,31 @@ func getUpstreamJSON(ctx context.Context, client *http.Client, url, key string, 
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("status %d", resp.StatusCode)
+		return upstreamStatus(resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, upstreamCostMaxBody))
 	if err != nil {
 		return err
 	}
 	return common.Unmarshal(body, into)
+}
+
+// upstreamStatus is an upstream's answer that was not OK. It is a type so a
+// caller can tell a rate limit, which passes, from a site that does not serve
+// the read at all, which does not.
+type upstreamStatus int
+
+func (s upstreamStatus) Error() string { return fmt.Sprintf("status %d", int(s)) }
+
+// upstreamRetryAfter says how long a failed read of a channel is held. A rate
+// limit and a server error are asked again soon; anything else, including a
+// site that has no such path, is left alone for the long hold.
+func upstreamRetryAfter(err error) time.Duration {
+	var status upstreamStatus
+	if errors.As(err, &status) && (status == http.StatusTooManyRequests || status >= 500) {
+		return upstreamCostRetrySoon
+	}
+	return upstreamCostRetryAfter
 }
 
 // billKeysOf returns the channel's keys a bill is read with: the first
@@ -497,7 +521,7 @@ func syncUpstreamMeter(ctx context.Context, channel *model.Channel, owners func(
 		}
 		var usage upstreamMeterUsage
 		if err := getUpstreamJSON(ctx, client, url, key, &usage); err != nil {
-			upstreamMeterNext[channel.Id] = now.Add(upstreamCostRetryAfter)
+			upstreamMeterNext[channel.Id] = now.Add(upstreamRetryAfter(err))
 			return err
 		}
 		if usage.Object != "list" || usage.TotalUsage == nil || *usage.TotalUsage < 0 {

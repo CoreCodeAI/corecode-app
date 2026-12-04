@@ -27,7 +27,10 @@ that counter, and a range's cost is the rise of the counter across it.
   each later rise is charged to the day of the reading that closed it. A
   channel first seen inside the range keeps only its first reading as the
   baseline, so history older than that reading is dropped instead of landing on
-  one day. A counter that fell — a replaced account's — charges its rises only.
+  one day — unless the channel was created inside the range, which spent nothing
+  before it: that channel's first reading is charged whole, so a group added
+  after the range opened is costed exactly for the whole range. A counter that
+  fell — a replaced account's — charges its rises only.
 - A reading costs a channel only when nothing more specific priced it: a
   channel read per request or per day keeps those rows, and a billed channel
   keeps its bill. The counter names no model, so its rise is spread over the
@@ -53,12 +56,20 @@ counter is the only ground truth for these three.
 - The range's cost of a metered channel is as fine as the readings: a rise is
   charged to the day it closed, so the newest day reads low until the next
   reading lands.
-- The first reading of a channel starts its cost from there: a channel added
-  mid-range is charged only what it spent after its first reading. That channel
-  reports `cost_since` and the vendor panel names the moment, withholding the
-  rate — forty minutes of cost against seven days of revenue read as a 97.3%
-  margin on AiyunRouter before this. The rate returns once a reading older than
-  the range exists.
+- A channel created inside the range is costed exactly from its counter, with
+  nothing withheld: AiyunRouter and 吱吱鼠 Claude, both created on 12-02 or
+  later, read their whole counter against the 7-day range. A channel that
+  predates the range and had no reading before it still reports `cost_since`,
+  and the vendor panel names the moment and withholds the rate — forty minutes
+  of cost against seven days of revenue read as a 97.3% margin before this. The
+  rate returns once a reading older than the range exists, which readings every
+  15 minutes make the next range's case.
+- A rate limit no longer costs six hours: `upstreamRetryAfter` holds a 429 or a
+  5xx for `upstreamCostRetrySoon` (2 minutes) and only a site that does not serve
+  the read for the long hold. A new-api site returns its newest 1000 log entries
+  and no page parameter changes that, so a channel held for hours loses those
+  requests for good: 吱吱鼠 Claude's per-request bill covered 22–35% of a day
+  during the hours production answered 429 and 100% in the hours it did not.
 - The panel now prints the assumption a bill's dollars rely on — an upstream
   bill is in that upstream's own quota dollars, compared with revenue one for
   one — and the table says how much of the charge carries no cost.
@@ -66,7 +77,9 @@ counter is the only ground truth for these three.
 ## Verification
 
 `model/site_insights_upstream_meter_test.go` covers the baseline, a rise inside
-the range, a fall, and a channel first seen inside the range.
+the range, a fall, a channel first seen inside the range, and one created inside
+it. `model/site_insights_upstream_test.go` covers the last of those against the
+range's rows.
 `service/upstream_cost_task_test.go` covers the reader. The console's
 `finance-tab.test.tsx` covers the uncosted share and the channel table's
 ordering; `upstream.test.tsx` covers the reordered columns. `go test ./model/

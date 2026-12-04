@@ -26,16 +26,28 @@ func TestMeterSpend(t *testing.T) {
 		{ChannelId: 2, ReadAt: 1000*86400 + 60, UsedUSD: 5900},
 		{ChannelId: 2, ReadAt: 1001*86400 + 60, UsedUSD: 500},
 		{ChannelId: 2, ReadAt: 1002*86400 + 60, UsedUSD: 507},
+		// Channel 4: created inside the range, so nothing was spent under it
+		// before the range and its first reading is charged as it stands.
+		{ChannelId: 4, ReadAt: 1001*86400 + 600, UsedUSD: 40},
+		{ChannelId: 4, ReadAt: 1002*86400 + 600, UsedUSD: 44},
 		// Channel 3: read only after the range ends.
 		{ChannelId: 3, ReadAt: 1003 * 86400, UsedUSD: 900},
+	}, map[int]int64{
+		1: 900 * 86400,
+		2: 900 * 86400,
+		3: 900 * 86400,
+		4: 1001 * 86400,
 	})
 	assert.Equal(t, map[meterRise]float64{
-		{channel: 1, day: 1000 * 86400, read: 1000*86400 + 60}: 5,
-		{channel: 1, day: 1001 * 86400, read: 1001*86400 + 60}: 6,
-		{channel: 2, day: 1002 * 86400, read: 1002*86400 + 60}: 7,
+		{channel: 1, day: 1000 * 86400, read: 1000*86400 + 60}:  5,
+		{channel: 1, day: 1001 * 86400, read: 1001*86400 + 60}:  6,
+		{channel: 2, day: 1002 * 86400, read: 1002*86400 + 60}:  7,
+		{channel: 4, day: 1001 * 86400, read: 1001*86400 + 600}: 40,
+		{channel: 4, day: 1002 * 86400, read: 1002*86400 + 600}: 4,
 	}, spent)
 	// A counter with a reading before the range covers all of it; the one
-	// first read inside starts at that reading.
+	// first read inside starts at that reading; the one created inside it is
+	// charged whole and so starts nowhere.
 	assert.Equal(t, map[int]int64{2: 1000*86400 + 60}, since)
 }
 
@@ -47,7 +59,7 @@ func TestMeterSpendViewerDay(t *testing.T) {
 		{ChannelId: 1, ReadAt: 999 * 86400, UsedUSD: 0},
 		// 20:00 UTC is 04:00 of the next viewer day, which began at 16:00 UTC.
 		{ChannelId: 1, ReadAt: 1000*86400 + 20*3600, UsedUSD: 3},
-	})
+	}, map[int]int64{1: 900 * 86400})
 	assert.Equal(t, map[meterRise]float64{
 		{channel: 1, day: 1000*86400 + 16*3600, read: 1000*86400 + 20*3600}: 3,
 	}, spent)

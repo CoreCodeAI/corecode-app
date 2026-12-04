@@ -441,3 +441,39 @@ func TestPruneUpstreamMeterReadsKeepsTheBaseline(t *testing.T) {
 	assert.InDelta(t, 2, rows[0].UsedUSD, 1e-9)
 	assert.Equal(t, now-3600, rows[1].ReadAt)
 }
+
+// A channel created inside the range spent nothing before it, so its first
+// reading is the range's cost outright: nothing is withheld and no caveat says
+// the cost starts late.
+func TestUpstreamMeterChargesANewChannelWhole(t *testing.T) {
+	useInsightsTestDB(t, "sqlite")
+	previousMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousMap })
+
+	const day = int64(1759248000)
+	dollar := int64(common.QuotaPerUnit)
+	site := "https://aiyun.example.cc"
+	require.NoError(t, DB.Create(&Channel{
+		Id: 27, Name: "new metered", Type: 1, Key: "k27", Status: common.ChannelStatusEnabled,
+		BaseURL: &site, CreatedTime: day + 13*3600,
+	}).Error)
+	alice := registerAffiliateTestUser(t, "alice", "")
+	require.NoError(t, LOG_DB.Create(&Log{
+		UserId: alice.Id, Username: "alice", Type: LogTypeConsume, CreatedAt: day + 14*3600,
+		UseTime: 1, ChannelId: 27, ModelName: "claude-a", Quota: int(dollar), Other: `{}`,
+	}).Error)
+	require.NoError(t, SaveUpstreamMeterRead(UpstreamMeterRead{ChannelId: 27, ReadAt: day + 14*3600, UsedUSD: 40}))
+
+	r := InsightsRange{Start: day + 12*3600, End: day + 36*3600, Offset: 8 * 3600}
+	insights, err := GetUpstreamInsights(r)
+	require.NoError(t, err)
+	var row UpstreamChannel
+	for _, channel := range insights.Channels {
+		if channel.ID == 27 {
+			row = channel
+		}
+	}
+	assert.InDelta(t, 40, row.CostUSD, 1e-9, "a channel created inside the range is costed from its counter outright")
+	assert.Zero(t, row.CostSince, "the cost covers the whole range, so nothing is withheld")
+}
