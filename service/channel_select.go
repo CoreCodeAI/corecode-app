@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
+	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -116,8 +118,12 @@ func (p *RetryParam) ResetRetryNextTry() {
 //
 //	Retry=3: GroupB, priority1 (startRetryIndex=2, priorityRetry=1)
 //	         分组B, 优先级1
+//
+// A retry first takes the highest priority that still has a channel the
+// request has not tried; the walk above applies once every candidate was tried.
 func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, error) {
 	filters := GetChannelConstraints(param.Ctx).Filters
+	untried := untriedChannelFilters(param.Ctx, filters)
 	affinityRetryOffset := param.Ctx.GetInt(ginKeyChannelAffinityRetryOffset)
 
 	if param.TokenGroup == "auto" {
@@ -152,12 +158,7 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			priorityRetry := max(groupRetry-affinityRetryOffset, 0)
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			candidate, groupErr := model.GetRandomSatisfiedChannel(
-				autoGroup,
-				param.ModelName,
-				priorityRetry,
-				filters,
-			)
+			candidate, groupErr := pickChannel(autoGroup, param.ModelName, priorityRetry, filters, untried)
 			if groupErr != nil {
 				lookupErr = groupErr
 			}
@@ -202,16 +203,41 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 		return nil, param.TokenGroup, lookupErr
 	}
 
-	channel, err := model.GetRandomSatisfiedChannel(
-		param.TokenGroup,
-		param.ModelName,
-		max(param.GetRetry()-affinityRetryOffset, 0),
-		filters,
-	)
+	channel, err := pickChannel(param.TokenGroup, param.ModelName, max(param.GetRetry()-affinityRetryOffset, 0), filters, untried)
 	if err != nil {
 		return nil, param.TokenGroup, err
 	}
 	return channel, param.TokenGroup, nil
+}
+
+// untriedChannelFilters extends filters to exclude every channel in the
+// request's channel trail. It returns nil before the first attempt.
+func untriedChannelFilters(c *gin.Context, filters []dto.ChannelFilter) []dto.ChannelFilter {
+	tried := c.GetStringSlice("use_channel")
+	if len(tried) == 0 {
+		return nil
+	}
+	untried := slices.Clone(filters)
+	for _, id := range tried {
+		if channelID, err := strconv.Atoi(id); err == nil {
+			untried = append(untried, dto.ChannelFilter{Kind: dto.FilterExcludedChannel, ExcludedChannelID: channelID})
+		}
+	}
+	return untried
+}
+
+// pickChannel prefers a channel the request has not tried, from the highest
+// priority that has one. A failed channel's peers at the same priority are
+// reached before a lower priority, and a group whose every channel was tried
+// still retries one by the retry index.
+func pickChannel(group, modelName string, priorityRetry int, filters, untried []dto.ChannelFilter) (*model.Channel, error) {
+	if untried != nil {
+		channel, err := model.GetRandomSatisfiedChannel(group, modelName, 0, untried)
+		if err != nil || channel != nil {
+			return channel, err
+		}
+	}
+	return model.GetRandomSatisfiedChannel(group, modelName, priorityRetry, filters)
 }
 
 func pinnedTaskPluginIdentities(c *gin.Context, expected string) ([]int, []string) {
