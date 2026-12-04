@@ -92,19 +92,6 @@ describe('summarizeRecentLogs', () => {
     expect(summary.cacheHitRate).toBeCloseTo(0.5)
   })
 
-  test('counts the costly misses that did not stream', () => {
-    const miss = { claude: true, cache_creation_tokens: 65_000 }
-    const summary = summarizeRecentLogs([
-      log({ is_stream: false, quota: 30, other: miss }),
-      log({ is_stream: false, quota: 20, other: miss }),
-      log({ is_stream: true, quota: 10, other: miss }),
-      log({ is_stream: false, other: { claude: true, cache_tokens: 65_000 } }),
-    ])
-    expect(summary.costlyMisses).toBe(3)
-    expect(summary.costlyMissQuota).toBe(60)
-    expect(summary.nonStreamMisses).toBe(2)
-  })
-
   test('ignores non-consume rows and averages first-token time over rows that record it', () => {
     const summary = summarizeRecentLogs([
       log({ other: { frt: 1000 } }),
@@ -121,22 +108,7 @@ describe('summarizeRecentLogs', () => {
       requests: 0,
       cacheHitRate: null,
       avgFirstTokenMs: null,
-      costlyMisses: 0,
-      costlyMissQuota: 0,
-      nonStreamMisses: 0,
-      oldestAt: null,
     })
-  })
-
-  test('reports when the oldest counted request was made', () => {
-    const summary = summarizeRecentLogs([
-      { ...log({ prompt_tokens: 10 }), created_at: 300 },
-      { ...log({ prompt_tokens: 10 }), created_at: 100 },
-      { ...log({ prompt_tokens: 10 }), created_at: 200 },
-      // Not a consume log: it does not move the start of the range.
-      { ...log({ prompt_tokens: 10 }), created_at: 50, type: 5 },
-    ])
-    expect(summary.oldestAt).toBe(100)
   })
 
   test('survives a malformed other field', () => {
@@ -208,27 +180,6 @@ describe('estimateRunwayDays', () => {
 })
 
 describe('cache figures', () => {
-  test('counts long requests that missed the cache and what they cost', () => {
-    const summary = summarizeRecentLogs([
-      log({
-        quota: 500,
-        prompt_tokens: 5,
-        other: { claude: true, cache_creation_tokens: 286_000 },
-      }),
-      log({
-        quota: 20,
-        prompt_tokens: 5,
-        other: {
-          claude: true,
-          cache_tokens: 90_000,
-          cache_creation_tokens: 1_000,
-        },
-      }),
-    ])
-    expect(summary.costlyMisses).toBe(1)
-    expect(summary.costlyMissQuota).toBe(500)
-  })
-
   test('daily hit rate is null on a day without cache data', () => {
     const day = {
       day: 0,
