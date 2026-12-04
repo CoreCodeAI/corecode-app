@@ -10342,12 +10342,7 @@
     "The note must be at most 200 characters": "备注最多 200 个字符",
     "Another link already carries these tags": "已有其他链接使用这组参数",
     "Link not found": "链接不存在",
-    "{{credits}} upstream credit at {{price}} each": "上游额度 {{credits}}，每 1 美元额度 {{price}}",
-    "If you use Claude, please hold off on topping up": "如果使用 Claude，建议先不要充值",
-    "Claude accounts are being banned heavily, and the pool can barely offer any new Claude service. Other models are working as usual.": "近期 Claude 封号严重，号池供应非常紧张，目前基本无法提供新的 Claude 服务。其他模型目前正常。",
-    "Claude models": "Claude 模型",
-    "Hold off on topping up": "暂不建议充值",
-    "Working as usual": "目前正常"
+    "{{credits}} upstream credit at {{price}} each": "上游额度 {{credits}}，每 1 美元额度 {{price}}"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"
