@@ -588,6 +588,24 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 			continue
 		}
 
+		// Claude Code stores the session inside metadata.user_id, next to a
+		// device id and an account id. Bind on the session UUID. A user id that
+		// is not one of those session forms does not bind: other clients use
+		// this field as a stable end-user id, and keying on it would pin every
+		// conversation of that user to one channel. The rule still matches, so
+		// its header template applies.
+		sessionField := claudeCodeUserIDSource(usedSource)
+		if sessionField {
+			// The generic extractor returns an object's raw JSON, which also
+			// starts with "{". Only a string field is a Claude Code user id.
+			userID, isString := claudeCodeUserIDString(c)
+			if !isString {
+				affinityValue = ""
+			} else {
+				affinityValue = claudeCodeSessionID(userID)
+			}
+		}
+
 		ttlSeconds := rule.TTLSeconds
 		if ttlSeconds <= 0 {
 			ttlSeconds = setting.DefaultTTLSeconds
@@ -595,6 +613,10 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		cacheKeySuffix := buildChannelAffinityCacheKeySuffix(rule, modelName, usingGroup, affinityValue)
 		cacheKeyFull := channelAffinityCacheNamespace + ":" + cacheKeySuffix
 		state.SessionMode, state.SessionModeSource = EffectiveSessionMode(setting, rule)
+		if sessionField && affinityValue == "" {
+			state.SessionMode = "off"
+			state.SessionModeSource = "session_rule"
+		}
 		state.RuleName = rule.Name
 		setChannelAffinityContext(c, channelAffinityMeta{
 			CacheKey:       cacheKeyFull,
