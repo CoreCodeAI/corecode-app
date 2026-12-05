@@ -140,6 +140,8 @@ var channelAffinitySetting = ChannelAffinitySetting{
 			Name:       "claude cli trace",
 			ModelRegex: []string{"^claude-.*$"},
 			PathRegex:  []string{"/v1/messages"},
+			// metadata.user_id is where Claude Code puts the session. The affinity
+			// key is the session UUID inside it, not the whole user id.
 			KeySources: []ChannelAffinityKeySource{
 				{Type: "gjson", Path: "metadata.user_id"},
 			},
