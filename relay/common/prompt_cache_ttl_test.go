@@ -127,11 +127,21 @@ func TestInjectPromptCacheBreakpointsAddsBreakpointsWhenClientSentNone(t *testin
 	assert.False(t, gjson.GetBytes(out, "tools.0.cache_control.ttl").Exists(), "no ttl on tools")
 }
 
-func TestInjectPromptCacheBreakpointsLeavesBodyWhenClientAlreadyHasBreakpoints(t *testing.T) {
-	// claudeCodeBody already has cache_control on system, tools, and last user block.
-	out, changed := InjectPromptCacheBreakpoints([]byte(claudeCodeBody))
-	assert.False(t, changed)
-	assert.Equal(t, claudeCodeBody, string(out))
+// The Messages API allows four breakpoints, and a body carrying one outside
+// the three positions this function inserts into would exceed that if more
+// were added. Any mention leaves the body as sent.
+func TestInjectPromptCacheBreakpointsLeavesAnyBodyThatMentionsCacheControl(t *testing.T) {
+	for name, body := range map[string]string{
+		"breakpoints on every canonical position": claudeCodeBody,
+		"one nested inside a tool_result block": `{"model":"m","messages":[{"role":"user","content":[` +
+			`{"type":"tool_result","tool_use_id":"t","content":[{"type":"text","text":"ok","cache_control":{"type":"ephemeral"}}]}]}]}`,
+		"one on the top level":          `{"model":"m","cache_control":{"type":"ephemeral"},"messages":[{"role":"user","content":[{"type":"text","text":"hi"}]}]}`,
+		"only the words in tool output": `{"model":"m","messages":[{"role":"user","content":[{"type":"text","text":"order = {\"cache_control\":true}"}]}]}`,
+	} {
+		out, changed := InjectPromptCacheBreakpoints([]byte(body))
+		assert.False(t, changed, name)
+		assert.Equal(t, body, string(out), name)
+	}
 }
 
 func TestInjectPromptCacheBreakpointsComposesWithDefaultPromptCacheTTL(t *testing.T) {

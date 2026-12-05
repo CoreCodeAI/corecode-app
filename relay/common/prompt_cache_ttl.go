@@ -1,6 +1,7 @@
 package common
 
 import (
+	"bytes"
 	"net/http"
 	"slices"
 	"strconv"
@@ -126,29 +127,32 @@ func DefaultPromptCacheTTL(body []byte, ttl string) ([]byte, bool) {
 }
 
 // InjectPromptCacheBreakpoints adds cache_control breakpoints to a Claude
-// Messages body that carries none at the canonical positions, so models that
-// require explicit breakpoints (such as claude-opus-5) can benefit from
-// prompt caching. Breakpoints are placed at the last item in system[], the
-// last item in tools[], and the last content block of the last user message —
-// the positions that maximize cache reuse across turns.
+// Messages body, for models that cache only where the body asks them to
+// (claude-opus-5) and clients that send no breakpoints at all. Breakpoints go
+// on the last system[] item, the last tools[] item and the last content block
+// of the last user message: the three positions that carry the longest shared
+// prefix from turn to turn.
 //
-// If any canonical position already has a cache_control key the body is
-// returned unchanged: the client's choices are respected. The function only
-// acts when none of those positions carry a breakpoint.
+// A body that mentions cache_control anywhere returns unchanged. The Messages
+// API allows at most four breakpoints, and one arriving somewhere this
+// function does not insert into — a nested tool_result block, the top level —
+// already shows the client manages its own layout. Refusing on any mention
+// keeps the added count from ever passing a limit this function cannot see;
+// tool output that happens to contain the words costs only the injection that
+// body would have had.
 //
-// The injected breakpoints carry no ttl, so a following call to
-// DefaultPromptCacheTTL can upgrade them to the relay's default.
+// The inserted breakpoints have no ttl, so a following DefaultPromptCacheTTL
+// gives them the relay's default.
 func InjectPromptCacheBreakpoints(body []byte) ([]byte, bool) {
-	type insertion struct {
-		end int // offset just before the object's closing brace
+	if bytes.Contains(body, []byte("cache_control")) {
+		return body, false
 	}
-
 	root := gjson.ParseBytes(body)
 	if !root.IsObject() {
 		return body, false
 	}
-
-	// objectEnd returns the closing-brace offset and whether gjson placed it.
+	// objectEnd returns the offset of an object's closing brace, and whether
+	// gjson placed it there in this body.
 	objectEnd := func(obj gjson.Result) (int, bool) {
 		end := obj.Index + len(obj.Raw) - 1
 		if obj.Index <= 0 || end >= len(body) || string(body[obj.Index:end+1]) != obj.Raw {
@@ -156,86 +160,52 @@ func InjectPromptCacheBreakpoints(body []byte) ([]byte, bool) {
 		}
 		return end, true
 	}
-
-	var insertions []insertion
-
-	// Last system[] item.
-	if system := root.Get("system"); system.IsArray() {
+	lastItem := func(list gjson.Result) (int, bool) {
 		var last gjson.Result
-		system.ForEach(func(_, item gjson.Result) bool {
+		list.ForEach(func(_, item gjson.Result) bool {
 			last = item
 			return true
 		})
-		if last.Exists() {
-			if last.Get("cache_control").Exists() {
-				return body, false
-			}
-			if end, ok := objectEnd(last); ok {
-				insertions = append(insertions, insertion{end: end})
-			}
+		if !last.Exists() {
+			return 0, false
 		}
+		return objectEnd(last)
 	}
 
-	// Last tools[] item.
-	if tools := root.Get("tools"); tools.IsArray() {
-		var last gjson.Result
-		tools.ForEach(func(_, item gjson.Result) bool {
-			last = item
-			return true
-		})
-		if last.Exists() {
-			if last.Get("cache_control").Exists() {
-				return body, false
-			}
-			if end, ok := objectEnd(last); ok {
-				insertions = append(insertions, insertion{end: end})
-			}
-		}
+	var ends []int
+	if end, ok := lastItem(root.Get("system")); ok {
+		ends = append(ends, end)
 	}
-
-	// Last content block of the last user message.
-	if messages := root.Get("messages"); messages.IsArray() {
-		var lastUser gjson.Result
-		messages.ForEach(func(_, msg gjson.Result) bool {
-			if msg.Get("role").String() == "user" {
-				lastUser = msg
-			}
-			return true
-		})
-		if lastUser.Exists() {
-			if content := lastUser.Get("content"); content.IsArray() {
-				var lastBlock gjson.Result
-				content.ForEach(func(_, block gjson.Result) bool {
-					lastBlock = block
-					return true
-				})
-				if lastBlock.Exists() {
-					if lastBlock.Get("cache_control").Exists() {
-						return body, false
-					}
-					if end, ok := objectEnd(lastBlock); ok {
-						insertions = append(insertions, insertion{end: end})
-					}
-				}
-			}
-		}
+	if end, ok := lastItem(root.Get("tools")); ok {
+		ends = append(ends, end)
 	}
-
-	if len(insertions) == 0 {
+	var lastUser gjson.Result
+	root.Get("messages").ForEach(func(_, message gjson.Result) bool {
+		if message.Get("role").String() == "user" {
+			lastUser = message
+		}
+		return true
+	})
+	if end, ok := lastItem(lastUser.Get("content")); ok {
+		ends = append(ends, end)
+	}
+	if len(ends) == 0 {
 		return body, false
 	}
 
-	slices.SortFunc(insertions, func(a, b insertion) int { return a.end - b.end })
+	slices.Sort(ends)
 	const marker = `,"cache_control":{"type":"ephemeral"}`
-	out := make([]byte, 0, len(body)+len(insertions)*len(marker))
+	out := make([]byte, 0, len(body)+len(ends)*len(marker))
 	pos := 0
-	for _, ins := range insertions {
-		out = append(out, body[pos:ins.end]...)
+	for _, end := range ends {
+		out = append(out, body[pos:end]...)
 		out = append(out, marker...)
-		pos = ins.end
+		pos = end
 	}
 	out = append(out, body[pos:]...)
 	if !gjson.ValidBytes(out) {
+		// Insertion only adds a field to objects gjson placed, so this should
+		// not happen; a body the upstream would reject must never leave.
 		return body, false
 	}
 	return out, true
