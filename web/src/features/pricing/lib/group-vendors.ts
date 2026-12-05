@@ -34,6 +34,7 @@ const PREFIX_VENDORS: [RegExp, GroupVendor][] = [
   [/^deepseek-/i, { name: 'DeepSeek', icon: 'DeepSeek.Color' }],
   [/^glm-/i, { name: 'Zhipu', icon: 'Zhipu.Color' }],
   [/^gemini-/i, { name: 'Google', icon: 'Gemini.Color' }],
+  [/^minimax-/i, { name: 'MiniMax', icon: 'Minimax.Color' }],
   [/^seedance-/i, { name: 'ByteDance', icon: 'ByteDance.Color' }],
   [/^wan-/i, { name: 'Wan', icon: 'Wan' }],
 ]

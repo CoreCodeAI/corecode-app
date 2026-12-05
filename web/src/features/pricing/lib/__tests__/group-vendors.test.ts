@@ -59,6 +59,7 @@ describe('groupVendor', () => {
       model('gpt-6-luna', ['GPT']),
       model('deepseek-flash', ['DeepSeek（官Key）']),
       model('glm-5.3', ['GLM（官Key）']),
+      model('MiniMax-M4', ['MiniMax（官Key）']),
     ]
     expect(groupVendor(models, 'CC')).toEqual({
       name: 'Anthropic',
@@ -72,6 +73,10 @@ describe('groupVendor', () => {
     expect(groupVendor(models, 'GLM（官Key）')).toEqual({
       name: 'Zhipu',
       icon: 'Zhipu.Color',
+    })
+    expect(groupVendor(models, 'MiniMax（官Key）')).toEqual({
+      name: 'MiniMax',
+      icon: 'Minimax.Color',
     })
   })
 })
