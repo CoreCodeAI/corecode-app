@@ -846,6 +846,10 @@ func AddChannel(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	if addChannelRequest.Channel.AutoBan == nil {
+		autoBan := 0
+		addChannelRequest.Channel.AutoBan = &autoBan
+	}
 
 	// A channel of a plugin that logs in may start without a key and wait for
 	// a login; batch mode makes one channel per key, so it still needs keys.

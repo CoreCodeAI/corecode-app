@@ -72,10 +72,13 @@ func TestAddChannelReturnsCreatedIDs(t *testing.T) {
 		key              string
 		channelType      int
 		settings         string
+		autoBan          *int
+		wantAutoBan      bool
 		wantKeys         []string
 		wantInputIndices []int
 	}{
 		{name: "single", mode: "single", key: firstKey, wantKeys: []string{firstKey}, wantInputIndices: []int{0}},
+		{name: "single explicit auto ban", mode: "single", key: firstKey, autoBan: common.GetPointer(1), wantAutoBan: true, wantKeys: []string{firstKey}, wantInputIndices: []int{0}},
 		{name: "batch duplicate keys", mode: "batch", key: "\n" + firstKey + "\n\n" + firstKey + "\n" + secondKey, wantKeys: []string{firstKey, firstKey, secondKey}, wantInputIndices: []int{1, 3, 4}},
 		{name: "batch one channel", mode: "batch", key: firstKey + "\n", wantKeys: []string{firstKey}, wantInputIndices: []int{0}},
 		{name: "batch preserves whitespace", mode: "batch", key: "\n \n" + firstKey, wantKeys: []string{" ", firstKey}, wantInputIndices: []int{1, 2}},
@@ -99,7 +102,7 @@ func TestAddChannelReturnsCreatedIDs(t *testing.T) {
 				_, err := model.BatchDeleteChannels(ids)
 				require.NoError(t, err)
 			})
-			channel := &model.Channel{Name: name, Type: tc.channelType, Key: tc.key, Models: "test-model", Group: "default", OtherSettings: tc.settings}
+			channel := &model.Channel{Name: name, Type: tc.channelType, Key: tc.key, Models: "test-model", Group: "default", OtherSettings: tc.settings, AutoBan: tc.autoBan}
 			if channel.Type == 0 {
 				channel.Type = constant.ChannelTypeOpenAI
 			}
@@ -136,6 +139,7 @@ func TestAddChannelReturnsCreatedIDs(t *testing.T) {
 				assert.Equal(t, channel.Id, result.Data.IDs[i])
 				assert.Equal(t, tc.wantKeys[i], channel.Key)
 				assert.Equal(t, tc.mode == "multi_to_single", channel.ChannelInfo.IsMultiKey)
+				assert.Equal(t, tc.wantAutoBan, channel.GetAutoBan())
 			}
 			require.NotNil(t, result.Data.Results, "empty creations must return an empty results array")
 			require.Len(t, result.Data.Results, len(tc.wantInputIndices))

@@ -1390,7 +1390,7 @@ test('quick options show only applicable shortcuts when the provider changes', a
   expect(quick.getAllByRole('switch')).toHaveLength(1)
   expect(
     quick.getByRole('switch', { name: 'Auto-disable channel' })
-  ).toBeChecked()
+  ).not.toBeChecked()
 })
 
 test('editing opens the shared configuration and omits an unchanged key on update', async () => {
@@ -1566,7 +1566,7 @@ test('a failed detail request blocks updating until retry loads the saved channe
 })
 
 test('restoring routing defaults clears the configured indicator for both the block and category', async () => {
-  editingChannel = { ...editingChannel, auto_ban: 0 }
+  editingChannel = { ...editingChannel, auto_ban: 1 }
   const user = userEvent.setup()
   render(<ConfigurationHarness currentRow={editingChannel} />)
   await screen.findByDisplayValue('Existing channel')
