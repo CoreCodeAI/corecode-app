@@ -20,6 +20,7 @@ import (
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
+	"github.com/shopspring/decimal"
 )
 
 // LogTaskConsumption 记录任务消费日志和统计信息（仅记录，不涉及实际扣费）。
@@ -286,6 +287,19 @@ func taskModelName(task *model.Task) string {
 		return bc.OriginModelName
 	}
 	return task.Properties.OriginModelName
+}
+
+// perCallTaskQuota 按提交时的计费参数还原一个按次计费任务的单价额度,
+// 公式与提交时的扣费一致: 模型单价 × 每单位额度 × 分组倍率。
+// 无法还原时返回 0,调用方不应据此扣费;发生饱和时返回 clamp 供日志审计。
+func perCallTaskQuota(bc *model.TaskBillingContext) (int, *common.QuotaClamp) {
+	if bc == nil || bc.ModelPrice <= 0 {
+		return 0, nil
+	}
+	quota := decimal.NewFromFloat(bc.ModelPrice).
+		Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
+		Mul(decimal.NewFromFloat(bc.GroupRatio))
+	return common.QuotaFromDecimalChecked(quota)
 }
 
 // RefundTaskQuota 统一的任务失败退款逻辑。

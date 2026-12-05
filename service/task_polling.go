@@ -792,6 +792,16 @@ func settleTaskBillingOnComplete(ctx context.Context, adaptor TaskPollingAdaptor
 	}
 	// 按次计费的成功任务保持预扣；失败任务由调用方全额退款。
 	if bc := task.PrivateData.BillingContext; bc != nil && bc.PerCallBilling {
+		// A per-request task whose pre-charge was already refunded (the
+		// timeout sweep, or an admin requeue) carries quota 0. The result
+		// still arrived, so charge the per-request price again; without
+		// this a requeued per-request task is delivered for free.
+		if task.Status == model.TaskStatusSuccess && task.Quota == 0 {
+			if perCall, clamp := perCallTaskQuota(bc); perCall > 0 {
+				RecalculateTaskQuota(ctx, task, perCall, common.NewMessage("Charged a per-request task whose pre-charge had been refunded"), clamp)
+				return true
+			}
+		}
 		logger.LogInfo(ctx, common.LogText("task %s is billed per request, skipping difference settlement", task.TaskID))
 		return false
 	}
