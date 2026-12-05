@@ -589,6 +589,7 @@ func SetApiRouter(router *gin.Engine) {
 			taskRoute.GET("", middleware.AdminAuth(), controller.GetAllTask)
 			taskRoute.GET("/:task_id/artifacts", middleware.UserAuth(), controller.GetDashboardTaskArtifacts)
 			taskRoute.POST("/requeue", middleware.AdminAuth(), controller.RequeueFailedTasks)
+			taskRoute.POST("/recharge", middleware.AdminAuth(), controller.RechargeTaskQuota)
 		}
 
 		vendorRoute := apiRouter.Group("/vendors")
