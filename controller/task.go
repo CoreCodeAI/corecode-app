@@ -574,3 +574,48 @@ func RequeueFailedTasks(c *gin.Context) {
 
 	common.ApiSuccess(c, gin.H{"results": results, "total": len(tasks)})
 }
+
+// RechargeTaskQuota charges a settled task the amount it was refunded.
+// For a SUCCESS task whose per-call price never re-settled (fixed-price
+// models have no usage expression), this passes the model price through
+// RecalculateTaskQuota, which charges the delta from task.Quota and logs it.
+func RechargeTaskQuota(c *gin.Context) {
+	var req struct {
+		TaskIDs []string `json:"task_ids" binding:"required,min=1,max=200"`
+		Quota   int      `json:"quota" binding:"required,gt=0"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
+		return
+	}
+
+	tasks, err := model.GetTasksByTaskIDs(req.TaskIDs)
+	if err != nil {
+		common.ApiErrorStatus(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	type result struct {
+		TaskID  string `json:"task_id"`
+		Charged bool   `json:"charged"`
+		Quota   int    `json:"quota,omitempty"`
+		Reason  string `json:"reason,omitempty"`
+	}
+	results := make([]result, 0, len(tasks))
+	ctx := c.Request.Context()
+	reason := common.NewMessage("Recharged after a wrong refund (admin)")
+
+	for _, task := range tasks {
+		switch {
+		case task.Status != model.TaskStatusSuccess:
+			results = append(results, result{TaskID: task.TaskID, Reason: "task is not SUCCESS; recharge only applies to delivered results"})
+		case task.Quota != 0:
+			results = append(results, result{TaskID: task.TaskID, Reason: "quota is not zero; already charged"})
+		default:
+			service.RecalculateTaskQuota(ctx, task, req.Quota, reason)
+			results = append(results, result{TaskID: task.TaskID, Charged: true, Quota: req.Quota})
+		}
+	}
+
+	common.ApiSuccess(c, gin.H{"results": results, "total": len(tasks)})
+}

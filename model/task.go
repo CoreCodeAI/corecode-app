@@ -515,6 +515,21 @@ func GetFailedTasksByTaskIDs(taskIDs []string) ([]*Task, error) {
 	return tasks, nil
 }
 
+// GetTasksByTaskIDs loads tasks by their public task_ids regardless of status (admin use).
+func GetTasksByTaskIDs(taskIDs []string) ([]*Task, error) {
+	if len(taskIDs) == 0 {
+		return nil, nil
+	}
+	var tasks []*Task
+	err := DB.
+		Where("task_id IN ?", taskIDs).
+		Find(&tasks).Error
+	if err != nil {
+		return nil, err
+	}
+	return tasks, nil
+}
+
 // GetTaskForProtocolObservation reloads one public task through the ownership
 // boundary used by long-lived plugin protocol observers. A missing task,
 // foreign user, and wrong plugin platform are deliberately indistinguishable.
