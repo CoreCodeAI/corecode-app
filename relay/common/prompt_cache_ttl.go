@@ -1,6 +1,7 @@
 package common
 
 import (
+	"bytes"
 	"net/http"
 	"slices"
 	"strconv"
@@ -117,6 +118,91 @@ func DefaultPromptCacheTTL(body []byte, ttl string) ([]byte, bool) {
 		last = point.end
 	}
 	out = append(out, body[last:]...)
+	if !gjson.ValidBytes(out) {
+		// Insertion only adds a field to objects gjson placed, so this should
+		// not happen; a body the upstream would reject must never leave.
+		return body, false
+	}
+	return out, true
+}
+
+// InjectPromptCacheBreakpoints adds cache_control breakpoints to a Claude
+// Messages body, for models that cache only where the body asks them to
+// (claude-opus-5) and clients that send no breakpoints at all. Breakpoints go
+// on the last system[] item, the last tools[] item and the last content block
+// of the last user message: the three positions that carry the longest shared
+// prefix from turn to turn.
+//
+// A body that mentions cache_control anywhere returns unchanged. The Messages
+// API allows at most four breakpoints, and one arriving somewhere this
+// function does not insert into — a nested tool_result block, the top level —
+// already shows the client manages its own layout. Refusing on any mention
+// keeps the added count from ever passing a limit this function cannot see;
+// tool output that happens to contain the words costs only the injection that
+// body would have had.
+//
+// The inserted breakpoints have no ttl, so a following DefaultPromptCacheTTL
+// gives them the relay's default.
+func InjectPromptCacheBreakpoints(body []byte) ([]byte, bool) {
+	if bytes.Contains(body, []byte("cache_control")) {
+		return body, false
+	}
+	root := gjson.ParseBytes(body)
+	if !root.IsObject() {
+		return body, false
+	}
+	// objectEnd returns the offset of an object's closing brace, and whether
+	// gjson placed it there in this body.
+	objectEnd := func(obj gjson.Result) (int, bool) {
+		end := obj.Index + len(obj.Raw) - 1
+		if obj.Index <= 0 || end >= len(body) || string(body[obj.Index:end+1]) != obj.Raw {
+			return 0, false
+		}
+		return end, true
+	}
+	lastItem := func(list gjson.Result) (int, bool) {
+		var last gjson.Result
+		list.ForEach(func(_, item gjson.Result) bool {
+			last = item
+			return true
+		})
+		if !last.Exists() {
+			return 0, false
+		}
+		return objectEnd(last)
+	}
+
+	var ends []int
+	if end, ok := lastItem(root.Get("system")); ok {
+		ends = append(ends, end)
+	}
+	if end, ok := lastItem(root.Get("tools")); ok {
+		ends = append(ends, end)
+	}
+	var lastUser gjson.Result
+	root.Get("messages").ForEach(func(_, message gjson.Result) bool {
+		if message.Get("role").String() == "user" {
+			lastUser = message
+		}
+		return true
+	})
+	if end, ok := lastItem(lastUser.Get("content")); ok {
+		ends = append(ends, end)
+	}
+	if len(ends) == 0 {
+		return body, false
+	}
+
+	slices.Sort(ends)
+	const marker = `,"cache_control":{"type":"ephemeral"}`
+	out := make([]byte, 0, len(body)+len(ends)*len(marker))
+	pos := 0
+	for _, end := range ends {
+		out = append(out, body[pos:end]...)
+		out = append(out, marker...)
+		pos = end
+	}
+	out = append(out, body[pos:]...)
 	if !gjson.ValidBytes(out) {
 		// Insertion only adds a field to objects gjson placed, so this should
 		// not happen; a body the upstream would reject must never leave.

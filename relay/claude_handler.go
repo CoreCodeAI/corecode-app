@@ -105,10 +105,10 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 	}
 
 	var requestBody io.Reader
-	// bodyBeforeDefaultTTL is the body as it was before the relay gave its
-	// breakpoints the default ttl, kept until the upstream answers so a
-	// rejection of the rewrite can be resent without it.
-	var bodyBeforeDefaultTTL []byte
+	// bodyBeforeRewrite is the body as it stood before the relay wrote any
+	// breakpoint of its own, kept until the upstream answers so a rejection of
+	// those breakpoints can be resent without them.
+	var bodyBeforeRewrite []byte
 	if passThrough {
 		storage, err := common.GetBodyStorage(c)
 		if err != nil {
@@ -157,6 +157,32 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		// X-CoreCode-Cache-TTL: 5m keeps its bare breakpoints, the only way
 		// Claude Code can choose 5 minutes.
 		claudeSettings := model_setting.GetClaudeSettings()
+		// Inject cache_control breakpoints for clients that send none. Models
+		// that cache only where the body asks them to, claude-opus-5 among
+		// them, otherwise bill every turn uncached. It runs before the ttl
+		// upgrade so the injected breakpoints take the default ttl too, and
+		// only above 1 k estimated tokens: a smaller body writes more cache
+		// than it reads back. A body that already carries any breakpoint is
+		// left as sent.
+		if info.ChannelType == constant.ChannelTypeAnthropic && info.IsStream &&
+			claudeSettings.InjectPromptCacheBreakpoints &&
+			info.GetEstimatePromptTokens() >= 1000 {
+			if injected, changed := relaycommon.InjectPromptCacheBreakpoints(jsonData); changed {
+				bodyBeforeRewrite = jsonData
+				jsonData = injected
+			}
+		}
+		// Claude Code's breakpoints default to 5 minutes, which a pause while
+		// a task runs outlasts; give a prompt from the threshold 1 hour unless
+		// the client chose. A non-stream request is skipped: Claude Code sends
+		// those for auto mode checks, whose cache writes are never read back.
+		// A 1h breakpoint does not read a prefix written only under 5m, so a
+		// conversation crossing a non-zero threshold rewrites its prefix once;
+		// a threshold of 0 gives 1 hour from the first turn and never switches.
+		// It runs after the param override, so a ttl an operator's override
+		// wrote counts as the client's choice. A client that sends
+		// X-CoreCode-Cache-TTL: 5m keeps its bare breakpoints, the only way
+		// Claude Code can choose 5 minutes.
 		if info.ChannelType == constant.ChannelTypeAnthropic && info.IsStream &&
 			claudeSettings.DefaultPromptCacheTTL == "1h" &&
 			info.GetEstimatePromptTokens() >= claudeSettings.DefaultPromptCacheTTLMinTokens {
@@ -166,7 +192,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 				if relaycommon.ClientKeepsFiveMinuteCacheTTL(c.Request.Header) {
 					c.Set(service.DefaultCacheTTLLogKey, "client_5m")
 				} else {
-					bodyBeforeDefaultTTL = jsonData
+					if bodyBeforeRewrite == nil {
+						bodyBeforeRewrite = jsonData
+					}
 					jsonData = rewritten
 					common.SetContextKey(c, constant.ContextKeyClaudeDefaultCacheTTL, true)
 					c.Set(service.DefaultCacheTTLLogKey, claudeSettings.DefaultPromptCacheTTL)
@@ -197,15 +225,16 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
 	}
 
-	if resp != nil && bodyBeforeDefaultTTL != nil && rejectsDefaultCacheTTL(resp.(*http.Response)) {
-		// The upstream refused the breakpoints the relay rewrote. Send the
+	if resp != nil && bodyBeforeRewrite != nil && rejectsDefaultCacheTTL(resp.(*http.Response)) {
+		// The upstream refused the breakpoints the relay wrote. Send the
 		// client's body once more, as it came and without the beta, so the
-		// default can never fail a request the client's own body would pass.
-		logger.LogWarn(c, "upstream rejected the default prompt cache ttl; resending the client's breakpoints")
+		// relay's rewrite can never fail a request the client's own body
+		// would pass.
+		logger.LogWarn(c, "upstream rejected the relay's prompt cache breakpoints; resending the client's body")
 		_ = resp.(*http.Response).Body.Close()
 		common.SetContextKey(c, constant.ContextKeyClaudeDefaultCacheTTL, false)
 		c.Set(service.DefaultCacheTTLLogKey, "rejected")
-		body, closer, err := relaycommon.NewOutboundJSONBody(bodyBeforeDefaultTTL)
+		body, closer, err := relaycommon.NewOutboundJSONBody(bodyBeforeRewrite)
 		if err != nil {
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
@@ -215,7 +244,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
 		}
 	}
-	bodyBeforeDefaultTTL = nil
+	bodyBeforeRewrite = nil
 
 	if resp != nil {
 		httpResp = resp.(*http.Response)
