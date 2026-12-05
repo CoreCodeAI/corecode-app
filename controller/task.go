@@ -520,3 +520,57 @@ func taskFailReasonIsLegacyResultURL(value string) bool {
 		len(value) >= len("http://") && strings.EqualFold(value[:len("http://")], "http://") ||
 		len(value) >= len("data:") && strings.EqualFold(value[:len("data:")], "data:")
 }
+
+// RequeueFailedTasks resets FAILURE tasks back to IN_PROGRESS so the polling
+// loop re-checks their upstream status and settles billing naturally.
+// Only tasks whose quota is already 0 (already refunded) are eligible;
+// tasks that still carry a quota are skipped to avoid a double-charge.
+func RequeueFailedTasks(c *gin.Context) {
+	var req struct {
+		TaskIDs []string `json:"task_ids" binding:"required,min=1,max=200"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		common.ApiErrorStatus(c, http.StatusBadRequest, err)
+		return
+	}
+
+	tasks, err := model.GetFailedTasksByTaskIDs(req.TaskIDs)
+	if err != nil {
+		common.ApiErrorStatus(c, http.StatusInternalServerError, err)
+		return
+	}
+
+	type result struct {
+		TaskID  string `json:"task_id"`
+		Queued  bool   `json:"queued"`
+		Skipped bool   `json:"skipped,omitempty"`
+		Reason  string `json:"reason,omitempty"`
+	}
+	results := make([]result, 0, len(tasks))
+	ctx := c.Request.Context()
+
+	for _, task := range tasks {
+		if task.Quota != 0 {
+			results = append(results, result{TaskID: task.TaskID, Skipped: true, Reason: "quota not zero; already charged or not yet refunded"})
+			continue
+		}
+		oldStatus := task.Status
+		task.Status = model.TaskStatusInProgress
+		task.Progress = "50%"
+		task.PrivateData.PollFailures = 0
+		won, err := task.UpdateWithStatus(oldStatus)
+		if err != nil {
+			logger.LogError(ctx, common.LogText("requeue task %s: %s", task.TaskID, err.Error()))
+			results = append(results, result{TaskID: task.TaskID, Reason: err.Error()})
+			continue
+		}
+		results = append(results, result{TaskID: task.TaskID, Queued: won, Skipped: !won, Reason: func() string {
+			if !won {
+				return "CAS lost: task was already updated concurrently"
+			}
+			return ""
+		}()})
+	}
+
+	common.ApiSuccess(c, gin.H{"results": results, "total": len(tasks)})
+}

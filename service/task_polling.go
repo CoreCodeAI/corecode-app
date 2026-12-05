@@ -861,12 +861,18 @@ func unrecognizedPollDetail(reason string, body []byte) string {
 }
 
 func recordPollFailure(ctx context.Context, adaptor TaskPollingAdaptor, task *model.Task, fromStatus model.TaskStatus, class string, statusCode int, detail string) error {
-	task.PrivateData.PollFailures++
+	// An auth failure (403) is a channel-wide condition: the upstream rejects
+	// every status query for every task on the channel while it lasts, so
+	// counting it toward the consecutive-failure cutoff fails tasks that are
+	// still queued upstream. Only the timeout sweep may abandon them.
+	if class != pollClassAuth {
+		task.PrivateData.PollFailures++
+	}
 	// TASK_POLL_MAX_FAILURES <= 0 disables the consecutive-failure cutoff, matching
 	// TASK_TIMEOUT_MINUTES semantics; the 72h sweep (TASK_TIMEOUT_MINUTES default
 	// 4320) remains the only backstop.
 	giveUp := constant.TaskPollMaxFailures > 0 && task.PrivateData.PollFailures >= constant.TaskPollMaxFailures
-	if giveUp || class == pollClassUnrecognized || class == pollClassHookError {
+	if giveUp || class == pollClassUnrecognized || class == pollClassHookError || class == pollClassAuth {
 		// The redacted body is intentionally not persisted to Task.Data on these
 		// paths, and the fail reason of a task that is given up is a fixed
 		// sentence, so the WARN line is the only operator-visible copy of the
