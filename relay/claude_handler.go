@@ -157,6 +157,21 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		// X-CoreCode-Cache-TTL: 5m keeps its bare breakpoints, the only way
 		// Claude Code can choose 5 minutes.
 		claudeSettings := model_setting.GetClaudeSettings()
+		// Inject cache_control breakpoints for clients that send none. This
+		// covers models like claude-opus-5 that require explicit breakpoints
+		// to benefit from prompt caching. Runs before the TTL upgrade so
+		// injected breakpoints also receive the 1h default. Only applied to
+		// streamed Anthropic requests above 1 k estimated tokens (smaller
+		// bodies are not worth caching). The body is left unchanged when any
+		// canonical position already has a breakpoint — the client's layout
+		// always takes precedence.
+		if info.ChannelType == constant.ChannelTypeAnthropic && info.IsStream &&
+			claudeSettings.InjectPromptCacheBreakpoints &&
+			info.GetEstimatePromptTokens() >= 1000 {
+			if injected, changed := relaycommon.InjectPromptCacheBreakpoints(jsonData); changed {
+				jsonData = injected
+			}
+		}
 		if info.ChannelType == constant.ChannelTypeAnthropic && info.IsStream &&
 			claudeSettings.DefaultPromptCacheTTL == "1h" &&
 			info.GetEstimatePromptTokens() >= claudeSettings.DefaultPromptCacheTTLMinTokens {

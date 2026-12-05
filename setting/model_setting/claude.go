@@ -32,6 +32,11 @@ type ClaudeSettings struct {
 	// breakpoint does not read a prefix written only under 5m. 0 applies the
 	// ttl from the first turn.
 	DefaultPromptCacheTTLMinTokens int `json:"default_prompt_cache_ttl_min_tokens"`
+	// InjectPromptCacheBreakpoints injects cache_control breakpoints at the
+	// canonical positions of a streamed Anthropic request that carries none,
+	// so models that require explicit breakpoints can be cached. Enabled by
+	// default; set to false to send the client's body without modification.
+	InjectPromptCacheBreakpoints bool `json:"inject_prompt_cache_breakpoints"`
 }
 
 // 默认配置
@@ -44,6 +49,7 @@ var defaultClaudeSettings = ClaudeSettings{
 	ThinkingAdapterBudgetTokensPercentage: 0.8,
 	DefaultPromptCacheTTL:                 "1h",
 	DefaultPromptCacheTTLMinTokens:        200000,
+	InjectPromptCacheBreakpoints:          true,
 }
 
 // 全局实例

@@ -98,3 +98,73 @@ func BenchmarkDefaultPromptCacheTTL(b *testing.B) {
 		}
 	}
 }
+
+// A body with no breakpoints anywhere — the shape claude-opus-5 clients send.
+const opusBodyNoBreakpoints = `{"model":"claude-opus-5","max_tokens":16000,"stream":true,` +
+	`"system":[{"type":"text","text":"You are a helpful assistant."}],` +
+	`"tools":[{"name":"Bash","input_schema":{"type":"object","properties":{"command":{"type":"string"}}}}],` +
+	`"messages":[` +
+	`{"role":"user","content":[{"type":"text","text":"first turn"}]},` +
+	`{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"Bash","input":{"command":"ls"}}]},` +
+	`{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":[{"type":"text","text":"ok"}]},{"type":"text","text":"continue"}]}]}`
+
+func TestInjectPromptCacheBreakpointsAddsBreakpointsWhenClientSentNone(t *testing.T) {
+	out, changed := InjectPromptCacheBreakpoints([]byte(opusBodyNoBreakpoints))
+	require.True(t, changed)
+	require.True(t, gjson.ValidBytes(out))
+
+	// Last system[] item gets a breakpoint.
+	assert.Equal(t, "ephemeral", gjson.GetBytes(out, "system.0.cache_control.type").String(), "system last item")
+	// Last tools[] item gets a breakpoint.
+	assert.Equal(t, "ephemeral", gjson.GetBytes(out, "tools.0.cache_control.type").String(), "tools last item")
+	// Last content block of last user message gets a breakpoint.
+	assert.Equal(t, "ephemeral", gjson.GetBytes(out, "messages.2.content.1.cache_control.type").String(), "last user content block")
+	// First content block of last user message is left alone.
+	assert.False(t, gjson.GetBytes(out, "messages.2.content.0.cache_control").Exists(), "first block untouched")
+
+	// No ttl injected — that is left to DefaultPromptCacheTTL.
+	assert.False(t, gjson.GetBytes(out, "system.0.cache_control.ttl").Exists(), "no ttl on system")
+	assert.False(t, gjson.GetBytes(out, "tools.0.cache_control.ttl").Exists(), "no ttl on tools")
+}
+
+func TestInjectPromptCacheBreakpointsLeavesBodyWhenClientAlreadyHasBreakpoints(t *testing.T) {
+	// claudeCodeBody already has cache_control on system, tools, and last user block.
+	out, changed := InjectPromptCacheBreakpoints([]byte(claudeCodeBody))
+	assert.False(t, changed)
+	assert.Equal(t, claudeCodeBody, string(out))
+}
+
+func TestInjectPromptCacheBreakpointsComposesWithDefaultPromptCacheTTL(t *testing.T) {
+	// Injecting breakpoints followed by upgrading their ttl must produce valid JSON
+	// with the 1h ttl on every injected position.
+	injected, changed := InjectPromptCacheBreakpoints([]byte(opusBodyNoBreakpoints))
+	require.True(t, changed)
+	out, changed2 := DefaultPromptCacheTTL(injected, "1h")
+	require.True(t, changed2)
+	require.True(t, gjson.ValidBytes(out))
+
+	assert.Equal(t, "1h", gjson.GetBytes(out, "system.0.cache_control.ttl").String(), "system ttl")
+	assert.Equal(t, "1h", gjson.GetBytes(out, "tools.0.cache_control.ttl").String(), "tools ttl")
+	assert.Equal(t, "1h", gjson.GetBytes(out, "messages.2.content.1.cache_control.ttl").String(), "last block ttl")
+}
+
+func TestInjectPromptCacheBreakpointsLeavesBodyWithNoSystem(t *testing.T) {
+	// A body without system[] and tools[] — only the last user content block is targeted.
+	body := `{"model":"claude-opus-5","stream":true,"messages":[{"role":"user","content":[{"type":"text","text":"hello"}]}]}`
+	out, changed := InjectPromptCacheBreakpoints([]byte(body))
+	require.True(t, changed)
+	assert.Equal(t, "ephemeral", gjson.GetBytes(out, "messages.0.content.0.cache_control.type").String())
+}
+
+func TestInjectPromptCacheBreakpointsLeavesInvalidAndStringContent(t *testing.T) {
+	for _, body := range []string{
+		`[]`,
+		`not json`,
+		// String content on user message — no content block to target.
+		`{"model":"m","messages":[{"role":"user","content":"hello"}]}`,
+	} {
+		out, changed := InjectPromptCacheBreakpoints([]byte(body))
+		assert.False(t, changed, body)
+		assert.Equal(t, body, string(out), body)
+	}
+}
