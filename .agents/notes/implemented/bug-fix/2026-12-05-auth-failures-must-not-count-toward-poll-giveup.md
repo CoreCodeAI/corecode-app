@@ -37,7 +37,12 @@ polled.
 
 ## Deployment note
 
-Deploy the new image, then call `POST /api/task/requeue` with the 58 task IDs
-from the 2026-12-05 incident to recover the lost charges. The poller will
-re-query each task; completed ones are re-settled through the normal billing
-path.
+Deploy the new image, then call `POST /api/task/requeue` with the task IDs left
+`FAILURE` by the 2026-12-05 incident. The poller re-queries each task and
+settles the ones that deliver.
+
+Requeue alone does not restore a per-request charge: that settlement is
+described in
+[the recharge note](2026-12-05-recharge-per-request-tasks-after-a-wrong-refund.md).
+Until that change is deployed, call `POST /api/task/recharge` after the
+requeued tasks have settled.

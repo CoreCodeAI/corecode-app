@@ -1539,6 +1539,86 @@ func TestSettle_PerCallBilling_SkipsTotalTokens(t *testing.T) {
 	assert.Equal(t, int64(0), countLogs(t))
 }
 
+func TestSettle_PerCallBilling_RechargesRefundedSuccess(t *testing.T) {
+	truncate(t)
+	ctx := context.Background()
+
+	const userID, tokenID, channelID = 34, 34, 34
+	const initQuota, tokenRemain = 10_000_000, 8_000_000
+	const modelPrice = 8.8
+	const wantQuota = 4_400_000 // 8.8 × 500_000 quota per unit × group ratio 1
+
+	seedUser(t, userID, initQuota)
+	seedToken(t, tokenID, userID, "sk-percall-recharge", tokenRemain)
+	seedChannel(t, channelID)
+
+	// quota 0 is what the timeout sweep leaves behind after refunding.
+	task := makeTask(userID, channelID, 0, tokenID, BillingSourceWallet, 0)
+	task.Status = model.TaskStatusSuccess
+	task.PrivateData.BillingContext.PerCallBilling = true
+	task.PrivateData.BillingContext.ModelPrice = modelPrice
+
+	settled := settleTaskBillingOnComplete(ctx, &mockAdaptor{}, task, &relaycommon.TaskInfo{Status: model.TaskStatusSuccess})
+
+	assert.True(t, settled)
+	assert.Equal(t, wantQuota, task.Quota)
+	assert.Equal(t, initQuota-wantQuota, getUserQuota(t, userID))
+	assert.Equal(t, tokenRemain-wantQuota, getTokenRemainQuota(t, tokenID))
+
+	log := getLastLog(t)
+	require.NotNil(t, log)
+	assert.Equal(t, model.LogTypeConsume, log.Type)
+	assert.Equal(t, wantQuota, log.Quota)
+}
+
+func TestSettle_PerCallBilling_RefundedFailureStaysFree(t *testing.T) {
+	truncate(t)
+	ctx := context.Background()
+
+	const userID, tokenID, channelID = 35, 35, 35
+	const initQuota, tokenRemain = 10_000_000, 8_000_000
+
+	seedUser(t, userID, initQuota)
+	seedToken(t, tokenID, userID, "sk-percall-failed", tokenRemain)
+	seedChannel(t, channelID)
+
+	task := makeTask(userID, channelID, 0, tokenID, BillingSourceWallet, 0)
+	task.Status = model.TaskStatusFailure
+	task.PrivateData.BillingContext.PerCallBilling = true
+	task.PrivateData.BillingContext.ModelPrice = 8.8
+
+	settled := settleTaskBillingOnComplete(ctx, &mockAdaptor{}, task, &relaycommon.TaskInfo{Status: model.TaskStatusFailure})
+
+	assert.False(t, settled)
+	assert.Equal(t, 0, task.Quota)
+	assert.Equal(t, initQuota, getUserQuota(t, userID))
+	assert.Equal(t, int64(0), countLogs(t))
+}
+
+func TestSettle_PerCallBilling_NoPriceLeavesRefundedTaskFree(t *testing.T) {
+	truncate(t)
+	ctx := context.Background()
+
+	const userID, tokenID, channelID = 36, 36, 36
+	const initQuota, tokenRemain = 10_000_000, 8_000_000
+
+	seedUser(t, userID, initQuota)
+	seedToken(t, tokenID, userID, "sk-percall-noprice", tokenRemain)
+	seedChannel(t, channelID)
+
+	task := makeTask(userID, channelID, 0, tokenID, BillingSourceWallet, 0)
+	task.Status = model.TaskStatusSuccess
+	task.PrivateData.BillingContext.PerCallBilling = true
+	task.PrivateData.BillingContext.ModelPrice = 0
+
+	settled := settleTaskBillingOnComplete(ctx, &mockAdaptor{}, task, &relaycommon.TaskInfo{Status: model.TaskStatusSuccess})
+
+	assert.False(t, settled)
+	assert.Equal(t, 0, task.Quota)
+	assert.Equal(t, initQuota, getUserQuota(t, userID))
+	assert.Equal(t, int64(0), countLogs(t))
+}
+
 func TestSettle_NonPerCallBilling_AppliesAdaptorAdjustment(t *testing.T) {
 	truncate(t)
 	ctx := context.Background()
