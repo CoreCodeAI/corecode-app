@@ -970,10 +970,10 @@ func TestUpdateVideoSingleTaskPollClassification(t *testing.T) {
 			wantUnchanged: false,
 		},
 		{
-			name:          "401 increments without changing status",
-			statusCode:    http.StatusUnauthorized,
-			wantStatus:    model.TaskStatusInProgress,
-			wantFailures:  1,
+			name:         "401 does not count toward the failure counter",
+			statusCode:   http.StatusUnauthorized,
+			wantStatus:   model.TaskStatusInProgress,
+			wantFailures: 0,
 			wantUnchanged: true,
 		},
 		{
@@ -1106,10 +1106,10 @@ func TestUpdateBatchTasksPollClassification(t *testing.T) {
 			wantReason: "Upstream task not found",
 		},
 		{
-			name:         "401 increments every task",
+			name:         "401 does not count toward the failure counter",
 			statusCode:   http.StatusUnauthorized,
 			wantStatus:   model.TaskStatusInProgress,
-			wantFailures: 1,
+			wantFailures: 0,
 		},
 		{
 			name:         "UNKNOWN increments",
