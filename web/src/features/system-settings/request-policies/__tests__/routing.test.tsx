@@ -32,6 +32,7 @@ const options = {
   'channel_affinity_setting.keep_on_channel_disabled': 'false',
   'channel_affinity_setting.max_entries': '100000',
   'channel_affinity_setting.default_ttl_seconds': '3600',
+  'channel_affinity_setting.last_channel_ttl_seconds': '600',
   'channel_affinity_setting.rules': JSON.stringify([
     {
       name: 'Session rule',
@@ -557,6 +558,7 @@ it('refreshing settings preserves unsaved rule and retry edits', async () => {
   currentOptions = {
     ...currentOptions,
     'channel_affinity_setting.default_ttl_seconds': '120',
+    'channel_affinity_setting.last_channel_ttl_seconds': '600',
   }
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['request-policy'] })

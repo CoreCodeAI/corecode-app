@@ -19,6 +19,7 @@ export function createRoutingPolicySchema(t: TFunction) {
       keep_on_channel_disabled: z.boolean(),
       max_entries: z.number().int().min(0),
       default_ttl_seconds: z.number().int().min(0),
+      last_channel_ttl_seconds: z.number().int().min(0),
       rules: z.string().superRefine((value, context) => {
         try {
           const rules: unknown = JSON.parse(value)
@@ -60,6 +61,9 @@ export function routingPolicyFormValues(
       max_entries: Number(options['channel_affinity_setting.max_entries']),
       default_ttl_seconds: Number(
         options['channel_affinity_setting.default_ttl_seconds']
+      ),
+      last_channel_ttl_seconds: Number(
+        options['channel_affinity_setting.last_channel_ttl_seconds']
       ),
       rules: options['channel_affinity_setting.rules'] || '[]',
     },

@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "默认提醒阈值",
     "Default Responses API version, if empty, will use the API version above": "默认响应 API 版本，如果为空，将使用上面的 API 版本",
     "Default session lifetime (seconds)": "默认会话有效期（秒）",
+    "Last-channel fallback lifetime (seconds)": "上一渠道回退有效期（秒）",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "请求没有会话绑定时，沿用上一个请求所用的渠道。填 0 关闭。",
     "Default system prompt for this channel": "此渠道的默认系统提示",
     "Default time granularity": "默认时间粒度",
     "Default to auto groups": "默认使用自动分组",

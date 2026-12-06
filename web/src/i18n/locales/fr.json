@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "Seuil de rappel par défaut",
     "Default Responses API version, if empty, will use the API version above": "Version API des réponses par défaut, si vide, utilisera la version API ci-dessus",
     "Default session lifetime (seconds)": "Durée de session par défaut (secondes)",
+    "Last-channel fallback lifetime (seconds)": "Durée de repli vers le canal précédent (secondes)",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "Une requête sans liaison de session part vers le canal qui a servi la précédente. 0 désactive.",
     "Default system prompt for this channel": "Invite système par défaut pour ce canal",
     "Default time granularity": "Granularité temporelle par défaut",
     "Default to auto groups": "Par défaut aux groupes automatiques",

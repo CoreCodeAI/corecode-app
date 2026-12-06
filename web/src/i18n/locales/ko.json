@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "기본 알림 임계값",
     "Default Responses API version, if empty, will use the API version above": "기본 Responses API 버전입니다. 비어 있으면 위의 API 버전을 사용합니다",
     "Default session lifetime (seconds)": "기본 세션 유지 시간 (초)",
+    "Last-channel fallback lifetime (seconds)": "이전 채널 폴백 유효 기간(초)",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "세션 바인딩이 없으면 이전 요청을 처리한 채널로 보냅니다. 0이면 사용하지 않습니다.",
     "Default system prompt for this channel": "이 채널의 기본 시스템 프롬프트",
     "Default time granularity": "기본 시간 단위",
     "Default to auto groups": "기본적으로 자동 그룹 사용",

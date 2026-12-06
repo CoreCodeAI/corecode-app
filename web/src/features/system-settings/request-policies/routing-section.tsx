@@ -298,6 +298,10 @@ function AffinitySettings() {
                     name: 'channel_affinity_setting.default_ttl_seconds',
                     label: t('Default session lifetime (seconds)'),
                   },
+                  {
+                    name: 'channel_affinity_setting.last_channel_ttl_seconds',
+                    label: t('Last-channel fallback lifetime (seconds)'),
+                  },
                 ] as const
               ).map((item) => (
                 <FormField
@@ -321,6 +325,11 @@ function AffinitySettings() {
                 />
               ))}
             </div>
+            <p className='text-muted-foreground text-xs'>
+              {t(
+                'A request with no session binding goes to the channel that served the previous one. 0 disables it.'
+              )}
+            </p>
           </div>
         </SettingsAccordion>
       </Accordion>
