@@ -10345,7 +10345,14 @@
     "The note must be at most 200 characters": "メモは 200 文字以内にしてください",
     "Another link already carries these tags": "このタグの組み合わせは別のリンクで使われています",
     "Link not found": "リンクが見つかりません",
-    "{{credits}} upstream credit at {{price}} each": "上流クレジット {{credits}}（1 ドルあたり {{price}}）"
+    "{{credits}} upstream credit at {{price}} each": "上流クレジット {{credits}}（1 ドルあたり {{price}}）",
+    "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
+    "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
+    "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",
+    "Video generation timed out before a result was delivered. Please try again.": "Video generation timed out before a result was delivered. Please try again.",
+    "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.": "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.",
+    "Video generation failed. Please try again or contact support.": "Video generation failed. Please try again or contact support.",
+    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again."
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

@@ -774,6 +774,33 @@ const ERROR_CODES = {
   429: "AccountRateLimitExceeded",
 };
 
+// Maps Ark task-status error codes to stable English i18n keys the console
+// translates bilingually. Preferred over raw upstream messages, which are
+// in Chinese and may contain provider-internal request IDs.
+const TASK_ERROR_KEYS = {
+  VIDEO_INPUT_POLICY_REJECTED:
+    "Input did not pass content review. Modify your prompt or reference images and try again.",
+  VIDEO_CONTENT_VIOLATION:
+    "Output did not pass content review. Modify your prompt or reference images and try again.",
+  VIDEO_CAPACITY_UNAVAILABLE:
+    "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",
+  VIDEO_GENERATION_TIMEOUT:
+    "Video generation timed out before a result was delivered. Please try again.",
+  VIDEO_GENERATION_EXECUTION_FAILED:
+    "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.",
+  UPSTREAM_TASK_FAILED:
+    "Video generation failed. Please try again or contact support.",
+  prompt_moderation_failed:
+    "Prompt did not pass content review. Please modify your prompt and try again.",
+};
+
+// Returns a stable i18n key for a known Ark error object, or null.
+function normalizeArkTaskReason(error) {
+  if (!error || typeof error !== "object") return null;
+  const code = typeof error.code === "string" ? error.code.trim() : null;
+  return (code && TASK_ERROR_KEYS[code]) || null;
+}
+
 export const native = {
   // Ark's own body, sent as is for Ark to check. Ark would call callback_url
   // back with its own task ids, which the gateway does not hand out.
@@ -806,7 +833,7 @@ export const native = {
     if (typeof output.status !== "string") output.status = statusMap[task.status] || "queued";
     if (task.status === "FAILURE" && (output.status === "queued" || output.status === "running")) {
       output.status = "failed";
-      output.error = { code: "InternalServiceError", message: task.fail_reason || "task failed" };
+      output.error = { code: "InternalServiceError", message: normalizeArkTaskReason({ code: (task.fail_reason || "").match(/\((\w+)\)\s*$/) ? (task.fail_reason || "").match(/\((\w+)\)\s*$/)[1] : "" }) || task.fail_reason || "task failed" };
     }
     return output;
   },
@@ -1006,7 +1033,9 @@ export function parseTaskResult(ctx, body) {
     return result;
   }
   if (body.status === "failed" || body.status === "expired" || body.status === "cancelled") {
-    const reason = body.error && body.error.message ? body.error.message : body.status;
+    const reason =
+      normalizeArkTaskReason(body.error) ||
+      (body.error && body.error.message ? body.error.message : body.status);
     return { status: "FAILURE", progress: "100%", reason: reason };
   }
   return { status: "UNKNOWN", reason: "unrecognized status: " + String(body.status || "") };

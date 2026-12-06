@@ -391,7 +391,7 @@ func RelayTaskSubmit(c *gin.Context, info *relaycommon.RelayInfo) (*TaskSubmitRe
 	// or 202 Accepted, and parseSubmitResponse receives the exact status code.
 	if resp.StatusCode/100 != 2 {
 		responseBody, _ := io.ReadAll(resp.Body)
-		return nil, service.TaskErrorWrapper(fmt.Errorf("%s", string(responseBody)), "fail_to_fetch_task", resp.StatusCode, common.UpstreamAddresses(c)...)
+		return nil, service.TaskErrorWrapper(extractUpstreamTaskError(responseBody, resp.StatusCode), "fail_to_fetch_task", resp.StatusCode, common.UpstreamAddresses(c)...)
 	}
 
 	// 10. Parse only. The controller presents the response after the durable
@@ -715,4 +715,38 @@ func TaskModel2Dto(task *model.Task) *dto.TaskDto {
 		Username:   task.Username,
 		Data:       task.Data,
 	}
+}
+
+// extractUpstreamTaskError returns a clean error from an upstream non-2xx
+// response body. It tries to parse a JSON {"error":{"code":...,"message":...}}
+// envelope and returns its message field when present, omitting raw provider
+// details that contain internal request IDs or Chinese text. Unknown bodies
+// fall back to a generic message keyed by HTTP status.
+func extractUpstreamTaskError(body []byte, status int) error {
+	if len(body) > 0 {
+		var envelope struct {
+			Error struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			} `json:"error"`
+			Message string `json:"message"`
+		}
+		if err := common.Unmarshal(body, &envelope); err == nil {
+			msg := envelope.Error.Message
+			if msg == "" {
+				msg = envelope.Message
+			}
+			if msg != "" {
+				// Strip appended provider request IDs like " (request id: ...)"
+				if idx := strings.Index(msg, " (request id:"); idx > 0 {
+					msg = strings.TrimSpace(msg[:idx])
+				}
+				if envelope.Error.Code != "" {
+					return fmt.Errorf("%s: %s", envelope.Error.Code, msg)
+				}
+				return fmt.Errorf("%s", msg)
+			}
+		}
+	}
+	return fmt.Errorf("upstream returned status %d", status)
 }

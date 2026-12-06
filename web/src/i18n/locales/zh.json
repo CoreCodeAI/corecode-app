@@ -10345,7 +10345,14 @@
     "The note must be at most 200 characters": "备注最多 200 个字符",
     "Another link already carries these tags": "已有其他链接使用这组参数",
     "Link not found": "链接不存在",
-    "{{credits}} upstream credit at {{price}} each": "上游额度 {{credits}}，每 1 美元额度 {{price}}"
+    "{{credits}} upstream credit at {{price}} each": "上游额度 {{credits}}，每 1 美元额度 {{price}}",
+    "Input did not pass content review. Modify your prompt or reference images and try again.": "输入内容未通过审核，请修改提示词或参考素材后重试。",
+    "Output did not pass content review. Modify your prompt or reference images and try again.": "生成结果未通过审核，请修改提示词或参考素材后重试。",
+    "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "当前生成资源不足，本单未扣费，请稍后重试。",
+    "Video generation timed out before a result was delivered. Please try again.": "视频生成超时，请重新提交。",
+    "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.": "审核未通过，请调整提示词或参考素材后重新提交。",
+    "Video generation failed. Please try again or contact support.": "视频生成失败，请重试或联系客服。",
+    "Prompt did not pass content review. Please modify your prompt and try again.": "提示词未通过审核，请修改后重试。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"
