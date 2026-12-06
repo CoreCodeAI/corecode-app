@@ -10345,7 +10345,14 @@
     "The note must be at most 200 characters": "備註最多 200 個字元",
     "Another link already carries these tags": "已有其他連結使用這組參數",
     "Link not found": "找不到連結",
-    "{{credits}} upstream credit at {{price}} each": "上游額度 {{credits}}，每 1 美元額度 {{price}}"
+    "{{credits}} upstream credit at {{price}} each": "上游額度 {{credits}}，每 1 美元額度 {{price}}",
+    "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
+    "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
+    "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",
+    "Video generation timed out before a result was delivered. Please try again.": "Video generation timed out before a result was delivered. Please try again.",
+    "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.": "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.",
+    "Video generation failed. Please try again or contact support.": "Video generation failed. Please try again or contact support.",
+    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again."
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

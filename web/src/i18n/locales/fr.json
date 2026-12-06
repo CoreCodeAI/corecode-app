@@ -10345,7 +10345,14 @@
     "The note must be at most 200 characters": "La note doit faire au plus 200 caractères",
     "Another link already carries these tags": "Un autre lien porte déjà ces balises",
     "Link not found": "Lien introuvable",
-    "{{credits}} upstream credit at {{price}} each": "{{credits}} de crédit chez le fournisseur à {{price}} l’unité"
+    "{{credits}} upstream credit at {{price}} each": "{{credits}} de crédit chez le fournisseur à {{price}} l’unité",
+    "Input did not pass content review. Modify your prompt or reference images and try again.": "Input did not pass content review. Modify your prompt or reference images and try again.",
+    "Output did not pass content review. Modify your prompt or reference images and try again.": "Output did not pass content review. Modify your prompt or reference images and try again.",
+    "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.": "Video generation is temporarily unavailable due to resource constraints. The order was not charged. Please try again later.",
+    "Video generation timed out before a result was delivered. Please try again.": "Video generation timed out before a result was delivered. Please try again.",
+    "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.": "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.",
+    "Video generation failed. Please try again or contact support.": "Video generation failed. Please try again or contact support.",
+    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again."
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"
