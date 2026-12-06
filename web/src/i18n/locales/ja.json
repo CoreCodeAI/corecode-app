@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "デフォルトの通知しきい値",
     "Default Responses API version, if empty, will use the API version above": "デフォルトの応答APIバージョン。空の場合、上記のAPIバージョンが使用されます",
     "Default session lifetime (seconds)": "セッションの既定の有効期間（秒）",
+    "Last-channel fallback lifetime (seconds)": "前回チャネルへのフォールバック有効期間（秒）",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "セッションの紐付けがない場合、前回のリクエストを処理したチャネルを使用します。0 で無効になります。",
     "Default system prompt for this channel": "このチャネルのデフォルトのシステムプロンプト",
     "Default time granularity": "デフォルトの時間粒度",
     "Default to auto groups": "デフォルトで自動グループ化",

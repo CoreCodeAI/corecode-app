@@ -136,9 +136,27 @@ func Distribute() func(c *gin.Context) {
 		}
 		common.SetContextKey(c, constant.ContextKeyRequestStartTime, time.Now())
 		SetupContextForSelectedChannel(c, channel, modelRequest.Model)
-		c.Next()
-		if channel != nil && c.Writer != nil && c.Writer.Status() < http.StatusBadRequest {
+		// Record the pin before the response goes out: a request whose client
+		// disconnects mid-stream, whose upstream fails, or whose process is
+		// replaced never returns here, and losing the pin is what sends that
+		// session's next turn to another channel, re-writing a prefix that is
+		// still cached. The post-Next call keeps a switched channel correct.
+		if channel != nil {
 			service.RecordChannelAffinity(c, channel.Id)
+			service.RecordLastChannel(c, modelRequest.Model, channel.Id)
+		}
+		c.Next()
+		// A client error says nothing about the channel, so its pin stands: the
+		// session keeps its cache. A server-side failure does, and the channel
+		// that could not serve must not inherit the session's next request.
+		if channel != nil && c.Writer != nil && c.Writer.Status() >= http.StatusInternalServerError {
+			service.ClearCurrentChannelAffinityCache(c)
+			service.ClearLastChannel(c, modelRequest.Model)
+			return
+		}
+		if channel != nil {
+			service.RecordChannelAffinity(c, channel.Id)
+			service.RecordLastChannel(c, modelRequest.Model, channel.Id)
 		}
 	}
 }

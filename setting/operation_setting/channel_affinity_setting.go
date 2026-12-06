@@ -33,11 +33,16 @@ type ChannelAffinityRule struct {
 type ChannelAffinitySetting struct {
 	Enabled bool `json:"enabled"`
 	// Default for rules with SessionMode "inherit". Empty defaults to "prefer".
-	SessionMode           string                `json:"session_mode"`
-	SwitchOnSuccess       bool                  `json:"switch_on_success"`
-	KeepOnChannelDisabled bool                  `json:"keep_on_channel_disabled"`
-	MaxEntries            int                   `json:"max_entries"`
-	DefaultTTLSeconds     int                   `json:"default_ttl_seconds"`
+	SessionMode           string `json:"session_mode"`
+	SwitchOnSuccess       bool   `json:"switch_on_success"`
+	KeepOnChannelDisabled bool   `json:"keep_on_channel_disabled"`
+	MaxEntries            int    `json:"max_entries"`
+	DefaultTTLSeconds     int    `json:"default_ttl_seconds"`
+	// LastChannelTTLSeconds keeps a token on the channel that served its
+	// previous request when no rule pin covers the request, so a session whose
+	// rule key is missing, changed, or lost still lands where its cache was
+	// written. 0 disables the fallback.
+	LastChannelTTLSeconds int                   `json:"last_channel_ttl_seconds"`
 	Rules                 []ChannelAffinityRule `json:"rules"`
 }
 
@@ -120,6 +125,7 @@ var channelAffinitySetting = ChannelAffinitySetting{
 	KeepOnChannelDisabled: false,
 	MaxEntries:            100_000,
 	DefaultTTLSeconds:     3600,
+	LastChannelTTLSeconds: 600,
 	Rules: []ChannelAffinityRule{
 		{
 			Name:       "codex cli trace",

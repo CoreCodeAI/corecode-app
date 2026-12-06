@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "Порог напоминания по умолчанию",
     "Default Responses API version, if empty, will use the API version above": "Версия API ответов по умолчанию; если пусто, будет использоваться версия API, указанная выше",
     "Default session lifetime (seconds)": "Срок сессии по умолчанию (секунды)",
+    "Last-channel fallback lifetime (seconds)": "Срок привязки к предыдущему каналу (секунды)",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "Запрос без привязки к сессии уходит на канал, обслуживший предыдущий. 0 отключает.",
     "Default system prompt for this channel": "Системный промпт по умолчанию для этого канала",
     "Default time granularity": "Гранулярность времени по умолчанию",
     "Default to auto groups": "По умолчанию использовать автогруппы",

@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "Ngưỡng nhắc nhở mặc định",
     "Default Responses API version, if empty, will use the API version above": "Phiên bản API phản hồi mặc định, nếu để trống, sẽ sử dụng phiên bản API ở trên",
     "Default session lifetime (seconds)": "Thời hạn phiên mặc định (giây)",
+    "Last-channel fallback lifetime (seconds)": "Thời hạn dùng lại kênh trước đó (giây)",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "Yêu cầu không có liên kết phiên sẽ đi tới kênh đã phục vụ yêu cầu trước. 0 là tắt.",
     "Default system prompt for this channel": "Lời nhắc hệ thống mặc định cho kênh này",
     "Default time granularity": "Độ chi tiết thời gian mặc định",
     "Default to auto groups": "Mặc định là nhóm tự động",

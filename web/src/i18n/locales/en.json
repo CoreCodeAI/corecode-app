@@ -1814,6 +1814,8 @@
     "Default reminder threshold": "Default reminder threshold",
     "Default Responses API version, if empty, will use the API version above": "Default Responses API version, if empty, will use the API version above",
     "Default session lifetime (seconds)": "Default session lifetime (seconds)",
+    "Last-channel fallback lifetime (seconds)": "Last-channel fallback lifetime (seconds)",
+    "A request with no session binding goes to the channel that served the previous one. 0 disables it.": "A request with no session binding goes to the channel that served the previous one. 0 disables it.",
     "Default system prompt for this channel": "Default system prompt for this channel",
     "Default time granularity": "Default time granularity",
     "Default to auto groups": "Default to auto groups",

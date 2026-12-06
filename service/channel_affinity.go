@@ -11,6 +11,7 @@ import (
 	"github.com/MoeForge/moego/ojson"
 	"github.com/MoeForge/moego/regexp"
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/cachex"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -29,12 +30,16 @@ const (
 	ginKeyChannelAffinityRetryOffset = "channel_affinity_retry_offset"
 
 	channelAffinityCacheNamespace           = "new-api:channel_affinity:v1"
+	channelAffinityLastChannelNamespace     = "new-api:channel_affinity_last:v1"
 	channelAffinityUsageCacheStatsNamespace = "new-api:channel_affinity_usage_cache_stats:v1"
 )
 
 var (
 	channelAffinityCacheOnce sync.Once
 	channelAffinityCache     *cachex.HybridCache[int]
+
+	channelAffinityLastChannelCacheOnce sync.Once
+	channelAffinityLastChannelCache     *cachex.HybridCache[int]
 
 	channelAffinityUsageCacheStatsOnce  sync.Once
 	channelAffinityUsageCacheStatsCache *cachex.HybridCache[ChannelAffinityUsageCacheCounters]
@@ -56,6 +61,9 @@ type channelAffinityMeta struct {
 	UsingGroup     string
 	ModelName      string
 	RequestPath    string
+	// LastChannelFallback marks a channel chosen for this token's previous
+	// requests rather than by a rule pin, so logs name the reason correctly.
+	LastChannelFallback bool
 }
 
 type ChannelAffinityStatsContext struct {
@@ -108,6 +116,134 @@ func getChannelAffinityCache() *cachex.HybridCache[int] {
 		})
 	})
 	return channelAffinityCache
+}
+
+// getLastChannelCache holds, per token and model, the channel that served the
+// previous request. It spans the requests a rule pin cannot cover: a body
+// without the rule's key, a key the client changed, and a pin lost to a
+// cancelled response or a restart. Its TTL is short so the weighted selection
+// still spreads new sessions.
+func getLastChannelCache() *cachex.HybridCache[int] {
+	channelAffinityLastChannelCacheOnce.Do(func() {
+		setting := operation_setting.GetChannelAffinitySetting()
+		capacity, ttlSeconds := defaultChannelAffinityLimits(setting)
+		channelAffinityLastChannelCache = cachex.NewHybridCache[int](cachex.HybridCacheConfig[int]{
+			Namespace: cachex.Namespace(channelAffinityLastChannelNamespace),
+			Redis:     common.RDB,
+			RedisEnabled: func() bool {
+				return common.RedisEnabled && common.RDB != nil
+			},
+			RedisCodec: cachex.IntCodec{},
+			Memory: func() *hot.HotCache[string, int] {
+				return hot.NewHotCache[string, int](hot.LRU, capacity).
+					WithTTL(time.Duration(ttlSeconds) * time.Second).
+					WithJanitor().
+					Build()
+			},
+		})
+	})
+	return channelAffinityLastChannelCache
+}
+
+func defaultChannelAffinityLimits(setting *operation_setting.ChannelAffinitySetting) (int, int) {
+	capacity := 100_000
+	ttlSeconds := 600
+	if setting == nil {
+		return capacity, ttlSeconds
+	}
+	if setting.MaxEntries > 0 {
+		capacity = setting.MaxEntries
+	}
+	if setting.LastChannelTTLSeconds > 0 {
+		ttlSeconds = setting.LastChannelTTLSeconds
+	}
+	return capacity, ttlSeconds
+}
+
+// buildLastChannelCacheKey names the entry the fallback reads and writes. The
+// token id is the coarsest key every request carries; the group and model keep
+// a token's codex and claude traffic, which no single channel serves alike,
+// apart.
+func buildLastChannelCacheKey(c *gin.Context, modelName string, usingGroup string) string {
+	if c == nil {
+		return ""
+	}
+	tokenID := c.GetInt(string(constant.ContextKeyTokenId))
+	modelName = strings.TrimSpace(modelName)
+	if tokenID <= 0 || modelName == "" {
+		return ""
+	}
+	return strconv.Itoa(tokenID) + ":" + strings.TrimSpace(usingGroup) + ":" + modelName
+}
+
+// RecordLastChannel remembers the channel that served this request, so the
+// token's next request lands where its cache was written even when no rule pin
+// applies. Only a model some rule covers is worth remembering: a model none
+// covers never reads the entry back.
+func RecordLastChannel(c *gin.Context, modelName string, channelID int) {
+	if c == nil || channelID <= 0 {
+		return
+	}
+	setting := operation_setting.GetChannelAffinitySetting()
+	if setting == nil || !setting.Enabled || setting.LastChannelTTLSeconds <= 0 {
+		return
+	}
+	if RequestPolicy(c).SessionMode == "off" {
+		return
+	}
+	if _, _, ok := getChannelAffinityContext(c); !ok {
+		return
+	}
+	if setting.SwitchOnSuccess {
+		if successChannelID := c.GetInt("channel_id"); successChannelID > 0 {
+			channelID = successChannelID
+		}
+	}
+	cacheKey := buildLastChannelCacheKey(c, modelName, common.GetContextKeyString(c, constant.ContextKeyUsingGroup))
+	if cacheKey == "" {
+		return
+	}
+	if err := getLastChannelCache().SetWithTTL(cacheKey, channelID, time.Duration(setting.LastChannelTTLSeconds)*time.Second); err != nil {
+		common.SysError(common.LogText("channel affinity last channel cache set failed: key=%s, err=%v", cacheKey, err))
+	}
+}
+
+// ClearLastChannel drops this request's fallback entry, for a channel that just
+// failed or no longer serves the model.
+func ClearLastChannel(c *gin.Context, modelName string) bool {
+	if c == nil {
+		return false
+	}
+	cacheKey := buildLastChannelCacheKey(c, modelName, common.GetContextKeyString(c, constant.ContextKeyUsingGroup))
+	if cacheKey == "" {
+		return false
+	}
+	deleted, err := getLastChannelCache().DeleteMany([]string{cacheKey})
+	if err != nil {
+		common.SysError(common.LogText("channel affinity last channel cache delete failed: key=%s, err=%v", cacheKey, err))
+		return false
+	}
+	return deleted[cacheKey]
+}
+
+func getPreferredLastChannel(c *gin.Context, modelName string, usingGroup string) (int, bool) {
+	setting := operation_setting.GetChannelAffinitySetting()
+	if setting == nil || !setting.Enabled || setting.LastChannelTTLSeconds <= 0 {
+		return 0, false
+	}
+	cacheKey := buildLastChannelCacheKey(c, modelName, usingGroup)
+	if cacheKey == "" {
+		return 0, false
+	}
+	channelID, found, err := getLastChannelCache().Get(cacheKey)
+	if err != nil {
+		common.SysError(common.LogText("channel affinity last channel cache get failed: key=%s, err=%v", cacheKey, err))
+		return 0, false
+	}
+	if !found || channelID <= 0 {
+		return 0, false
+	}
+	return channelID, true
 }
 
 func GetChannelAffinityCacheStats() ChannelAffinityCacheStats {
@@ -207,6 +343,17 @@ func ClearChannelAffinityCacheAll() int {
 	if len(keys) > 0 {
 		if _, err := cache.DeleteMany(keys); err != nil {
 			common.SysError(common.LogText("channel affinity cache delete many failed: err=%v", err))
+		}
+	}
+	lastChannelCache := getLastChannelCache()
+	lastChannelKeys, err := lastChannelCache.Keys()
+	if err != nil {
+		common.SysError(common.LogText("channel affinity last channel cache list keys failed: err=%v", err))
+		lastChannelKeys = nil
+	}
+	if len(lastChannelKeys) > 0 {
+		if _, err := lastChannelCache.DeleteMany(lastChannelKeys); err != nil {
+			common.SysError(common.LogText("channel affinity last channel cache delete many failed: err=%v", err))
 		}
 	}
 	return len(keys)
@@ -647,6 +794,19 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		if found {
 			return channelID, true
 		}
+		// The rule matched and carried a key, yet no pin exists: the session is
+		// new, the key changed, or a cancelled response never recorded one.
+		// Serving it on the channel that answered this token's previous request
+		// keeps its cache readable instead of re-writing the same prefix
+		// somewhere else.
+		if lastChannelID, ok := getPreferredLastChannel(c, modelName, usingGroup); ok {
+			if meta, ok := getChannelAffinityMeta(c); ok {
+				meta.LastChannelFallback = true
+				setChannelAffinityContext(c, meta)
+			}
+			state.AddEvent(PolicyEvent{Decision: PolicyDecision{Action: "select", Reason: "last_channel_fallback", Source: "last_channel"}})
+			return lastChannelID, true
+		}
 		return 0, false
 	}
 	return 0, false
@@ -713,8 +873,12 @@ func MarkChannelAffinityUsed(c *gin.Context, selectedGroup string, channelID int
 	c.Set(ginKeyChannelAffinitySkipRetry, meta.SkipRetry)
 	// Affinity consumes an attempt, but does not visit a normal priority tier.
 	c.Set(ginKeyChannelAffinityRetryOffset, 1)
+	reason := meta.RuleName
+	if meta.LastChannelFallback {
+		reason = "last_channel_fallback"
+	}
 	info := map[string]any{
-		"reason":         meta.RuleName,
+		"reason":         reason,
 		"rule_name":      meta.RuleName,
 		"using_group":    meta.UsingGroup,
 		"selected_group": selectedGroup,
