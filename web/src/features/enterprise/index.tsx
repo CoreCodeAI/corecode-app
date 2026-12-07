@@ -83,8 +83,8 @@ export function Enterprise() {
                   <img
                     src={enterpriseWecomQr}
                     alt={t('WeChat QR code')}
-                    width={323}
-                    height={313}
+                    width={400}
+                    height={400}
                     className='size-44 object-contain'
                   />
                 </div>
