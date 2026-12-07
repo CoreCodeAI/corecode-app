@@ -79,11 +79,16 @@ export function groupVendor(
   return best?.vendor ?? null
 }
 
+// A group that runs on a third-party caveat lane rather than a full-strength
+// pool lists after its vendor's pools whatever its ratio: AWS Quick injects its
+// own system prompt, so it can lose the cache the pools keep.
+const TRAILING_GROUPS = new Set(['Claude(AWS Quick)'])
+
 /**
  * Claude groups first, then each other vendor's groups together: the vendor
  * whose cheapest group is cheapest first. Within a vendor, groups priced by
  * the token come before those priced per call (images, video), each cheapest
- * first. Groups no vendor claims come last.
+ * first, and a trailing group after the rest. Groups no vendor claims come last.
  */
 export function orderGroups(
   groups: string[],
@@ -113,6 +118,7 @@ export function orderGroups(
       rank(a) - rank(b) ||
       (vendorOf(a) ?? '').localeCompare(vendorOf(b) ?? '') ||
       Number(tokenPriced(b)) - Number(tokenPriced(a)) ||
+      Number(TRAILING_GROUPS.has(a)) - Number(TRAILING_GROUPS.has(b)) ||
       ratio(a) - ratio(b)
   )
 }
