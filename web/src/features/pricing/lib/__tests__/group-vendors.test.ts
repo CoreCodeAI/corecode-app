@@ -99,6 +99,22 @@ describe('orderGroups', () => {
       orderGroups(['Open', 'Grok', 'GPT', 'CC'], vendors, (g) => ratios[g])
     ).toEqual(['CC', 'Open', 'GPT', 'Grok'])
   })
+
+  it("keeps a caveat group after its vendor's pools whatever its ratio", () => {
+    const vendors = new Map([
+      ['CC', { name: 'Anthropic', icon: 'Claude.Color' }],
+      ['Open', { name: 'Anthropic', icon: 'Claude.Color' }],
+      ['Claude(AWS Quick)', { name: 'Anthropic', icon: 'Claude.Color' }],
+    ])
+    const ratios: Record<string, number> = {
+      CC: 2.1,
+      Open: 2.25,
+      'Claude(AWS Quick)': 0.33,
+    }
+    expect(
+      orderGroups(['Claude(AWS Quick)', 'Open', 'CC'], vendors, (g) => ratios[g])
+    ).toEqual(['CC', 'Open', 'Claude(AWS Quick)'])
+  })
 })
 
 describe('orderGroups by vendor', () => {
