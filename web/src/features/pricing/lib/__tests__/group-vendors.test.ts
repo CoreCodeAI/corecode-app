@@ -112,7 +112,11 @@ describe('orderGroups', () => {
       'Claude(AWS Quick)': 0.33,
     }
     expect(
-      orderGroups(['Claude(AWS Quick)', 'Open', 'CC'], vendors, (g) => ratios[g])
+      orderGroups(
+        ['Claude(AWS Quick)', 'Open', 'CC'],
+        vendors,
+        (g) => ratios[g]
+      )
     ).toEqual(['CC', 'Open', 'Claude(AWS Quick)'])
   })
 })
