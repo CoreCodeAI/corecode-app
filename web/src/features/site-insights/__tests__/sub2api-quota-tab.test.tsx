@@ -28,6 +28,8 @@ import i18next from 'i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import en from '../../../i18n/locales/en.json'
+import { getPoolOutlook } from '../api'
+import { outlook } from '../components/__tests__/outlook-fixture'
 import { PoolTab } from '../components/sub2api-quota-tab'
 import {
   getSub2APIQuota,
@@ -35,12 +37,18 @@ import {
   type Sub2APIQuotaView,
 } from '../sub2api-quota'
 
+vi.mock('../api', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../api')>()
+  return { ...original, getPoolOutlook: vi.fn() }
+})
+
 vi.mock('../sub2api-quota', async (importOriginal) => {
   const original = await importOriginal<typeof import('../sub2api-quota')>()
   return { ...original, getSub2APIQuota: vi.fn() }
 })
 
 const quotaMock = vi.mocked(getSub2APIQuota)
+const outlookMock = vi.mocked(getPoolOutlook)
 const minutesAgo = (minutes: number) =>
   new Date(Date.now() - minutes * 60_000).toISOString()
 const minutesFromNow = (minutes: number) =>
@@ -52,6 +60,8 @@ beforeAll(() => {
 
 beforeEach(() => {
   quotaMock.mockReset()
+  outlookMock.mockReset()
+  outlookMock.mockResolvedValue(outlook({ configured: false }))
 })
 
 function account(
@@ -101,9 +111,10 @@ describe('PoolTab quota table', () => {
           collected_at: minutesAgo(1),
           accounts: [
             account({
+              id: 1,
               five_hour: { utilization: 0, resets_at: minutesFromNow(60) },
-              seven_day: null,
             }),
+            account({ id: 2, five_hour: null }),
           ],
         },
       })
@@ -114,6 +125,63 @@ describe('PoolTab quota table', () => {
     await waitFor(() => expect(table.getByText('0%')).toBeInTheDocument())
     expect(table.getByText('Unknown')).toBeInTheDocument()
     expect(table.queryByText('100%')).not.toBeInTheDocument()
+  })
+
+  it('shows a 7-day column only when an account reports a weekly window', async () => {
+    quotaMock.mockResolvedValue(view())
+    const first = renderPool()
+    let table = await tableReady()
+    expect(table.queryByText('7-day window')).not.toBeInTheDocument()
+    expect(screen.queryByText('7-day left')).not.toBeInTheDocument()
+    expect(
+      screen.queryByText('Quota that will expire unused')
+    ).not.toBeInTheDocument()
+    first.unmount()
+
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          accounts: [
+            account({
+              seven_day: { utilization: 12, resets_at: minutesFromNow(600) },
+            }),
+          ],
+        },
+      })
+    )
+    renderPool()
+    table = await tableReady()
+    expect(table.getByText('7-day window')).toBeInTheDocument()
+    expect(
+      screen.getByText('Quota that will expire unused')
+    ).toBeInTheDocument()
+  })
+
+  it('shows what each account used and Sub2API’s estimate of the window', async () => {
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          missing: [],
+          accounts: [
+            account({
+              five_hour: {
+                utilization: 40,
+                resets_at: minutesFromNow(90),
+                cost: 10,
+              },
+            }),
+          ],
+        },
+      })
+    )
+    renderPool()
+
+    const table = await tableReady()
+    expect(table.getByText(/\$10\.00 used/)).toBeInTheDocument()
+    expect(table.getByText('$15.00 left of $25.00')).toBeInTheDocument()
+    expect(table.getByText(/Sub2API estimate/)).toBeInTheDocument()
   })
 
   it('marks an absent sample timestamp and an unknown reset time as old', async () => {
@@ -380,5 +448,27 @@ describe('PoolTab management and refresh', () => {
     table = await tableReady()
     await waitFor(() => expect(table.getByText('20%')).toBeInTheDocument())
     expect(quotaMock).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('PoolTab supply and demand', () => {
+  it('shows the forecast built from Sub2API, never the retired engine’s', async () => {
+    quotaMock.mockResolvedValue(view())
+    outlookMock.mockResolvedValue(
+      outlook({ source: 'sub2api', week_limited: false })
+    )
+    renderPool()
+
+    expect(await screen.findByText('Supply and demand')).toBeInTheDocument()
+    expect(screen.getByText('Quota left')).toBeInTheDocument()
+  })
+
+  it('shows nothing from an outlook the engine built', async () => {
+    quotaMock.mockResolvedValue(view())
+    outlookMock.mockResolvedValue(outlook())
+    renderPool()
+
+    await tableReady()
+    expect(screen.queryByText('Supply and demand')).not.toBeInTheDocument()
   })
 })
