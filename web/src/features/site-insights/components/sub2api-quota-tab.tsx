@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
 
+import { getPoolOutlook } from '../api'
 import { useInsightsFormat } from '../lib'
 import {
   accountName,
@@ -37,6 +38,7 @@ import {
   weeklyUnused,
   windowLeft,
   type AccountSort,
+  type CapacitySource,
   type PoolSummary,
   type ResetRow,
   type UnusedRow,
@@ -54,6 +56,8 @@ import {
   type Sub2APIQuotaWindow,
   type Sub2APISnapshot,
 } from '../sub2api-quota'
+import { ForecastPanel } from './pool-forecast'
+import { RemainingPanel } from './pool-remaining'
 import {
   BarSeries,
   Meter,
@@ -168,6 +172,11 @@ function WindowCell(props: {
     account.read_failed === true || isWindowOld(window, account.sampled_at, now)
   const reset = parseInstant(window.resets_at)
   const left = props.dollars ? windowLeft(window, now) : null
+  const sourceLabel = (source: CapacitySource) => {
+    if (source === 'window') return t('measured')
+    if (source === 'earlier') return t('last window')
+    return t('Sub2API estimate')
+  }
   let tone: Tone = 'default'
   if (window.utilization >= 90) tone = 'danger'
   else if (window.utilization >= 70) tone = 'warning'
@@ -175,6 +184,12 @@ function WindowCell(props: {
     <div className='grid min-w-28 gap-0.5'>
       <span className={cn('tabular-nums', old && 'text-muted-foreground')}>
         {fmt.pct(window.utilization / 100)}
+        {props.dollars && window.cost != null ? (
+          <span className='text-muted-foreground'>
+            {' · '}
+            {t('{{amount}} used', { amount: fmt.usd(window.cost) })}
+          </span>
+        ) : null}
       </span>
       <Meter
         value={window.utilization}
@@ -188,9 +203,10 @@ function WindowCell(props: {
             left: fmt.usd(left.left),
             capacity: fmt.usd(left.capacity),
           })}
-          {window.capacity_source === 'earlier' ? (
-            <span className='text-muted-foreground'> · {t('last window')}</span>
-          ) : null}
+          <span className='text-muted-foreground'>
+            {' · '}
+            {sourceLabel(left.source)}
+          </span>
         </span>
       ) : null}
       <span className='text-muted-foreground text-xs'>
@@ -307,6 +323,14 @@ function usePoolVerdict(summary: PoolSummary, now: number) {
       )
     )
   }
+  if (summary.estimated > 0) {
+    points.push(
+      t(
+        '{{count}} accounts are sized by Sub2API’s estimate, the window’s cost over its whole reading; use outside Sub2API makes it read small.',
+        { count: summary.estimated }
+      )
+    )
+  }
   if (summary.nextReset !== null) {
     points.push(
       t('Next reset {{time}} on {{name}} gives back {{amount}}.', {
@@ -393,21 +417,26 @@ function SummaryCards(props: {
         'Cost Sub2API logged per hour over the open hour and the two before it.'
       ),
     },
-    {
-      label: t('7-day left'),
-      value: summary.weekSized > 0 ? fmt.usd(summary.weekLeft) : '-',
-      missing: missing || summary.weekSized === 0,
-      hint:
-        summary.weekMeasured === 0
-          ? t('No 7-day reading')
-          : t('{{sized}} of {{measured}} accounts sized', {
-              sized: summary.weekSized,
-              measured: summary.weekMeasured,
-            }),
-      help: t(
-        'Logged cost the seven-day windows still hold, sized the same way as the five-hour windows.'
-      ),
-    },
+    // Only when an account reports a weekly window: these accounts have none.
+    ...(summary.weekMeasured === 0
+      ? []
+      : [
+          {
+            label: t('7-day left'),
+            value: summary.weekSized > 0 ? fmt.usd(summary.weekLeft) : '-',
+            missing: missing || summary.weekSized === 0,
+            hint:
+              summary.weekMeasured === 0
+                ? t('No 7-day reading')
+                : t('{{sized}} of {{measured}} accounts sized', {
+                    sized: summary.weekSized,
+                    measured: summary.weekMeasured,
+                  }),
+            help: t(
+              'Logged cost the seven-day windows still hold, sized the same way as the five-hour windows.'
+            ),
+          },
+        ]),
     {
       label: t('Today'),
       value: summary.today ? fmt.usd(summary.today.cost) : '-',
@@ -747,7 +776,7 @@ function AccountsPanel(props: {
       .map((id) => groups.get(id) ?? `#${id}`)
       .join(' · ')
 
-  const columns: Column<Sub2APIQuotaAccount>[] = [
+  const allColumns: Column<Sub2APIQuotaAccount>[] = [
     {
       key: 'name',
       label: t('Account'),
@@ -876,6 +905,12 @@ function AccountsPanel(props: {
     },
   ]
 
+  // A weekly column only when an account reports a weekly window.
+  const weekRead = accounts.some((account) => account.seven_day)
+  const columns = allColumns.filter(
+    (column) => weekRead || column.key !== 'week'
+  )
+
   return (
     <Panel
       title={t('Pool accounts')}
@@ -911,15 +946,19 @@ function AccountsPanel(props: {
                   dollars
                 />
               </div>
-              <div className='grid gap-0.5'>
-                <span className='text-muted-foreground'>{t('7-day used')}</span>
-                <WindowCell
-                  window={account.seven_day}
-                  account={account}
-                  now={props.now}
-                  dollars
-                />
-              </div>
+              {weekRead ? (
+                <div className='grid gap-0.5'>
+                  <span className='text-muted-foreground'>
+                    {t('7-day used')}
+                  </span>
+                  <WindowCell
+                    window={account.seven_day}
+                    account={account}
+                    now={props.now}
+                    dollars
+                  />
+                </div>
+              ) : null}
             </div>
             <div className='grid grid-cols-2 gap-3 text-xs'>
               <div className='grid gap-0.5'>
@@ -985,6 +1024,10 @@ function PoolSnapshot(props: {
   const stats = !missing.includes('stats')
   const summary = poolSummary(snapshot.accounts, snapshot.hours, platform, now)
   const verdict = usePoolVerdict(summary, now)
+  // Weekly figures only when an account reports a weekly window.
+  const weekRead = snapshot.accounts.some(
+    (account) => account.platform === platform && account.seven_day
+  )
 
   return (
     <div className='grid gap-4'>
@@ -1033,25 +1076,88 @@ function PoolSnapshot(props: {
         stats={stats}
       />
       <AccountsPanel snapshot={snapshot} platform={platform} now={now} />
+      {platform === 'anthropic' ? <PoolOutlookPanels /> : null}
       {stats ? (
         <HourlyPanel snapshot={snapshot} platform={platform} now={now} />
       ) : null}
-      <div className='grid gap-4 lg:grid-cols-2'>
+      {weekRead ? (
+        <div className='grid gap-4 lg:grid-cols-2'>
+          <ResetsPanel
+            accounts={snapshot.accounts}
+            platform={platform}
+            now={now}
+          />
+          <UnusedPanel
+            accounts={snapshot.accounts}
+            platform={platform}
+            now={now}
+          />
+        </div>
+      ) : (
         <ResetsPanel
           accounts={snapshot.accounts}
           platform={platform}
           now={now}
         />
-        <UnusedPanel
-          accounts={snapshot.accounts}
-          platform={platform}
-          now={now}
-        />
-      </div>
+      )}
       {stats ? (
         <DailyPanel accounts={snapshot.accounts} platform={platform} />
       ) : null}
     </div>
+  )
+}
+
+/**
+ * The Claude pool run forward: what it can spend in the next 5 hours, 24
+ * hours and 7 days, and whether that meets each demand forecast, with the
+ * accounts to add. The server builds it from the same Sub2API snapshot.
+ */
+function PoolOutlookPanels() {
+  const { t } = useTranslation()
+  const query = useQuery({
+    queryKey: ['site-insights', 'pool-outlook'],
+    queryFn: getPoolOutlook,
+    refetchInterval: SUB2API_QUOTA_REFRESH_MS,
+    staleTime: SUB2API_QUOTA_REFRESH_MS,
+    meta: { errorToast: false },
+  })
+  const outlook = query.data
+  if (query.isPending) {
+    return <Skeleton className='h-48 w-full rounded-xl' />
+  }
+  // A server before this release reads the retired engine: nothing to show.
+  if (!outlook || !outlook.configured || outlook.source !== 'sub2api') {
+    return query.isError ? (
+      <Panel
+        title={t('Supply and demand')}
+        error={t('The pool’s quota ahead could not be read: {{error}}', {
+          error:
+            query.error instanceof Error
+              ? query.error.message
+              : String(query.error),
+        })}
+      >
+        {null}
+      </Panel>
+    ) : null
+  }
+  if (outlook.error) {
+    return (
+      <Panel
+        title={t('Supply and demand')}
+        error={t('The pool’s quota ahead could not be read: {{error}}', {
+          error: outlook.error,
+        })}
+      >
+        {null}
+      </Panel>
+    )
+  }
+  return (
+    <>
+      <RemainingPanel outlook={outlook} hideResets />
+      <ForecastPanel outlook={outlook} />
+    </>
   )
 }
 

@@ -29,18 +29,49 @@ const HOUR_MS = 3_600_000
 /** The spend rate reads the open hour and the two before it. */
 export const RATE_HOURS = 3
 
-/** What a window still holds in logged cost, once its capacity is measured. */
+/** Where a window's size comes from. */
+export type CapacitySource = 'window' | 'earlier' | 'estimate'
+
+/**
+ * What a whole window holds in logged cost: the size measured from the
+ * utilization added in this window or the last, else the estimate Sub2API's
+ * console shows, the window's cost over its whole reading. The estimate counts
+ * use outside Sub2API as none, so it reads small when there was some.
+ */
+export function windowCapacity(
+  window: Sub2APIQuotaWindow | null | undefined
+): { capacity: number; source: CapacitySource } | null {
+  if (!window) return null
+  if (window.capacity_usd != null && window.capacity_usd > 0) {
+    return {
+      capacity: window.capacity_usd,
+      source: window.capacity_source ?? 'window',
+    }
+  }
+  if (window.cost != null && window.cost > 0 && window.utilization > 0) {
+    return {
+      capacity: (window.cost * 100) / window.utilization,
+      source: 'estimate',
+    }
+  }
+  return null
+}
+
+/** What a window still holds in logged cost, once its size is known. */
 export function windowLeft(
   window: Sub2APIQuotaWindow | null | undefined,
   now: number
-): { left: number; capacity: number } | null {
-  if (!window || window.capacity_usd == null) return null
-  const capacity = window.capacity_usd
+): { left: number; capacity: number; source: CapacitySource } | null {
+  const sized = windowCapacity(window)
+  if (!window || !sized) return null
+  const { capacity, source } = sized
   const reset = parseInstant(window.resets_at)
   // A reading from before its reset: the window has refilled since.
-  if (reset !== null && reset <= now) return { left: capacity, capacity }
+  if (reset !== null && reset <= now) {
+    return { left: capacity, capacity, source }
+  }
   const left = (capacity * Math.max(0, 100 - window.utilization)) / 100
-  return { left, capacity }
+  return { left, capacity, source }
 }
 
 export type PoolSummary = {
@@ -56,6 +87,8 @@ export type PoolSummary = {
   left: number
   capacity: number
   sized: number
+  /** Of the sized accounts, those sized by Sub2API's estimate alone. */
+  estimated: number
   weekLeft: number
   weekCapacity: number
   weekSized: number
@@ -117,6 +150,7 @@ export function poolSummary(
     left: 0,
     capacity: 0,
     sized: 0,
+    estimated: 0,
     weekLeft: 0,
     weekCapacity: 0,
     weekSized: 0,
@@ -148,6 +182,7 @@ export function poolSummary(
         summary.left += left.left
         summary.capacity += left.capacity
         summary.sized += 1
+        if (left.source === 'estimate') summary.estimated += 1
         const reset = parseInstant(five.resets_at)
         const regain = left.capacity - left.left
         if (

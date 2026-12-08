@@ -67,7 +67,7 @@ describe('windowLeft', () => {
       { utilization: 25, resets_at: at(NOW + HOUR), capacity_usd: 80 },
       NOW
     )
-    expect(left).toEqual({ left: 60, capacity: 80 })
+    expect(left).toEqual({ left: 60, capacity: 80, source: 'window' })
   })
 
   it('counts a window past its reset as refilled', () => {
@@ -76,7 +76,21 @@ describe('windowLeft', () => {
         { utilization: 100, resets_at: at(NOW - 1), capacity_usd: 80 },
         NOW
       )
-    ).toEqual({ left: 80, capacity: 80 })
+    ).toEqual({ left: 80, capacity: 80, source: 'window' })
+  })
+
+  it('falls back to Sub2API’s estimate, the cost over the whole reading', () => {
+    expect(
+      windowLeft(
+        {
+          utilization: 40,
+          resets_at: at(NOW + HOUR),
+          cost: 10,
+          capacity_usd: undefined,
+        },
+        NOW
+      )
+    ).toEqual({ left: 15, capacity: 25, source: 'estimate' })
   })
 
   it('has no dollars without a measured capacity', () => {

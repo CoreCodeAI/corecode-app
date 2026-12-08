@@ -441,6 +441,16 @@ export type EngineOutlook = {
   observed_at_ms: number
   counted: number
   unknown: number
+  /** 'sub2api' when the accounts are Sub2API's; absent for the engine's. */
+  source?: 'sub2api'
+  /** Counted accounts without a size of their own, given the median one's. */
+  assumed?: number
+  /**
+   * False when no account has a weekly window, so the 5-hour windows alone
+   * bound the supply and the week figures are not limits. Absent from a
+   * server before it, which read the engine's weekly accounts.
+   */
+  week_limited?: boolean
   week_capacity_usd: number
   five_hour_capacity_usd: number
   /** What the weekly resets bring back per hour. */

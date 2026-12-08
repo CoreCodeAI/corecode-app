@@ -58,6 +58,14 @@ type EngineOutlook struct {
 	// could serve but lack one of them and add no supply.
 	Counted int `json:"counted"`
 	Unknown int `json:"unknown"`
+	// Source is "sub2api" when the accounts are Sub2API's, empty for the
+	// engine's. Assumed counts the counted accounts without a size of their
+	// own, given the median of those with one.
+	Source  string `json:"source,omitempty"`
+	Assumed int    `json:"assumed,omitempty"`
+	// WeekLimited is false when no account has a weekly window: the 5-hour
+	// windows alone bound the supply, and the week figures are not limits.
+	WeekLimited bool `json:"week_limited"`
 	// WeekCapacityUSD and FiveHourCapacityUSD are the counted accounts' full
 	// windows up to their budget lines.
 	WeekCapacityUSD     float64 `json:"week_capacity_usd"`
@@ -631,8 +639,17 @@ func poolOutlook(pool EnginePool, channel string, nowMS int64, demand outlookDem
 		return nil
 	}
 	demand.burn = accounts.burn
+	outlook := projectPool(accounts, nowMS, demand, outlookPlans(pool, channel))
+	outlook.Channel = channel
+	outlook.WeekLimited = true
+	return outlook
+}
+
+// projectPool runs the accounts forward under each demand model at
+// demand.burn, and sizes the additions each plan calls for.
+func projectPool(accounts outlookPool, nowMS int64, demand outlookDemand, plans []outlookPlan) *EngineOutlook {
 	outlook := EngineOutlook{
-		Configured: true, Channel: channel, ObservedAt: nowMS,
+		Configured: true, ObservedAt: nowMS,
 		Counted: accounts.counted, Unknown: accounts.unknown,
 		WeekCapacityUSD: accounts.weekCapacity, FiveHourCapacityUSD: accounts.fiveCapacity,
 		SustainableUSDPerHour: accounts.weekCapacity / outlookWeek.Hours(),
@@ -647,7 +664,6 @@ func poolOutlook(pool EnginePool, channel string, nowMS int64, demand outlookDem
 		BandForecasts:         demand.profile.origins,
 		HistoryHours:          demand.historyHours(),
 	}
-	plans := outlookPlans(pool, channel)
 	for _, spec := range demand.models(nowMS) {
 		row := EngineOutlookModel{ID: spec.id, Windows: []EngineOutlookWindow{}, Additions: []EngineOutlookAddition{}}
 		if spec.rate == nil {
@@ -735,6 +751,9 @@ type outlookPlan struct {
 	weekUSD    float64
 	fiveUSD    float64
 	measured   int
+	// weekless is an account without a weekly window: weekUSD is what its
+	// 5-hour windows serve in a week, and it never binds the account.
+	weekless bool
 }
 
 // outlookPlans are runwayAddPlans that have a measured account in the
@@ -798,6 +817,9 @@ func (plan outlookPlan) size(accounts []outlookAccount, nowMS int64, rate func(m
 	added := outlookAccount{
 		week: plan.weekUSD, weekFull: plan.weekUSD,
 		five: plan.fiveUSD, fiveFull: plan.fiveUSD, fiveLimited: plan.fiveUSD > 0,
+	}
+	if plan.weekless {
+		added.week, added.weekFull = sub2APIWeekFor(plan.fiveUSD), sub2APIWeekFor(plan.fiveUSD)
 	}
 	covers := func(count int) bool {
 		grown := slices.Clone(accounts)
@@ -867,6 +889,9 @@ func readPoolOutlook() EngineOutlook {
 	empty := EngineOutlook{
 		Channel: "claude", Remaining: []EngineOutlookRemaining{}, Resets: []EngineOutlookReset{},
 		SampleHours: []float64{}, Models: []EngineOutlookModel{},
+	}
+	if sub2APIQuotaCredential() != "" {
+		return readSub2APIPoolOutlook(empty)
 	}
 	pool := FetchEnginePool()
 	empty.Configured, empty.ObservedAt = pool.Configured, pool.ObservedAt
