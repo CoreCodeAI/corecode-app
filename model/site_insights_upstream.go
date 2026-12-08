@@ -26,16 +26,19 @@ import (
 // they failed on to a count. Quota is what customers were charged, staff left
 // out. TTFT, Latency, Reasons and RescuedFrom are JSON.
 type InsightChannelHour struct {
-	HourStart        int64  `gorm:"primaryKey;autoIncrement:false"`
-	ChannelId        int    `gorm:"primaryKey;autoIncrement:false"`
-	ModelName        string `gorm:"primaryKey;type:varchar(191)"`
-	Requests         int64  `gorm:"not null;default:0"`
-	Errors           int64  `gorm:"not null;default:0"`
-	Rescued          int64  `gorm:"not null;default:0"`
-	Quota            int64  `gorm:"not null;default:0"`
-	PromptTokens     int64  `gorm:"not null;default:0"`
-	CacheRead        int64  `gorm:"not null;default:0"`
-	CacheWrite       int64  `gorm:"not null;default:0"`
+	HourStart    int64  `gorm:"primaryKey;autoIncrement:false"`
+	ChannelId    int    `gorm:"primaryKey;autoIncrement:false"`
+	ModelName    string `gorm:"primaryKey;type:varchar(191)"`
+	Requests     int64  `gorm:"not null;default:0"`
+	Errors       int64  `gorm:"not null;default:0"`
+	Rescued      int64  `gorm:"not null;default:0"`
+	Quota        int64  `gorm:"not null;default:0"`
+	PromptTokens int64  `gorm:"not null;default:0"`
+	CacheRead    int64  `gorm:"not null;default:0"`
+	CacheWrite   int64  `gorm:"not null;default:0"`
+	// InputTokens is the served requests' input: each log's uncached prompt
+	// plus its cache reads and writes (logInputTokens). A version-7 hour reads 0.
+	InputTokens      int64  `gorm:"not null;default:0"`
 	CompletionTokens int64  `gorm:"not null;default:0"`
 	TTFT             string `gorm:"column:ttft;type:text"`
 	Latency          string `gorm:"type:text"`
@@ -120,6 +123,9 @@ func (c *insightChannel) addConsumption(log insightLog, other logOtherFields, cu
 	c.row.PromptTokens += int64(log.PromptTokens)
 	c.row.CacheRead += other.CacheTokens
 	c.row.CacheWrite += other.CacheCreationTokens
+	if !other.IsTask {
+		c.row.InputTokens += logInputTokens(log, other)
+	}
 	c.row.CompletionTokens += int64(log.CompletionTokens)
 	if !other.IsTask {
 		c.latency.add(int64(log.UseTime))
@@ -444,17 +450,22 @@ type UpstreamChannel struct {
 	// counter that had none before the range. The days before it carry
 	// revenue with no cost, so the channel's margin is overstated; 0 means the
 	// cost covers the whole range.
-	CostSince        int64        `json:"cost_since,omitempty"`
-	MonthlyFeeUSD    float64      `json:"monthly_fee_usd"`
-	LatestCostAt     int64        `json:"latest_cost_at"`
-	LatestRevenueAt  int64        `json:"latest_revenue_at"`
-	UpstreamGroup    string       `json:"upstream_group"`
-	UpstreamRatio    float64      `json:"upstream_group_ratio"`
-	TTFTP50          int64        `json:"ttft_p50_ms"`
-	TTFTP95          int64        `json:"ttft_p95_ms"`
-	LatencyP50       int64        `json:"latency_p50_s"`
-	PromptTokens     int64        `json:"prompt_tokens"`
-	CacheRead        int64        `json:"cache_read_tokens"`
+	CostSince       int64   `json:"cost_since,omitempty"`
+	MonthlyFeeUSD   float64 `json:"monthly_fee_usd"`
+	LatestCostAt    int64   `json:"latest_cost_at"`
+	LatestRevenueAt int64   `json:"latest_revenue_at"`
+	UpstreamGroup   string  `json:"upstream_group"`
+	UpstreamRatio   float64 `json:"upstream_group_ratio"`
+	TTFTP50         int64   `json:"ttft_p50_ms"`
+	TTFTP95         int64   `json:"ttft_p95_ms"`
+	LatencyP50      int64   `json:"latency_p50_s"`
+	PromptTokens    int64   `json:"prompt_tokens"`
+	CacheRead       int64   `json:"cache_read_tokens"`
+	// CacheInput and CacheHit are the input and cache-read tokens over the
+	// range's current hours only, replayed log by log, so CacheHit/CacheInput
+	// is the channel's input-weighted cache rate; stale hours are left out.
+	CacheInput       int64        `json:"cache_input_tokens"`
+	CacheHit         int64        `json:"cache_hit_tokens"`
 	CompletionTokens int64        `json:"completion_tokens"`
 	Reasons          []NamedCount `json:"reasons"`
 	Balance          float64      `json:"balance"`
@@ -540,12 +551,15 @@ type UpstreamRescue struct {
 // hour and channel with traffic or cost, for a range up to
 // insightsHourlySpan.
 type UpstreamInsights struct {
-	Channels  []UpstreamChannel `json:"channels"`
-	Models    []UpstreamModel   `json:"models"`
-	Daily     []UpstreamDay     `json:"daily"`
-	Hourly    []UpstreamHour    `json:"hourly,omitempty"`
-	Rescues   []UpstreamRescue  `json:"rescues"`
-	Truncated bool              `json:"truncated"`
+	Channels []UpstreamChannel `json:"channels"`
+	Models   []UpstreamModel   `json:"models"`
+	Daily    []UpstreamDay     `json:"daily"`
+	Hourly   []UpstreamHour    `json:"hourly,omitempty"`
+	Rescues  []UpstreamRescue  `json:"rescues"`
+	// CacheGroups is each billing group's input-weighted cache rate, by
+	// channel, customers only, over the range's current hours.
+	CacheGroups []UpstreamCacheGroup `json:"cache_groups"`
+	Truncated   bool                 `json:"truncated"`
 	// StaleHours counts the range's hours still stored under an older rollup
 	// version, until they are rebuilt; omitted when none.
 	StaleHours int `json:"stale_hours"`
@@ -588,6 +602,8 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 		latency      histogram
 		prompt       int64
 		cacheRead    int64
+		cacheInput   int64
+		cacheHit     int64
 		completion   int64
 		reasons      map[string]int64
 		rescuedFrom  map[string]int64
@@ -624,7 +640,7 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 		}
 		return entry
 	}
-	result := &UpstreamInsights{StaleHours: stale}
+	result := &UpstreamInsights{StaleHours: stale, CacheGroups: upstreamCacheGroups(hours)}
 	for _, hour := range hours {
 		result.Truncated = result.Truncated || hour.summary.Truncated
 		day := r.DayStart(hour.start)
@@ -653,6 +669,10 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 				b.quotaRevenue += row.Quota
 				b.prompt += row.PromptTokens
 				b.cacheRead += row.CacheRead
+				if !hour.stale {
+					b.cacheInput += row.InputTokens
+					b.cacheHit += row.CacheRead
+				}
 				b.completion += row.CompletionTokens
 				b.ttft.merge(channel.ttft)
 				b.latency.merge(channel.latency)
@@ -900,6 +920,8 @@ func upstreamInsightsFromHours(r InsightsRange, hours []*insightHour, stale int)
 			LatencyP50:       total.latency.percentile(0.5),
 			PromptTokens:     total.prompt,
 			CacheRead:        total.cacheRead,
+			CacheInput:       total.cacheInput,
+			CacheHit:         total.cacheHit,
 			CompletionTokens: total.completion,
 			Reasons:          topNamedCounts(total.reasons, 5),
 			Balance:          channel.Balance * creditPrice,

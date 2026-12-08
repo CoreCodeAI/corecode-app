@@ -61,13 +61,17 @@ import (
 // only the hours stored at version 7 and counts the rest in stale_hours. 7
 // also splits the requests no channel could take by group, model and user
 // (insightSummary.NoChannel); a version-6 hour has the category's count only.
+// 8 replays each log's input tokens, its uncached prompt by its own billing
+// rule (uncachedPrompt) plus its cache reads and writes, into each group by
+// channel (insightGroupUse.Cache) and each channel (InputTokens), so a cache
+// rate is no longer guessed from summed prompt tokens.
 // insightHourCategories is the first version that keeps an hour's failed
 // requests by category (insightSummary.Categories). An older hour's categories
 // are unknown, so its service failure counts are absent.
 const insightHourCategories = 5
 
 const (
-	insightHourVersion   = 7
+	insightHourVersion   = 8
 	insightHourLookahead = 2 * 3600
 	insightHourMargin    = 5
 	insightHourSettle    = 10 * 60
@@ -221,6 +225,9 @@ type vendorFailures struct {
 type insightGroupUse struct {
 	Requests int64 `json:"requests"`
 	Quota    int64 `json:"quota"`
+	// Cache is the group's served requests' input and cache tokens by the
+	// channel that served them (insightCacheUse); a version-7 hour has none.
+	Cache map[int]*insightCacheUse `json:"cache,omitempty"`
 }
 
 // vendorCapacity is one vendor's capacity figures in an hour.
@@ -617,6 +624,9 @@ func computeInsightHour(start int64, scope insightHourScope) (*insightHour, erro
 			continue
 		}
 		channel.addConsumption(log, other, customer)
+		if customer && log.Group != "" && !other.IsTask {
+			hour.groupOf(log.Group).addCache(log.ChannelId, log, other)
+		}
 		hour.addQuota(log, other, int64(log.Quota), scope)
 		client := other.AdminInfo.Client
 		if client == "" {

@@ -10352,7 +10352,12 @@
     "Video generation timed out before a result was delivered. Please try again.": "Video generation timed out before a result was delivered. Please try again.",
     "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.": "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.",
     "Video generation failed. Please try again or contact support.": "Video generation failed. Please try again or contact support.",
-    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again."
+    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again.",
+    "Weighted cache rate by group": "Weighted cache rate by group",
+    "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.": "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.",
+    "No group has replayed cache figures in this range yet.": "No group has replayed cache figures in this range yet.",
+    "Cache writes": "Cache writes",
+    "Weighted cache rate": "Weighted cache rate"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

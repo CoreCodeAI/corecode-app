@@ -1417,7 +1417,7 @@ func TestInsightHourTaskMoney(t *testing.T) {
 	groupsOf := func(h *insightHour) map[string]insightGroupUse {
 		groups := map[string]insightGroupUse{}
 		for name, g := range h.summary.Groups {
-			groups[name] = insightGroupUse{g.Requests, g.Quota / int64(dollar)}
+			groups[name] = insightGroupUse{Requests: g.Requests, Quota: g.Quota / int64(dollar)}
 		}
 		return groups
 	}
@@ -1437,7 +1437,7 @@ func TestInsightHourTaskMoney(t *testing.T) {
 			bob.Id:   {1, 6, 0, 0},
 			carol.Id: {1, 4, 0, 4},
 		}, usersOf(first), "a plan-paid task is the plan's; a deleted given plan is still a gift")
-		assert.Equal(t, map[string]insightGroupUse{"media": {2, 16}, "vip": {1, 4}, "default": {1, 2}}, groupsOf(first))
+		assert.Equal(t, map[string]insightGroupUse{"media": {Requests: 2, Quota: 16}, "vip": {Requests: 1, Quota: 4}, "default": {Requests: 1, Quota: 2}}, groupsOf(first))
 		assert.Equal(t, map[int]int64{5: 6, 6: 4}, plansOf(first))
 
 		assert.EqualValues(t, 2, second.summary.Requests, "a settlement or refund is no request")
@@ -1447,7 +1447,7 @@ func TestInsightHourTaskMoney(t *testing.T) {
 			bob.Id:   {0, 1, 0, 0},
 			carol.Id: {1, 2, 0, 2},
 		}, usersOf(second), "alice's $10 refund outweighs her $3 and is kept whole")
-		assert.Equal(t, map[string]insightGroupUse{"media": {0, -9}, "vip": {1, 2}, "default": {1, 3}}, groupsOf(second))
+		assert.Equal(t, map[string]insightGroupUse{"media": {Requests: 0, Quota: -9}, "vip": {Requests: 1, Quota: 2}, "default": {Requests: 1, Quota: 3}}, groupsOf(second))
 		assert.Equal(t, map[int]int64{5: 1, 6: 2}, plansOf(second))
 		assert.Equal(t, 1, second.summary.Peak, "a settlement or refund holds no slot")
 	}
