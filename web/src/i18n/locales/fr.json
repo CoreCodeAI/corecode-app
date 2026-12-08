@@ -10347,7 +10347,14 @@
     "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.": "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.",
     "No group has replayed cache figures in this range yet.": "No group has replayed cache figures in this range yet.",
     "Cache writes": "Cache writes",
-    "Weighted cache rate": "Weighted cache rate"
+    "Weighted cache rate": "Weighted cache rate",
+    "Add your dedicated account manager for more discount offers!": "Ajoutez votre gestionnaire de compte dédié pour recevoir plus d'offres !",
+    "Account manager WeChat QR code": "QR code WeChat du gestionnaire de compte",
+    "You are also welcome to leave your WeChat ID so we can serve you better.": "Vous pouvez aussi laisser votre identifiant WeChat pour que nous puissions mieux vous servir.",
+    "WeChat ID": "Identifiant WeChat",
+    "Enter a valid WeChat ID": "Saisissez un identifiant WeChat valide",
+    "Thanks! Your account manager will add you soon.": "Merci ! Votre gestionnaire de compte vous ajoutera bientôt.",
+    "Failed to save your WeChat ID": "Impossible d'enregistrer votre identifiant WeChat"
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

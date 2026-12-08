@@ -26,6 +26,7 @@ func RegisterScheduledSystemTasks() {
 	service.RegisterSystemTaskHandler(topupWatchHandler{})
 	service.RegisterSystemTaskHandler(chainDepositHandler{})
 	service.RegisterSystemTaskHandler(siteInsightsDigestHandler{})
+	service.RegisterSystemTaskHandler(crmLeadSyncHandler{})
 }
 
 // topupWatchHandler runs the top-up watch (service/topup_watch.go) every ten
@@ -83,6 +84,28 @@ func (chainDepositHandler) Run(ctx context.Context, task *model.SystemTask, runn
 		return
 	}
 	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, nil, nil)
+}
+
+// crmLeadSyncHandler copies changed possible key accounts to the sales
+// team's Feishu Base (service/crm_lead_sync.go) every minute, so a lead who
+// just left a WeChat ID reaches the team while they are still online.
+type crmLeadSyncHandler struct{}
+
+func (crmLeadSyncHandler) Type() string { return model.SystemTaskTypeCrmLeadSync }
+
+func (crmLeadSyncHandler) Enabled() bool { return operation_setting.GetCrmLeadSetting().SyncReady() }
+
+func (crmLeadSyncHandler) Interval() time.Duration { return time.Minute }
+
+func (crmLeadSyncHandler) NewPayload() any { return nil }
+
+func (crmLeadSyncHandler) Run(ctx context.Context, task *model.SystemTask, runnerID string) {
+	result, err := service.RunCrmLeadSync(ctx)
+	if err != nil {
+		finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusFailed, result, err)
+		return
+	}
+	finishSystemTaskHandler(task, runnerID, model.SystemTaskStatusSucceeded, result, nil)
 }
 
 // siteInsightsDigestHandler posts the daily site insights digest

@@ -39,6 +39,14 @@ const LazyTermsConsentPrompt = lazy(() =>
   }))
 )
 
+// Loaded the same way: it shows the account-manager prompt to a possible key
+// account once.
+const LazyCrmPrompt = lazy(() =>
+  import('@/features/crm-prompt/components/crm-prompt').then((m) => ({
+    default: m.CrmPrompt,
+  }))
+)
+
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
@@ -62,6 +70,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
       <SignedInEffects />
       <Suspense fallback={null}>
         <LazyTermsConsentPrompt />
+        <LazyCrmPrompt />
       </Suspense>
       <SidebarProvider defaultOpen={defaultOpen} className='flex-col'>
         <SkipToMain />

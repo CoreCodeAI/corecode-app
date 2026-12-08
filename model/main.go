@@ -415,6 +415,7 @@ func migrateDB() error {
 		&UpstreamMeterRead{},
 		&UserAcquisition{},
 		&CampaignLink{},
+		&CrmLead{},
 	)
 	if err != nil {
 		return err

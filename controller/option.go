@@ -482,6 +482,12 @@ func UpdateOption(c *gin.Context) {
 			common.ApiError(c, err)
 			return
 		}
+	case "crm_lead_setting.topup_min_money":
+		err = operation_setting.ValidateCrmLeadOption("topup_min_money", option.Value.(string))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
 	case "claude_code_client_setting.min_version", "claude_code_client_setting.max_version":
 		err = operation_setting.ValidateClaudeCodeVersion(option.Value.(string))
 		if err != nil {

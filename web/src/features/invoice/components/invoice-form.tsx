@@ -43,6 +43,7 @@ import { Input } from '@/components/ui/input'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Separator } from '@/components/ui/separator'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { requestCrmPromptCheck } from '@/features/crm-prompt/check'
 import { submitPaymentForm } from '@/features/wallet/lib/payment'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatQuotaWithCurrency } from '@/lib/currency'
@@ -139,6 +140,8 @@ export function InvoiceForm(props: {
         ...submission,
         payment_method: paymentMethod,
       })
+      // The first application makes the customer a lead.
+      requestCrmPromptCheck()
       if (result.url && result.params) {
         submitPaymentForm(result.url, result.params)
         toast.success(

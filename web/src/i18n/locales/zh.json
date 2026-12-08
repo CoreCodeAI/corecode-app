@@ -10347,7 +10347,14 @@
     "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.": "每个计费分组内客户请求逐条累加的缓存读取 ÷ 输入 token。每条请求的输入 = 按其计费时记录的规则得到的未缓存 prompt + 缓存读取 + 缓存写入，因此输入多的请求权重更大。尚未重建的小时不计入。",
     "No group has replayed cache figures in this range yet.": "此范围内还没有分组的回放缓存数据。",
     "Cache writes": "缓存写入",
-    "Weighted cache rate": "加权缓存率"
+    "Weighted cache rate": "加权缓存率",
+    "Add your dedicated account manager for more discount offers!": "请添加您的专属客户经理，获得更多优惠通知！",
+    "Account manager WeChat QR code": "客户经理微信二维码",
+    "You are also welcome to leave your WeChat ID so we can serve you better.": "也欢迎填写您的微信号，方便我们更好的服务您。",
+    "WeChat ID": "微信号",
+    "Enter a valid WeChat ID": "请填写正确的微信号",
+    "Thanks! Your account manager will add you soon.": "已收到，客户经理会尽快添加您。",
+    "Failed to save your WeChat ID": "微信号保存失败"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

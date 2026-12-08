@@ -323,6 +323,7 @@ func completeOnlineTopUp(tradeNo string, provider string, actualPaymentMethod st
 	common.SysLog(common.LogText("Online top-up succeeded provider=%s trade_no=%s user_id=%d quota_to_add=%d money=%.2f", provider, topUp.TradeNo, topUp.UserId, quotaToAdd, topUp.Money))
 	RecordTopupLog(topUp.UserId, topUpCreditMessage("Online top-up succeeded, amount added: {{quota}}, payment amount: {{amount}}",
 		"Online top-up succeeded, amount added: {{quota}} including a bonus of {{bonus}}, payment amount: {{amount}}", quotaToAdd, topUp), callerIp, topUp.PaymentMethod, provider)
+	NoteCrmTopUp(topUp)
 	return false, nil
 }
 
@@ -499,6 +500,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 	var payMoney float64
 	var paymentMethod string
 	var bonusQuota int64
+	var completed *TopUp
 
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		topUp := &TopUp{}
@@ -542,6 +544,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 		payMoney = topUp.Money
 		paymentMethod = topUp.PaymentMethod
 		bonusQuota = topUp.BonusQuota
+		completed = topUp
 		return nil
 	})
 
@@ -553,6 +556,7 @@ func ManualCompleteTopUp(tradeNo string, callerIp string) error {
 	syncCreditUserQuotaCache(userId, quotaToAdd, common.LogText("manual topup"))
 	RecordTopupLog(userId, topUpCreditMessage("Administrator completed the order, amount added: {{quota}}, payment amount: {{amount}}",
 		"Administrator completed the order, amount added: {{quota}} including a bonus of {{bonus}}, payment amount: {{amount}}", quotaToAdd, &TopUp{Money: payMoney, BonusQuota: bonusQuota}), callerIp, paymentMethod, "admin")
+	NoteCrmTopUp(completed)
 	return nil
 }
 func RechargeCreem(referenceId string, customerEmail string, customerName string, callerIp string) (err error) {
