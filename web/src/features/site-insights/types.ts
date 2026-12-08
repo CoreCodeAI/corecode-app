@@ -264,29 +264,10 @@ export type EngineAccount = {
   subscription_state?: string
   /** When the subscription next renews; 0 or absent without a date. */
   subscription_period_end_ms?: number
-  /** Usable quota reset credits, one entry per credit; absent from an engine before them. */
-  reset_credits?: EngineResetCredit[]
   /** The account's size relative to the pool, by which quota_balanced scales its headroom; null while the engine does not know it, absent before the server's release. */
   capacity_weight?: number | null
   /** The account's manual weight, 1 to 100, 50 when none is set; quota_balanced scales its headroom by weight / 50. Absent before the server's release. */
   weight?: number
-}
-
-/**
- * One quota reset credit. A full Claude credit also clears the overall weekly
- * limit; a partial one clears the 5-hour and a model's weekly limit only. The
- * kind is empty when the provider does not say.
- */
-export type EngineResetCredit = {
-  expires_at_ms?: number | null
-  kind?: 'full' | 'partial' | ''
-}
-
-export type EngineResetResult = {
-  status: string
-  windows_reset: number
-  observation_pending: boolean
-  replayed: boolean
 }
 
 export type EngineGroup = {
@@ -558,43 +539,6 @@ export type EngineOutlookModel = {
 
 export const POOL_PROVIDERS = ['claude', 'codex', 'grok', 'gemini'] as const
 export type PoolProvider = (typeof POOL_PROVIDERS)[number]
-
-/**
- * One provider's use on both sides. quota is new-api's charge in quota
- * dollars, which customers pay ¥1 each for, so yuan; engine_usd is
- * gpt-load's spend at official prices, the unit the pool's capacity is in.
- */
-export type PoolUsage = {
-  provider: PoolProvider
-  observed_at: number
-  usd_exchange_rate: number
-  channels: string[]
-  engine_configured: boolean
-  engine_error?: string
-  windows: {
-    hours: number
-    quota: number
-    engine_usd: number
-    engine_requests: number
-    engine_unpriced: number
-  }[]
-  /** gpt-load dollars per new-api yuan over the last week; 0 without both. */
-  official_per_quota: number
-  /** The last 48 clock hours, the last one open. */
-  hourly: { hour: number; quota: number; engine_usd: number }[]
-  forecast: {
-    next_5h_usd: number
-    next_24h_usd: number
-    next_24h_trend_usd: number
-    next_24h_low_usd: number | null
-    next_24h_high_usd: number | null
-    next_5h_quota: number
-    next_24h_quota: number
-    profile_hours: number
-    growth_per_day: number
-    band_forecasts: number
-  }
-}
 
 /**
  * How many of a view's stored hours are still on the rollup's earlier
