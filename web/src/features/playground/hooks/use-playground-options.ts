@@ -38,6 +38,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { leadGroups } from '@/lib/group-mark'
 import { handleServerError } from '@/lib/handle-server-error'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
@@ -134,7 +135,7 @@ export function usePlaygroundOptions({
   useEffect(() => {
     if (!groupsData) return
 
-    setGroups(groupsData)
+    setGroups(leadGroups(groupsData, (group) => group.value))
     const fallback = getGroupFallback(groupsData, currentGroup)
 
     if (fallback) {

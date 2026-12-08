@@ -68,6 +68,19 @@ describe('vendorCounts', () => {
 })
 
 describe('sortGroupsByVendor', () => {
+  it('puts the self-hosted Claude pool ahead of every other group', () => {
+    const groups = [
+      { name: 'GPT', model: 'gpt-6.1-sol' },
+      { name: '渠道满血Claude （仅限CC）', model: 'claude-opus-5-5' },
+      { name: 'Claude 满血自建号池（仅限 CC）', model: 'claude-opus-5-5' },
+    ]
+    expect(sortGroupsByVendor(groups).map((group) => group.name)).toEqual([
+      'Claude 满血自建号池（仅限 CC）',
+      '渠道满血Claude （仅限CC）',
+      'GPT',
+    ])
+  })
+
   it('orders Claude, GPT, Grok, DeepSeek, Zhipu, Seedance, then unknown, keeping order within a vendor', () => {
     const shuffled = [
       { name: '神秘分组', model: null },

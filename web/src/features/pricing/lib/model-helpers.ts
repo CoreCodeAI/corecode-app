@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { leadGroups } from '@/lib/group-mark'
+
 import { EXCLUDED_GROUPS, FILTER_ALL, QUOTA_TYPE_VALUES } from '../constants'
 import type { PricingModel } from '../types'
 
@@ -34,9 +36,13 @@ export function getAvailableGroups(
     ? model.enable_groups
     : []
 
-  return Object.keys(usableGroup)
-    .filter((g) => !EXCLUDED_GROUPS.includes(g))
-    .filter((g) => modelEnableGroups.includes(g))
+  // CoreCode fork: leading groups (lib/group-mark) list first.
+  return leadGroups(
+    Object.keys(usableGroup)
+      .filter((g) => !EXCLUDED_GROUPS.includes(g))
+      .filter((g) => modelEnableGroups.includes(g)),
+    (g) => g
+  )
 }
 
 /**

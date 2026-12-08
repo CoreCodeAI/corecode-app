@@ -63,6 +63,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { groupText } from '@/lib/group-text'
 import { cn } from '@/lib/utils'
 
+import { GroupMark } from './group-mark'
 import { formatGroupDetail } from './model-group-selector/group-detail'
 import {
   modelGroupSelectorLayoutClasses,
@@ -438,8 +439,11 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
               >
                 <div className='flex min-w-0 flex-1 items-center gap-2 pr-4'>
                   <div className='flex min-w-0 flex-1 flex-col'>
-                    <span className='text-foreground truncate text-[11px] font-medium'>
-                      {groupText(t, group.label)}
+                    <span className='flex min-w-0 items-center gap-1'>
+                      <GroupMark group={group.value} />
+                      <span className='text-foreground truncate text-[11px] font-medium'>
+                        {groupText(t, group.label)}
+                      </span>
                     </span>
                     {(group.desc || group.description) && (
                       <div className='text-muted-foreground truncate text-[9px] leading-tight'>
@@ -494,8 +498,11 @@ export const GroupSelector: React.FC<GroupSelectorProps> = React.memo(
                 >
                   <div className='flex min-w-0 flex-1 items-center gap-3'>
                     <div className='flex min-w-0 flex-1 flex-col'>
-                      <span className='text-foreground text-sm font-medium'>
-                        {group.label}
+                      <span className='flex min-w-0 items-center gap-1.5'>
+                        <GroupMark group={group.value} />
+                        <span className='text-foreground text-sm font-medium'>
+                          {group.label}
+                        </span>
                       </span>
                       {(group.desc || group.description) && (
                         <div className='text-muted-foreground mt-0.5 text-xs'>
@@ -710,8 +717,11 @@ export const ModelGroupSelector: React.FC<ModelGroupSelectorProps> = ({
               ref={isSelected ? selectedGroupOptionRef : undefined}
               type='button'
             >
-              <span className='min-w-0 truncate font-medium'>
-                {group.label}
+              <span className='flex min-w-0 items-center gap-1'>
+                <GroupMark group={group.value} />
+                <span className='min-w-0 truncate font-medium'>
+                  {group.label}
+                </span>
               </span>
               <Check
                 className={cn(

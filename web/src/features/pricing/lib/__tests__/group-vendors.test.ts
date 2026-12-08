@@ -82,6 +82,23 @@ describe('groupVendor', () => {
 })
 
 describe('orderGroups', () => {
+  it('puts the self-hosted Claude pool first, even below a dearer group', () => {
+    const selfHosted = 'Claude 满血自建号池（仅限 CC）'
+    const vendors = new Map([
+      ['GPT', { name: 'OpenAI', icon: 'OpenAI' }],
+      ['Open', { name: 'Anthropic', icon: 'Claude.Color' }],
+      [selfHosted, { name: 'Anthropic', icon: 'Claude.Color' }],
+    ])
+    const ratios: Record<string, number> = {
+      GPT: 0.8,
+      Open: 3,
+      [selfHosted]: 2.1,
+    }
+    expect(
+      orderGroups(['GPT', 'Open', selfHosted], vendors, (g) => ratios[g])
+    ).toEqual([selfHosted, 'Open', 'GPT'])
+  })
+
   it('puts Claude groups first even when others are cheaper', () => {
     const vendors = new Map([
       ['GPT', { name: 'OpenAI', icon: 'OpenAI' }],
