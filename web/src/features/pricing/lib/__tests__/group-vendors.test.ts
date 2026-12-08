@@ -97,7 +97,7 @@ describe('orderGroups', () => {
     }
     expect(
       orderGroups(['Open', 'Grok', 'GPT', 'CC'], vendors, (g) => ratios[g])
-    ).toEqual(['CC', 'Open', 'GPT', 'Grok'])
+    ).toEqual(['Open', 'CC', 'GPT', 'Grok'])
   })
 
   it("keeps a caveat group after its vendor's pools whatever its ratio", () => {
@@ -117,7 +117,7 @@ describe('orderGroups', () => {
         vendors,
         (g) => ratios[g]
       )
-    ).toEqual(['CC', 'Open', 'Claude(AWS Quick)'])
+    ).toEqual(['Open', 'CC', 'Claude(AWS Quick)'])
   })
 })
 
@@ -159,9 +159,9 @@ describe('orderGroups by vendor', () => {
   it('keeps each vendor together, cheapest vendor first', () => {
     expect(ordered).toEqual([
       'CC',
-      'GPT 福利',
-      'GPT',
       'GPT（UltraFast）',
+      'GPT',
+      'GPT 福利',
       'GPT生图1-4K',
       'DeepSeek（官Key）',
       'Seedance视频',

@@ -108,14 +108,15 @@ it('lets the customer pick between several groups', async () => {
     />
   )
 
-  const cheapRadio = screen.getByRole('radio', { name: new RegExp(cheap) })
-  expect(cheapRadio).toHaveAttribute('aria-checked', 'true')
-  expect(within(desktopRow()).getByText('¥4')).toBeVisible()
+  // The dearest group lists first and is the one selected until another is picked.
+  const groupRadio = screen.getByRole('radio', { name: new RegExp(GROUP) })
+  expect(groupRadio).toHaveAttribute('aria-checked', 'true')
+  expect(within(desktopRow()).getByText('¥6')).toBeVisible()
 
   await userEvent
     .setup()
-    .click(screen.getByRole('radio', { name: new RegExp(GROUP) }))
-  expect(within(desktopRow()).getByText('¥6')).toBeVisible()
+    .click(screen.getByRole('radio', { name: new RegExp(cheap) }))
+  expect(within(desktopRow()).getByText('¥4')).toBeVisible()
 })
 
 it('claims no saving when the group price is above the official price', () => {
