@@ -42,8 +42,14 @@ type ChannelAffinitySetting struct {
 	// previous request when no rule pin covers the request, so a session whose
 	// rule key is missing, changed, or lost still lands where its cache was
 	// written. 0 disables the fallback.
-	LastChannelTTLSeconds int                   `json:"last_channel_ttl_seconds"`
-	Rules                 []ChannelAffinityRule `json:"rules"`
+	LastChannelTTLSeconds int `json:"last_channel_ttl_seconds"`
+	// PreferTopPriority honors a session pin or a token's previous channel only
+	// while that channel is in the highest priority tier its group offers the
+	// model. A session that failed over to a lower-priority channel returns to
+	// the higher tier on its next request instead of staying on the fallback.
+	// A strict session keeps its channel regardless.
+	PreferTopPriority bool                  `json:"prefer_top_priority"`
+	Rules             []ChannelAffinityRule `json:"rules"`
 }
 
 // Keep Codex CLI passthrough aligned with upstream. Codex uses lower-case
@@ -126,6 +132,7 @@ var channelAffinitySetting = ChannelAffinitySetting{
 	MaxEntries:            100_000,
 	DefaultTTLSeconds:     3600,
 	LastChannelTTLSeconds: 600,
+	PreferTopPriority:     true,
 	Rules: []ChannelAffinityRule{
 		{
 			Name:       "codex cli trace",
