@@ -183,6 +183,7 @@ func main() {
 	service.StartRiskGateTasks()
 	service.StartSiteInsightsRollupTask()
 	service.StartUpstreamCostTask()
+	service.StartSub2APIQuotaTask()
 
 	// Report this process as a system instance so the System Info page can show
 	// all currently alive nodes in multi-instance deployments.

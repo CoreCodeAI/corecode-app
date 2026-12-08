@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { ExternalLink, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -76,7 +76,8 @@ const TAB_MODULES = {
   channels: () => import('./components/channels-tab'),
   risk: () => import('./components/risk-tab'),
   personas: () => import('./components/personas-tab'),
-} satisfies Record<Exclude<InsightsTab, 'pool'>, () => Promise<unknown>>
+  pool: () => import('./components/sub2api-quota-tab'),
+} satisfies Record<InsightsTab, () => Promise<unknown>>
 
 const OverviewTab = lazy(() =>
   TAB_MODULES.overview().then((module) => ({ default: module.OverviewTab }))
@@ -112,6 +113,9 @@ const RiskTab = lazy(() =>
 )
 const PersonasTab = lazy(() =>
   TAB_MODULES.personas().then((module) => ({ default: module.PersonasTab }))
+)
+const PoolTab = lazy(() =>
+  TAB_MODULES.pool().then((module) => ({ default: module.PoolTab }))
 )
 
 /** How long a tab opened at a panel waits for that panel to be drawn. */
@@ -389,10 +393,10 @@ export function SiteInsights() {
     enabled: view !== undefined && view !== 'personas',
   })
   const prefetch = (next: InsightsTab) => {
-    if (next === tab || next === 'pool') return
+    if (next === tab) return
     // The tab's code, so it is there by the click.
     void TAB_MODULES[next]()
-    if (next === 'overview') return
+    if (next === 'overview' || next === 'pool') return
     void queryClient.prefetchQuery(insightsQuery(next))
     if (next !== 'personas') {
       void queryClient.prefetchQuery(previousQuery(next))
@@ -684,34 +688,6 @@ export function SiteInsights() {
         </div>
       </SectionPageLayout.Content>
     </SectionPageLayout>
-  )
-}
-
-function PoolTab() {
-  const { t } = useTranslation()
-  return (
-    <section className='bg-card grid justify-items-start gap-3 rounded-xl border p-4'>
-      <h2 className='text-sm font-semibold'>{t('Account pool')}</h2>
-      <p className='text-muted-foreground text-sm'>
-        {t(
-          'Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.'
-        )}
-      </p>
-      <Button
-        role='link'
-        nativeButton={false}
-        render={
-          <a
-            href='http://localhost:8080/admin/accounts'
-            target='_blank'
-            rel='noopener noreferrer'
-          />
-        }
-      >
-        {t('Open Sub2API accounts')}
-        <ExternalLink data-icon='inline-end' aria-hidden='true' />
-      </Button>
-    </section>
   )
 }
 

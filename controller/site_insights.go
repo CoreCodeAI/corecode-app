@@ -77,6 +77,16 @@ func serveInsights[T any](c *gin.Context, maxDays int64, read func(model.Insight
 	common.ApiSuccess(c, fields)
 }
 
+// GetSub2APIQuota serves the collector's shared, credential-free snapshot.
+func GetSub2APIQuota(c *gin.Context) {
+	view, err := service.ReadSub2APIQuota(c.Request.Context())
+	if err != nil {
+		common.ApiError(c, errors.New("Account quota snapshot unavailable"))
+		return
+	}
+	common.ApiSuccess(c, view)
+}
+
 // LiveUserConcurrency is one user's requests in flight on this instance.
 // LimitSource is "user" for a per-user override, "tier" for a paid-total
 // tier and "group" otherwise.
