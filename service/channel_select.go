@@ -15,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relaykit/types"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -321,6 +322,25 @@ type ChannelSelectError struct {
 	NoAvailableChannel bool
 }
 
+// affinityWithinTopPriority reports whether a session's remembered channel may
+// serve it from group: always for a strict session or with
+// prefer_top_priority off, otherwise only while the channel is in the highest
+// priority tier the group offers the model. A lower tier is a fallback: a
+// session that failed over to it, or a token that last landed there, goes back
+// to the higher tier on its next request. The skip is recorded in the
+// request's decision log.
+func affinityWithinTopPriority(c *gin.Context, group string, modelName string, channelID int, filters []dto.ChannelFilter) bool {
+	setting := operation_setting.GetChannelAffinitySetting()
+	if setting == nil || !setting.PreferTopPriority || RequestPolicy(c).SessionMode == "strict" {
+		return true
+	}
+	if model.IsChannelInTopPriority(group, modelName, channelID, filters) {
+		return true
+	}
+	RequestPolicy(c).AddEvent(PolicyEvent{ChannelID: channelID, Group: group, Decision: PolicyDecision{Action: "skip", Reason: "below_top_priority", Source: "routing"}})
+	return false
+}
+
 // SelectChannelForRequest resolves the channel for one attempt with the rules
 // shared by the HTTP distributor and the Responses WebSocket relay: a pinned
 // channel wins, then session affinity (first attempt only), then a random
@@ -369,6 +389,9 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 					userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 					for _, g := range GetRequestAutoGroups(c, userGroup) {
 						if model.IsChannelEnabledForGroupModel(g, modelName, preferred.Id) {
+							if !affinityWithinTopPriority(c, g, modelName, preferred.Id, constraints.Filters) {
+								break
+							}
 							selectGroup = g
 							common.SetContextKey(c, constant.ContextKeyAutoGroup, g)
 							channel = preferred
@@ -377,7 +400,8 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 							break
 						}
 					}
-				} else if model.IsChannelEnabledForGroupModel(usingGroup, modelName, preferred.Id) {
+				} else if model.IsChannelEnabledForGroupModel(usingGroup, modelName, preferred.Id) &&
+					affinityWithinTopPriority(c, usingGroup, modelName, preferred.Id, constraints.Filters) {
 					channel = preferred
 					selectGroup = usingGroup
 					affinityUsable = true

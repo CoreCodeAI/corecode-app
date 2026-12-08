@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 )
 
@@ -65,4 +66,39 @@ func isChannelEnabledForGroupModelDB(group string, modelName string, channelID i
 
 func isChannelIDInList(list []int, channelID int) bool {
 	return slices.Contains(list, channelID)
+}
+
+// IsChannelInTopPriority reports whether channelID is in the highest priority
+// tier among the enabled channels of group and model that pass filters: the
+// tier a first attempt selects from. It reads candidates as
+// GetRandomSatisfiedChannel does, the exact model name first and the routing
+// name when that has none. A channel outside those candidates, or a lookup
+// without the memory cache, reports true, leaving the caller's other checks to
+// decide.
+func IsChannelInTopPriority(group string, modelName string, channelID int, filters []dto.ChannelFilter) bool {
+	if !common.MemoryCacheEnabled {
+		return true
+	}
+	channelSyncLock.RLock()
+	defer channelSyncLock.RUnlock()
+
+	candidates, _ := filterCandidateIDs(group2model2channels[group][modelName], modelName, filters)
+	if len(candidates) == 0 {
+		normalized := ratio_setting.RoutingMatchModelName(modelName)
+		candidates, _ = filterCandidateIDs(group2model2channels[group][normalized], modelName, filters)
+	}
+	if !slices.Contains(candidates, channelID) {
+		return true
+	}
+	self, ok := channelsIDM[channelID]
+	if !ok {
+		return true
+	}
+	priority := self.GetPriority()
+	for _, id := range candidates {
+		if other, ok := channelsIDM[id]; ok && other.GetPriority() > priority {
+			return false
+		}
+	}
+	return true
 }
