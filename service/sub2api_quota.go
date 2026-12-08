@@ -36,25 +36,66 @@ type Sub2APIQuotaView struct {
 type sub2APIQuotaSnapshot struct {
 	CollectedAt time.Time             `json:"collected_at"`
 	Accounts    []sub2APIQuotaAccount `json:"accounts"`
+	// Groups is nil when the credential cannot read groups.
+	Groups []sub2APIPoolGroup `json:"groups"`
+	// Missing names the optional reads that failed, such as "stats" without
+	// accounts.stats.read; the figures they feed are absent, not zero.
+	Missing []string `json:"missing"`
+	// Hours is the pool's spend and quota left by hour, oldest first.
+	Hours []sub2APIPoolHour `json:"hours"`
 }
 
 type sub2APIQuotaAccount struct {
-	ID         int64               `json:"id"`
-	Platform   string              `json:"platform"`
-	Available  bool                `json:"available"`
-	ReadFailed bool                `json:"read_failed,omitempty"`
-	SampledAt  *time.Time          `json:"sampled_at"`
-	FiveHour   *sub2APIQuotaWindow `json:"five_hour"`
-	SevenDay   *sub2APIQuotaWindow `json:"seven_day"`
+	ID             int64               `json:"id"`
+	Name           string              `json:"name"`
+	Platform       string              `json:"platform"`
+	Type           string              `json:"type"`
+	Available      bool                `json:"available"`
+	Blocked        string              `json:"blocked,omitempty"`
+	BlockedTill    *time.Time          `json:"blocked_until,omitempty"`
+	Concurrency    int                 `json:"concurrency"`
+	Priority       int                 `json:"priority"`
+	GroupIDs       []int64             `json:"group_ids"`
+	ReadFailed     bool                `json:"read_failed,omitempty"`
+	SampledAt      *time.Time          `json:"sampled_at"`
+	FiveHour       *sub2APIQuotaWindow `json:"five_hour"`
+	SevenDay       *sub2APIQuotaWindow `json:"seven_day"`
+	SevenDayFable  *sub2APIQuotaWindow `json:"seven_day_fable,omitempty"`
+	SevenDaySonnet *sub2APIQuotaWindow `json:"seven_day_sonnet,omitempty"`
+	NeedsReauth    bool                `json:"needs_reauth,omitempty"`
+	Banned         bool                `json:"banned,omitempty"`
+	// Today and Daily need accounts.stats.read; Daily is oldest first.
+	Today *sub2APIPoolDay  `json:"today,omitempty"`
+	Daily []sub2APIPoolDay `json:"daily,omitempty"`
+	// Spend is the window cost the account added in each recent hour.
+	Spend []sub2APIPoolSpend `json:"spend,omitempty"`
 }
 
 type sub2APIQuotaWindow struct {
 	Utilization float64    `json:"utilization"`
 	ResetsAt    *time.Time `json:"resets_at"`
+	// Cost and Requests are what Sub2API logged in the window so far; they
+	// need accounts.stats.read.
+	Cost     *float64 `json:"cost,omitempty"`
+	Requests *int64   `json:"requests,omitempty"`
+	// The window's first reading, which capacity is measured from.
+	BaseUtilization *float64 `json:"base_utilization,omitempty"`
+	BaseCost        *float64 `json:"base_cost,omitempty"`
+	// CapacityUSD is what the whole window holds in logged cost, measured in
+	// this window ("window") or carried from an earlier one ("earlier").
+	CapacityUSD    *float64 `json:"capacity_usd,omitempty"`
+	CapacitySource string   `json:"capacity_source,omitempty"`
+	// EarlierCapacityUSD is the last window's figure, the fallback until
+	// this window measures its own.
+	EarlierCapacityUSD *float64 `json:"earlier_capacity_usd,omitempty"`
 }
 
 type sub2APIInventoryAccount struct {
 	ID           int64      `json:"id"`
+	Name         string     `json:"name"`
+	Concurrency  int        `json:"concurrency"`
+	Priority     int        `json:"priority"`
+	GroupIDs     []int64    `json:"group_ids"`
 	Platform     string     `json:"platform"`
 	Type         string     `json:"type"`
 	Status       string     `json:"status"`
@@ -66,36 +107,67 @@ type sub2APIInventoryAccount struct {
 }
 
 func (a sub2APIInventoryAccount) available(now time.Time) bool {
-	if a.Status != "active" || !a.Schedulable || (a.ExpiresAt != nil && *a.ExpiresAt <= now.Unix()) {
-		return false
+	reason, _ := a.blocked(now)
+	return reason == ""
+}
+
+// blocked names why the account takes no traffic now, and until when if the
+// block lifts by itself; an empty reason means it is schedulable.
+func (a sub2APIInventoryAccount) blocked(now time.Time) (string, *time.Time) {
+	switch {
+	case a.Status != "active":
+		if a.Status == "error" {
+			return "error", nil
+		}
+		return "disabled", nil
+	case !a.Schedulable:
+		return "unschedulable", nil
+	case a.ExpiresAt != nil && *a.ExpiresAt <= now.Unix():
+		return "expired", nil
 	}
-	for _, until := range []*time.Time{a.RateLimit, a.Overload, a.TemporaryBan} {
-		if until != nil && now.Before(*until) {
-			return false
+	for _, block := range []struct {
+		reason string
+		until  *time.Time
+	}{{"rate_limited", a.RateLimit}, {"overloaded", a.Overload}, {"cooling", a.TemporaryBan}} {
+		if block.until != nil && now.Before(*block.until) {
+			return block.reason, block.until
 		}
 	}
-	return true
+	return "", nil
 }
 
 type sub2APIUsageWindow struct {
 	Utilization *float64   `json:"utilization"`
 	Unknown     bool       `json:"utilization_unknown"`
 	ResetsAt    *time.Time `json:"resets_at"`
+	Stats       *struct {
+		Requests int64   `json:"requests"`
+		Cost     float64 `json:"cost"`
+	} `json:"window_stats"`
 }
 
 func (w *sub2APIUsageWindow) observed() *sub2APIQuotaWindow {
 	if w == nil || w.Unknown || w.Utilization == nil || *w.Utilization < 0 {
 		return nil
 	}
-	return &sub2APIQuotaWindow{Utilization: *w.Utilization, ResetsAt: w.ResetsAt}
+	window := &sub2APIQuotaWindow{Utilization: *w.Utilization, ResetsAt: w.ResetsAt}
+	if w.Stats != nil && w.Stats.Cost >= 0 {
+		cost, requests := w.Stats.Cost, w.Stats.Requests
+		window.Cost, window.Requests = &cost, &requests
+	}
+	return window
 }
 
 type sub2APIUsageObservation struct {
-	SampledAt *time.Time          `json:"updated_at"`
-	Error     string              `json:"error"`
-	ErrorCode string              `json:"error_code"`
-	FiveHour  *sub2APIUsageWindow `json:"five_hour"`
-	SevenDay  *sub2APIUsageWindow `json:"seven_day"`
+	SampledAt      *time.Time          `json:"updated_at"`
+	Error          string              `json:"error"`
+	ErrorCode      string              `json:"error_code"`
+	FiveHour       *sub2APIUsageWindow `json:"five_hour"`
+	SevenDay       *sub2APIUsageWindow `json:"seven_day"`
+	SevenDayFable  *sub2APIUsageWindow `json:"seven_day_fable"`
+	SevenDaySonnet *sub2APIUsageWindow `json:"seven_day_sonnet"`
+	NeedsReauth    bool                `json:"needs_reauth"`
+	Banned         bool                `json:"is_banned"`
 }
 
 type sub2APIQuotaClient struct {
@@ -105,11 +177,16 @@ type sub2APIQuotaClient struct {
 }
 
 func (c sub2APIQuotaClient) request(ctx context.Context, path string, body []byte, target any) error {
+	return c.admin(ctx, "/accounts"+path, body, target)
+}
+
+// admin calls one Sub2API admin route; path starts after /api/v1/admin.
+func (c sub2APIQuotaClient) admin(ctx context.Context, path string, body []byte, target any) error {
 	method := http.MethodGet
 	if body != nil {
 		method = http.MethodPost
 	}
-	req, err := http.NewRequestWithContext(ctx, method, c.base+"/api/v1/admin/accounts"+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, method, c.base+"/api/v1/admin"+path, bytes.NewReader(body))
 	if err != nil {
 		return errors.New("invalid Sub2API quota request")
 	}
@@ -159,7 +236,16 @@ func (c sub2APIQuotaClient) collect(ctx context.Context, now time.Time, previous
 			seen[account.ID] = true
 			if (account.Platform == "anthropic" && (account.Type == "oauth" || account.Type == "setup-token")) ||
 				(account.Platform == "openai" && account.Type == "oauth") {
-				snapshot.Accounts = append(snapshot.Accounts, sub2APIQuotaAccount{ID: account.ID, Platform: account.Platform, Available: account.available(now)})
+				reason, until := account.blocked(now)
+				groups := account.GroupIDs
+				if groups == nil {
+					groups = []int64{}
+				}
+				snapshot.Accounts = append(snapshot.Accounts, sub2APIQuotaAccount{
+					ID: account.ID, Name: account.Name, Platform: account.Platform, Type: account.Type,
+					Available: reason == "", Blocked: reason, BlockedTill: until,
+					Concurrency: account.Concurrency, Priority: account.Priority, GroupIDs: groups,
+				})
 			}
 		}
 		if page >= inventory.Pages {
@@ -197,13 +283,17 @@ func (c sub2APIQuotaClient) collect(ctx context.Context, now time.Time, previous
 			if !ok || data.Errors[account.ID] != "" || usage.Error != "" || usage.ErrorCode != "" {
 				old := prior[account.ID]
 				account.SampledAt, account.FiveHour, account.SevenDay = old.SampledAt, old.FiveHour, old.SevenDay
+				account.SevenDayFable, account.SevenDaySonnet = old.SevenDayFable, old.SevenDaySonnet
 				account.ReadFailed = true
 				continue
 			}
 			account.SampledAt = usage.SampledAt
 			account.FiveHour, account.SevenDay = usage.FiveHour.observed(), usage.SevenDay.observed()
+			account.SevenDayFable, account.SevenDaySonnet = usage.SevenDayFable.observed(), usage.SevenDaySonnet.observed()
+			account.NeedsReauth, account.Banned = usage.NeedsReauth, usage.Banned
 		}
 	}
+	c.enrich(ctx, now, snapshot, previous, prior)
 	return snapshot, nil
 }
 

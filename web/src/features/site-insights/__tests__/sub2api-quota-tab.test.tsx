@@ -87,8 +87,9 @@ function renderPool() {
   )
 }
 
+// The accounts table is the page's first; resets and unused quota follow.
 async function tableReady() {
-  const table = await screen.findByRole('table')
+  const [table] = await screen.findAllByRole('table')
   return within(table)
 }
 
@@ -188,16 +189,24 @@ describe('PoolTab quota table', () => {
     expect(table.getAllByText('Old reading')).toHaveLength(3)
   })
 
-  it('separates Claude and OpenAI counts and measured coverage', async () => {
+  it('switches between Claude and OpenAI accounts', async () => {
     quotaMock.mockResolvedValue(
       view({
         snapshot: {
           collected_at: minutesAgo(1),
           accounts: [
-            account({ id: 1 }),
-            account({ id: 2, available: false, five_hour: null }),
+            account({ id: 1, name: 'claude-a' }),
+            account({
+              id: 2,
+              name: 'claude-b',
+              available: false,
+              blocked: 'rate_limited',
+              blocked_until: minutesFromNow(30),
+              five_hour: null,
+            }),
             account({
               id: 3,
+              name: 'codex-a',
               platform: 'openai',
               seven_day: { utilization: 30, resets_at: null },
             }),
@@ -207,11 +216,62 @@ describe('PoolTab quota table', () => {
     )
     renderPool()
 
-    expect(await screen.findByText('1 of 2 active')).toBeInTheDocument()
-    expect(screen.getByText('1 of 2 measured')).toBeInTheDocument()
-    expect(screen.getByText('1 of 1 active')).toBeInTheDocument()
-    expect(screen.getByText('1 of 1 measured')).toBeInTheDocument()
-    expect(screen.queryByText('2 of 3 active')).not.toBeInTheDocument()
+    let table = await tableReady()
+    expect(table.getByText('claude-a')).toBeInTheDocument()
+    expect(table.getByText('Rate limited')).toBeInTheDocument()
+    expect(table.queryByText('codex-a')).not.toBeInTheDocument()
+    expect(screen.getByText('1 / 2')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /OpenAI/ }))
+    table = await tableReady()
+    await waitFor(() => expect(table.getByText('codex-a')).toBeInTheDocument())
+    expect(table.queryByText('claude-a')).not.toBeInTheDocument()
+    expect(screen.getByText('1 / 1')).toBeInTheDocument()
+  })
+
+  it('shows the dollars a measured window has left', async () => {
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          missing: [],
+          accounts: [
+            account({
+              five_hour: {
+                utilization: 40,
+                resets_at: minutesFromNow(90),
+                cost: 30,
+                capacity_usd: 50,
+                capacity_source: 'window',
+              },
+              today: { requests: 12, tokens: 100, cost: 30, user_cost: 28 },
+            }),
+          ],
+        },
+      })
+    )
+    renderPool()
+
+    const table = await tableReady()
+    expect(table.getByText('$30.00 left of $50.00')).toBeInTheDocument()
+    expect(table.getByText('12 requests')).toBeInTheDocument()
+  })
+
+  it('names the permissions the Sub2API key lacks', async () => {
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          accounts: [account()],
+          missing: ['stats', 'groups'],
+        },
+      })
+    )
+    renderPool()
+
+    expect(await screen.findByText(/accounts\.stats\.read/)).toBeInTheDocument()
+    expect(screen.getByText(/groups\.list\.read/)).toBeInTheDocument()
+    expect(screen.queryByText('Spend by hour')).not.toBeInTheDocument()
   })
 })
 
@@ -247,10 +307,9 @@ describe('PoolTab states', () => {
     renderPool()
 
     expect(
-      await screen.findByText('No accounts are in the pool.')
-    ).toBeInTheDocument()
-    expect(screen.getAllByText('0 of 0 active')).toHaveLength(2)
-    expect(screen.getAllByText('0 of 0 measured')).toHaveLength(2)
+      (await screen.findAllByText('No accounts are in the pool.')).length
+    ).toBeGreaterThan(0)
+    expect(screen.getByText('0 / 0')).toBeInTheDocument()
   })
 
   it('shows a request error instead of an empty table', async () => {
@@ -268,7 +327,7 @@ describe('PoolTab management and refresh', () => {
     quotaMock.mockResolvedValue(view())
     renderPool()
 
-    await screen.findByRole('table')
+    await tableReady()
     const link = screen.getByRole('link', {
       name: /Open Sub2API accounts/,
     })

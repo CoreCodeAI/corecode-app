@@ -211,7 +211,10 @@ func TestSub2APIQuotaCollectPaginatesInventoryAndBatchesUsage(t *testing.T) {
 
 	encoded, err := common.Marshal(Sub2APIQuotaView{Configured: true, Snapshot: snapshot})
 	require.NoError(t, err)
-	for _, leaked := range []string{sub2APIQuotaTestKey, "upstream account", "account@example.invalid", "upstream-secret"} {
+	// The account's name is how an operator tells accounts apart on the Root
+	// page; its email field, credentials and the key never leave the server.
+	assert.Equal(t, "upstream account", snapshot.Accounts[0].Name)
+	for _, leaked := range []string{sub2APIQuotaTestKey, "account@example.invalid", "upstream-secret"} {
 		assert.NotContains(t, string(encoded), leaked)
 	}
 }

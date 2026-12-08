@@ -34,22 +34,93 @@ export type Sub2APIQuotaWindow = {
   /** The share of the window already used, in percent. */
   utilization: number
   resets_at: string | null
+  /** What Sub2API logged in the window so far; needs accounts.stats.read. */
+  cost?: number
+  requests?: number
+  /**
+   * What the whole window holds in logged cost: measured in this window, or
+   * carried from the account's last window until this one measures its own.
+   */
+  capacity_usd?: number
+  capacity_source?: 'window' | 'earlier'
+}
+
+/** Why an account takes no traffic; absent when it is schedulable. */
+export type Sub2APIBlock =
+  | 'error'
+  | 'disabled'
+  | 'unschedulable'
+  | 'expired'
+  | 'rate_limited'
+  | 'overloaded'
+  | 'cooling'
+
+export type Sub2APIDay = {
+  date?: string
+  requests: number
+  tokens: number
+  cost: number
+  user_cost: number
+  upstream_errors?: number
 }
 
 export type Sub2APIQuotaAccount = {
   id: number
+  /** Older snapshots carry no name or settings. */
+  name?: string
   platform: Sub2APIQuotaPlatform
+  type?: string
   available: boolean
+  blocked?: Sub2APIBlock
+  blocked_until?: string
+  concurrency?: number
+  priority?: number
+  group_ids?: number[]
   /** The latest read failed; the windows below are the last successful read. */
   read_failed?: boolean
   sampled_at: string | null
   five_hour: Sub2APIQuotaWindow | null
   seven_day: Sub2APIQuotaWindow | null
+  seven_day_fable?: Sub2APIQuotaWindow | null
+  seven_day_sonnet?: Sub2APIQuotaWindow | null
+  needs_reauth?: boolean
+  banned?: boolean
+  /** Sub2API's today and last two weeks, oldest first; need accounts.stats.read. */
+  today?: Sub2APIDay
+  daily?: Sub2APIDay[]
+  /** Logged cost per hour over the last day. */
+  spend?: { hour: string; cost: number }[]
 }
+
+export type Sub2APIGroup = {
+  id: number
+  name: string
+  platform: string
+  concurrency_used?: number
+  concurrency_max?: number
+}
+
+/** One platform's hour: cost added, and five-hour quota left at its end. */
+export type Sub2APIHour = {
+  hour: string
+  platform: Sub2APIQuotaPlatform
+  spend: number
+  left_usd: number
+  /** Accounts with a measured capacity, which left_usd sums. */
+  left_accounts: number
+  available: number
+  accounts: number
+}
+
+/** An optional read the credential could not make. */
+export type Sub2APIMissing = 'stats' | 'groups'
 
 export type Sub2APISnapshot = {
   collected_at: string
   accounts: Sub2APIQuotaAccount[]
+  groups?: Sub2APIGroup[] | null
+  missing?: Sub2APIMissing[] | null
+  hours?: Sub2APIHour[] | null
 }
 
 export type Sub2APIQuotaView = {
