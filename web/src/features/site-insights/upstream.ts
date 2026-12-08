@@ -588,7 +588,9 @@ export function upstreamChanges(
 
 /**
  * How a channel's served tokens read: the share of input read from the
- * cache, and what a million tokens cost. Logged prompt tokens count cache
+ * cache, and what a million tokens cost. The server's replayed input
+ * (cache_input_tokens), read log by log, is used when it has one. Without it
+ * the rate is guessed from summed tokens: logged prompt tokens count cache
  * reads in OpenAI's usage and leave them out in Anthropic's; a channel is
  * taken to leave them out when every model it served is a Claude model or
  * its cache reads exceed its prompt tokens. Cache writes are not sent, so
@@ -614,9 +616,13 @@ export function channelTokens(
     ? row.prompt_tokens + row.cache_read_tokens
     : row.prompt_tokens
   const total = input + row.completion_tokens
+  const replayed = row.cache_input_tokens ?? 0
+  let cacheRate: number | null =
+    input > 0 ? row.cache_read_tokens / input : null
+  if (replayed > 0) cacheRate = (row.cache_hit_tokens ?? 0) / replayed
   return {
     input,
-    cacheRate: input > 0 ? row.cache_read_tokens / input : null,
+    cacheRate,
     costPerMillion:
       row.cost_source !== 'none' && total > 0
         ? (row.cost_usd / total) * 1e6
@@ -854,4 +860,54 @@ export function balanceCredits(
 ): number | null {
   if (!price || price === 1) return null
   return paid / price
+}
+
+/** A row of the cache-rate table: a group's total, or one of its channels. */
+export type UpstreamCacheRow = {
+  group: string
+  /** Null on the group's total row. */
+  channelId: number | null
+  requests: number
+  input: number
+  cacheRead: number
+  cacheWrite: number
+  cacheRate: number | null
+}
+
+/**
+ * The cache-rate table's rows: each group's total, then its channels when it
+ * used more than one, groups busiest first as the server sends them. A rate
+ * is null without input.
+ */
+export function cacheGroupRows(
+  data: UpstreamInsights | undefined
+): UpstreamCacheRow[] {
+  const rate = (read: number, input: number) =>
+    input > 0 ? read / input : null
+  return (data?.cache_groups ?? []).flatMap((group) => {
+    const total: UpstreamCacheRow = {
+      group: group.group,
+      channelId: null,
+      requests: group.requests,
+      input: group.input_tokens,
+      cacheRead: group.cache_read_tokens,
+      cacheWrite: group.cache_write_tokens,
+      cacheRate: rate(group.cache_read_tokens, group.input_tokens),
+    }
+    if (group.channels.length < 2) {
+      return [{ ...total, channelId: group.channels[0]?.channel_id ?? null }]
+    }
+    return [
+      total,
+      ...group.channels.map((channel) => ({
+        group: group.group,
+        channelId: channel.channel_id,
+        requests: channel.requests,
+        input: channel.input_tokens,
+        cacheRead: channel.cache_read_tokens,
+        cacheWrite: channel.cache_write_tokens,
+        cacheRate: rate(channel.cache_read_tokens, channel.input_tokens),
+      })),
+    ]
+  })
 }

@@ -85,6 +85,7 @@ import {
   type TableState,
   type Tone,
 } from './shared'
+import { UpstreamCacheGroups } from './upstream-cache-groups'
 import { useRevenueBars, useUpstreamHelp } from './upstream-help'
 import {
   UpstreamChanges,
@@ -1243,6 +1244,10 @@ export function UpstreamTab(props: {
           state={rows(props.data?.channels)}
         />
       </Panel>
+      <UpstreamCacheGroups
+        data={props.data}
+        state={rows(props.data?.cache_groups)}
+      />
       <UpstreamChanges data={props.data} previous={props.previous} />
       {hourly && <UpstreamIncidents data={props.data} range={props.range} />}
       {hourly ? (

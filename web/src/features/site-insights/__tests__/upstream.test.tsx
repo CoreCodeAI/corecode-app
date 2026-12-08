@@ -30,6 +30,7 @@ import type {
 } from '../types'
 import {
   channelTasks,
+  cacheGroupRows,
   channelTokens,
   faultsOf,
   feeBreakEven,
@@ -284,6 +285,82 @@ describe('upstream figures', () => {
     expect(channelTokens({ ...openai, prompt_tokens: 100 }, []).cacheRate).toBe(
       0.8
     )
+  })
+
+  it('reads the cache rate from the replayed input when the server has it', () => {
+    // Summed prompt tokens would read 700 / 1200; replayed log by log the
+    // input is 1400.
+    const mixed = channel({
+      id: 7,
+      prompt_tokens: 1200,
+      cache_read_tokens: 700,
+      cache_input_tokens: 1400,
+      cache_hit_tokens: 700,
+    })
+    expect(channelTokens(mixed, []).cacheRate).toBe(0.5)
+    expect(
+      channelTokens({ ...mixed, cache_input_tokens: 0 }, []).cacheRate
+    ).toBe(700 / 1200)
+  })
+
+  it('lists each group with its channels under it when it used several', () => {
+    const rows = cacheGroupRows({
+      cache_groups: [
+        {
+          group: 'claude',
+          requests: 2,
+          input_tokens: 2000,
+          cache_read_tokens: 1300,
+          cache_write_tokens: 100,
+          cache_rate: 0.65,
+          channels: [
+            {
+              channel_id: 3,
+              requests: 1,
+              input_tokens: 1000,
+              cache_read_tokens: 800,
+              cache_write_tokens: 100,
+              cache_rate: 0.8,
+            },
+            {
+              channel_id: 7,
+              requests: 1,
+              input_tokens: 1000,
+              cache_read_tokens: 500,
+              cache_write_tokens: 0,
+              cache_rate: 0.5,
+            },
+          ],
+        },
+        {
+          group: 'gpt',
+          requests: 1,
+          input_tokens: 0,
+          cache_read_tokens: 0,
+          cache_write_tokens: 0,
+          cache_rate: 0,
+          channels: [
+            {
+              channel_id: 7,
+              requests: 1,
+              input_tokens: 0,
+              cache_read_tokens: 0,
+              cache_write_tokens: 0,
+              cache_rate: 0,
+            },
+          ],
+        },
+      ],
+    } as unknown as Parameters<typeof cacheGroupRows>[0])
+    expect(
+      rows.map((row) => [row.group, row.channelId, row.cacheRate])
+    ).toEqual([
+      ['claude', null, 0.65],
+      ['claude', 3, 0.8],
+      ['claude', 7, 0.5],
+      ['gpt', 7, null],
+    ])
+    expect(cacheGroupRows(undefined)).toEqual([])
   })
 
   it('says whether a fee channel pays for itself', () => {

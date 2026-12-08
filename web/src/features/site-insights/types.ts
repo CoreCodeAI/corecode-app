@@ -1803,6 +1803,14 @@ export type UpstreamChannel = {
   latency_p50_s: number
   prompt_tokens: number
   cache_read_tokens: number
+  /**
+   * Input tokens over the range's current hours, replayed log by log: each
+   * log's uncached prompt by its own billing rule plus its cache reads and
+   * writes. Absent before the server's release.
+   */
+  cache_input_tokens?: number
+  /** Cache-read tokens over the same hours as cache_input_tokens. */
+  cache_hit_tokens?: number
   completion_tokens: number
   reasons: NamedCount[]
   /** The balance last read from the upstream, in dollars paid (the upstream's dollars times credit_price); absent before the server's release. */
@@ -1854,6 +1862,28 @@ export type UpstreamInsights = StaleHours & {
   truncated: boolean
   /** Ranges of 3 days or less; absent before the server's release. */
   hourly?: UpstreamHour[] | null
+  /**
+   * Each billing group's input-weighted cache rate by channel, customers
+   * only, over the range's current hours; absent before the server's release.
+   */
+  cache_groups?: UpstreamCacheGroup[] | null
+}
+
+/** One billing group's served requests on one channel. */
+export type UpstreamCacheChannel = {
+  channel_id: number
+  requests: number
+  input_tokens: number
+  cache_read_tokens: number
+  cache_write_tokens: number
+  /** cache_read_tokens over input_tokens; 0 without input. */
+  cache_rate: number
+}
+
+/** One billing group's totals, its channels busiest first by input. */
+export type UpstreamCacheGroup = Omit<UpstreamCacheChannel, 'channel_id'> & {
+  group: string
+  channels: UpstreamCacheChannel[]
 }
 
 /** A metric of a model's day the model-behavior view judges. */

@@ -10352,7 +10352,12 @@
     "Video generation timed out before a result was delivered. Please try again.": "Video generation timed out before a result was delivered. Please try again.",
     "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.": "Generation was blocked by a content review issue. Adjust your prompt or reference materials and resubmit.",
     "Video generation failed. Please try again or contact support.": "Video generation failed. Please try again or contact support.",
-    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again."
+    "Prompt did not pass content review. Please modify your prompt and try again.": "Prompt did not pass content review. Please modify your prompt and try again.",
+    "Weighted cache rate by group": "分組加權快取率",
+    "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.": "每個計費分組內客戶請求逐筆累加的快取讀取 ÷ 輸入 token。每筆請求的輸入 = 依其計費時記錄的規則得到的未快取 prompt + 快取讀取 + 快取寫入，因此輸入多的請求權重更大。尚未重建的小時不計入。",
+    "No group has replayed cache figures in this range yet.": "此範圍內還沒有分組的回放快取資料。",
+    "Cache writes": "快取寫入",
+    "Weighted cache rate": "加權快取率"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"
