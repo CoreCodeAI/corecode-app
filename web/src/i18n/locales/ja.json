@@ -10347,7 +10347,14 @@
     "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.": "Cache reads over input tokens, summed request by request for customers in each billing group. A request’s input is its uncached prompt, read by the rule billing recorded on it, plus its cache reads and writes, so busy requests weigh more. Hours not yet rebuilt are left out.",
     "No group has replayed cache figures in this range yet.": "No group has replayed cache figures in this range yet.",
     "Cache writes": "Cache writes",
-    "Weighted cache rate": "Weighted cache rate"
+    "Weighted cache rate": "Weighted cache rate",
+    "Add your dedicated account manager for more discount offers!": "専任のアカウントマネージャーを追加して、お得な情報を受け取りましょう！",
+    "Account manager WeChat QR code": "アカウントマネージャーの WeChat QR コード",
+    "You are also welcome to leave your WeChat ID so we can serve you better.": "より良いサービスのため、WeChat ID もご記入ください。",
+    "WeChat ID": "WeChat ID",
+    "Enter a valid WeChat ID": "正しい WeChat ID を入力してください",
+    "Thanks! Your account manager will add you soon.": "ありがとうございます。担当者からまもなくご連絡します。",
+    "Failed to save your WeChat ID": "WeChat ID を保存できませんでした"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

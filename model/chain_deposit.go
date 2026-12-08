@@ -187,6 +187,7 @@ func CreditChainDeposit(total ChainDepositTotal, price func(dollars decimal.Deci
 	if result.Outcome == ChainDepositCredits {
 		syncCreditUserQuotaCache(result.TopUp.UserId, result.Quota, common.LogText("%s topup", PaymentProviderChainDeposit))
 		RecordTopupLog(result.TopUp.UserId, chainDepositCreditMessage(total, result), "", PaymentMethodChainDeposit, PaymentProviderChainDeposit)
+		NoteCrmTopUp(result.TopUp)
 	}
 	return result, nil
 }

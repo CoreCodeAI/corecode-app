@@ -26,6 +26,7 @@ import i18next from 'i18next'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 
+import { requestCrmPromptCheck } from '@/features/crm-prompt/check'
 import { useRefreshSelf } from '@/hooks/use-self'
 import { formatQuota } from '@/lib/format'
 
@@ -69,6 +70,8 @@ export function usePaymentConfirmation() {
       const settle = (credited: number | null) => {
         end('idle')
         void refreshSelf()
+        // A large payment makes the customer a lead: ask for the prompt now.
+        requestCrmPromptCheck()
         const message =
           credited && credited > 0
             ? i18next.t('Payment received! Added: {{quota}}', {

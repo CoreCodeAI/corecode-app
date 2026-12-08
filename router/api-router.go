@@ -213,6 +213,9 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
 				selfRoute.POST("/terms/consent", controller.AcceptTermsConsent)
+				selfRoute.GET("/crm-prompt", controller.GetCrmPrompt)
+				selfRoute.POST("/crm-prompt/shown", controller.MarkCrmPromptShown)
+				selfRoute.POST("/crm-prompt/wechat", middleware.UserCriticalRateLimit("crm-prompt"), controller.SubmitCrmWechat)
 
 				// 2FA routes
 				selfRoute.GET("/2fa/status", controller.Get2FAStatus)

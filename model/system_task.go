@@ -29,6 +29,7 @@ const (
 	SystemTaskTypeTopupWatch         = "topup_watch"
 	SystemTaskTypeChainDeposit       = "chain_deposit"
 	SystemTaskTypeSiteInsightsDigest = "site_insights_digest"
+	SystemTaskTypeCrmLeadSync        = "crm_lead_sync"
 
 	systemTaskCleanupBatchSize = 500
 )

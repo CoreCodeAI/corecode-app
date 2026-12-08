@@ -248,6 +248,9 @@ func SubmitInvoice(c *gin.Context) {
 	}
 	invoice := result.Invoice
 	logger.LogInfo(c.Request.Context(), common.LogText("Invoice application created user_id=%d invoice_id=%d order_cents=%d tax_cents=%d tax_method=%s status=%s", userId, invoice.Id, invoice.OrderCents, invoice.TaxCents, invoice.TaxMethod, invoice.Status))
+	// The customer's own application makes them a lead; one an administrator
+	// files for them (CreateInvoiceAdmin) does not.
+	model.RecordCrmLead(userId, model.CrmLeadSourceInvoice, strconv.Itoa(invoice.Id), float64(invoice.OrderCents)/100)
 	if invoice.Status != model.InvoiceStatusPendingPayment {
 		common.ApiSuccess(c, gin.H{"invoice": invoice})
 		return
