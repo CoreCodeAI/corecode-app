@@ -58,6 +58,7 @@ import {
 import { PluginIcon } from '@/features/task-plugins/components/plugin-icon'
 import { useDocumentTitle } from '@/hooks/use-document-title'
 import { useNoIndex } from '@/hooks/use-no-index'
+import { leadGroups } from '@/lib/group-mark'
 import { groupText } from '@/lib/group-text'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { requireServerSuccess } from '@/lib/server-error-message'
@@ -536,7 +537,10 @@ function ModelBackendSignalsSection(props: { model: PricingModel }) {
 function ModelBackendProviderSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const model = props.model
-  const groups = normalizeCatalogItems(model.enable_groups)
+  const groups = leadGroups(
+    normalizeCatalogItems(model.enable_groups),
+    (g) => g
+  )
   const tags = parseTags(model.tags)
   const cells: React.ReactNode[] = []
 

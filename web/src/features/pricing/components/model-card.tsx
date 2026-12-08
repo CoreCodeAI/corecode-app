@@ -21,8 +21,10 @@ import { memo, useMemo, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { GroupMark } from '@/components/group-mark'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { leadGroups } from '@/lib/group-mark'
 import { groupText } from '@/lib/group-text'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
@@ -70,7 +72,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
   const isTokenBased = isTokenBasedModel(model)
   const tokenUnitLabel = tokenUnit === 'K' ? '1K' : '1M'
   const tags = parseTags(props.model.tags)
-  const groups = props.model.enable_groups || []
+  const groups = leadGroups(props.model.enable_groups || [], (g) => g)
   const modelIconKey = props.model.icon || props.model.vendor_icon
   const modelIcon = modelIconKey ? getLobeIcon(modelIconKey, 28) : null
   const initial = props.model.model_name?.charAt(0).toUpperCase() || '?'
@@ -386,6 +388,7 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             <div className='flex min-w-0 items-baseline gap-1.5'>
               <dt className='text-muted-foreground shrink-0'>{t('Groups')}</dt>
               <dd className='flex min-w-0 items-baseline gap-1'>
+                <GroupMark group={groups[0]} className='self-center' />
                 <span
                   className='truncate'
                   title={groups.map((group) => groupText(t, group)).join(', ')}

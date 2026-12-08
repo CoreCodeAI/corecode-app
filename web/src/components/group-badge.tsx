@@ -19,9 +19,11 @@ For commercial licensing, please contact support@quantumnous.com
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { groupMark } from '@/lib/group-mark'
 import { groupText } from '@/lib/group-text'
 import { cn } from '@/lib/utils'
 
+import { GroupMark } from './group-mark'
 import { StatusBadge, type StatusBadgeProps } from './status-badge'
 import { Badge } from './ui/badge'
 
@@ -105,7 +107,7 @@ export function GroupBadge(props: GroupBadgeProps) {
     t,
   })
 
-  const badge = (
+  const statusBadge = (
     <StatusBadge
       {...badgeProps}
       copyable={copyable}
@@ -116,6 +118,15 @@ export function GroupBadge(props: GroupBadgeProps) {
       autoColor={isSpecialGroup ? undefined : groupName}
       className={cn('min-w-0 shrink overflow-hidden', className)}
     />
+  )
+  // CoreCode fork: a marked group shows its mark before the name.
+  const badge = groupMark(groupName) ? (
+    <span className='inline-flex max-w-full min-w-0 items-center gap-1.5'>
+      <GroupMark group={groupName} />
+      {statusBadge}
+    </span>
+  ) : (
+    statusBadge
   )
 
   if (ratio == null && !ratioLabel) {

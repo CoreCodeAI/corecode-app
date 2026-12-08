@@ -21,6 +21,7 @@ import { Activity, Clock, Database, KeyRound } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { GroupMark } from '@/components/group-mark'
 import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -137,9 +138,12 @@ export function GroupCard(props: { group: StatusGroup }) {
           </span>
           <div className='flex min-w-0 flex-1 flex-col gap-2'>
             <div className='flex items-start justify-between gap-2'>
-              <h3 className='min-w-0 truncate text-base leading-6 font-semibold'>
-                {groupName}
-              </h3>
+              <span className='flex min-w-0 items-center gap-1.5'>
+                <GroupMark group={group.name} />
+                <h3 className='min-w-0 truncate text-base leading-6 font-semibold'>
+                  {groupName}
+                </h3>
+              </span>
               <StatusBadge
                 label={stateLabel[group.state] ?? t('Unknown')}
                 variant={STATE_VARIANT[group.state] ?? 'neutral'}

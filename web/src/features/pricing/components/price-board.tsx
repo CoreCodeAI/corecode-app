@@ -21,6 +21,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { CopyButton } from '@/components/copy-button'
+import { GroupMark } from '@/components/group-mark'
 import { Input } from '@/components/ui/input'
 import {
   Popover,
@@ -483,6 +484,7 @@ export function PriceBoard(props: {
             icon={vendors.get(name)?.icon}
             size={featured ? 22 : 18}
           />
+          <GroupMark group={name} />
           <span className={cn('truncate font-medium', featured && 'text-base')}>
             {groupText(t, name)}
           </span>
@@ -579,6 +581,7 @@ export function PriceBoard(props: {
           {groups.length === 1 && (
             <div className='border-primary bg-primary/5 mx-auto flex max-w-full items-center gap-3 rounded-xl border px-6 py-4'>
               <VendorIcon icon={vendors.get(group)?.icon} size={22} />
+              <GroupMark group={group} />
               <span className='truncate text-lg font-semibold'>
                 {groupText(t, group)}
               </span>
@@ -621,6 +624,7 @@ export function PriceBoard(props: {
                       )}
                       {section.groups.map((name) => (
                         <SelectItem key={name} value={name}>
+                          <GroupMark group={name} />
                           {groupText(t, name)}
                           {showsDiscount(name, groupDiscountAt(name)) && (
                             <span className='text-primary ml-2 font-mono text-xs'>

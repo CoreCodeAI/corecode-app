@@ -16,6 +16,8 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { leadingGroupRank } from '@/lib/group-mark'
+
 import type { PricingModel } from '../types'
 
 export interface GroupVendor {
@@ -85,7 +87,7 @@ export function groupVendor(
 const TRAILING_GROUPS = new Set(['Claude(AWS Quick)'])
 
 /**
- * Claude groups first, then each other vendor's groups together: the vendor
+ * Leading groups (lib/group-mark) first, then Claude groups, then each other vendor's groups together: the vendor
  * whose cheapest group is cheapest first. Within a vendor, groups priced by
  * the token come before those priced per call (images, video), each dearest
  * first, and a trailing group after the rest. Groups no vendor claims come last.
@@ -113,8 +115,14 @@ export function orderGroups(
     if (vendor === undefined) return Number.MAX_VALUE
     return cheapest.get(vendor) ?? Number.MAX_VALUE
   }
+  // -1 for an ordinary group, so it sorts after every leading one.
+  const lead = (group: string) => {
+    const place = leadingGroupRank(group)
+    return place === -1 ? Number.MAX_VALUE : place
+  }
   return [...groups].sort(
     (a, b) =>
+      lead(a) - lead(b) ||
       rank(a) - rank(b) ||
       (vendorOf(a) ?? '').localeCompare(vendorOf(b) ?? '') ||
       Number(tokenPriced(b)) - Number(tokenPriced(a)) ||

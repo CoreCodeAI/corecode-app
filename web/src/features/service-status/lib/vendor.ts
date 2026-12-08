@@ -20,6 +20,7 @@ For commercial licensing, please contact support@quantumnous.com
  * CoreCode fork: the vendor behind each status group, for the card's logo
  * and the page's platform filter.
  */
+import { leadingGroupRank } from '@/lib/group-mark'
 import { resolveModelProvider } from '@/lib/model-provider'
 
 import type { StatusGroup } from '../types'
@@ -65,7 +66,10 @@ function vendorRank(key: string): number {
   return rank === -1 ? VENDOR_ORDER.length : rank
 }
 
-/** The groups in vendor order; groups of one vendor keep their order. */
+/**
+ * The groups in vendor order, with leading groups (lib/group-mark) first;
+ * the other groups of one vendor keep their order.
+ */
 export function sortGroupsByVendor<
   T extends Pick<StatusGroup, 'name' | 'model'>,
 >(groups: readonly T[]): T[] {
@@ -73,9 +77,16 @@ export function sortGroupsByVendor<
     .map((group, index) => ({
       group,
       index,
+      lead: leadingGroupRank(group.name),
       rank: vendorRank(groupVendorKey(group)),
     }))
-    .sort((a, b) => a.rank - b.rank || a.index - b.index)
+    .sort(
+      (a, b) =>
+        (a.lead === -1 ? Number.MAX_VALUE : a.lead) -
+          (b.lead === -1 ? Number.MAX_VALUE : b.lead) ||
+        a.rank - b.rank ||
+        a.index - b.index
+    )
     .map((item) => item.group)
 }
 

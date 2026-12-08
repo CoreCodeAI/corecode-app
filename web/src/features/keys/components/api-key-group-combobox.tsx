@@ -20,6 +20,7 @@ import { Check, ChevronsUpDown } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { GroupMark } from '@/components/group-mark'
 import { Button } from '@/components/ui/button'
 import {
   Command,
@@ -35,6 +36,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover'
 import { useMediaQuery } from '@/hooks'
+import { leadGroups } from '@/lib/group-mark'
 import { cn } from '@/lib/utils'
 
 import {
@@ -73,14 +75,13 @@ export function ApiKeyGroupCombobox({
   const isAutoSelected = selectedOption?.value === 'auto'
 
   // CoreCode fork: the server sends groups as a Go map, so they arrive sorted
-  // by byte order and uppercase names land ahead of `auto`. Auto always
-  // leads the list; the other groups keep the order they arrived in.
-  const orderedOptions = useMemo(() => {
-    const auto = options.filter((option) => option.value === 'auto')
-    return auto.length === 0
-      ? options
-      : [...auto, ...options.filter((option) => option.value !== 'auto')]
-  }, [options])
+  // by byte order and uppercase names land ahead of `auto`. Auto and the
+  // other leading groups (lib/group-mark) lead the list; the rest keep the
+  // order they arrived in.
+  const orderedOptions = useMemo(
+    () => leadGroups(options, (option) => option.value),
+    [options]
+  )
 
   const filteredOptions = useMemo(() => {
     const search = searchValue.trim().toLowerCase()
@@ -133,8 +134,11 @@ export function ApiKeyGroupCombobox({
         )}
         <span className='flex min-w-0 flex-1 items-center justify-between gap-2 sm:gap-3'>
           <span className='min-w-0'>
-            <span className='block truncate font-medium'>
-              {selectedOption?.label || placeholder || t('Select a group')}
+            <span className='flex min-w-0 items-center gap-1.5'>
+              <GroupMark group={selectedOption?.value} />
+              <span className='block truncate font-medium'>
+                {selectedOption?.label || placeholder || t('Select a group')}
+              </span>
             </span>
             {selectedOption?.desc && (
               <span className='text-muted-foreground block truncate text-[11px] sm:text-xs'>
@@ -201,8 +205,11 @@ export function ApiKeyGroupCombobox({
                       )}
                     />
                     <span className='min-w-0 flex-1'>
-                      <span className='block truncate font-medium'>
-                        {option.label}
+                      <span className='flex min-w-0 items-center gap-1.5'>
+                        <GroupMark group={option.value} />
+                        <span className='block truncate font-medium'>
+                          {option.label}
+                        </span>
                       </span>
                       {option.desc && (
                         <span className='text-muted-foreground block truncate text-xs'>
