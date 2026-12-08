@@ -2,6 +2,10 @@
 
 Status: implemented
 
+Amended on 2026-12-08 by `../bug-fix/2026-12-08-keep-an-unkeyed-claude-request-on-its-tokens-channel.md`:
+a user id that is not a session no longer turns the session mode `off`; the request falls back to
+its token's previous channel.
+
 ## Problem
 
 The `claude cli trace` rule reads `metadata.user_id` and uses the whole value as the channel affinity key. Claude Code puts three identities in that field: a device id, an account id, and the session id. The session id is the conversation. The other two are not.

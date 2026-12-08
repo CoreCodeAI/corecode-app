@@ -191,7 +191,9 @@ func RecordLastChannel(c *gin.Context, modelName string, channelID int) {
 	if RequestPolicy(c).SessionMode == "off" {
 		return
 	}
-	if _, _, ok := getChannelAffinityContext(c); !ok {
+	// A rule must have matched this request. Its pin key can be empty: a
+	// request the rule cannot key still records the channel for its token.
+	if _, ok := getChannelAffinityMeta(c); !ok {
 		return
 	}
 	if setting.SwitchOnSuccess {
@@ -709,6 +711,9 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		userAgent = c.Request.UserAgent()
 	}
 
+	// The first rule that covers the request but finds no key in it. A later
+	// rule may still key the request; only when none does is this one used.
+	var keyless *operation_setting.ChannelAffinityRule
 	for _, rule := range setting.Rules {
 		if !matchAnyRegexCached(rule.ModelRegex, modelName) {
 			continue
@@ -729,6 +734,9 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 			}
 		}
 		if affinityValue == "" {
+			if keyless == nil {
+				keyless = &rule
+			}
 			continue
 		}
 		if rule.ValueRegex != "" && !matchAnyRegexCached([]string{rule.ValueRegex}, affinityValue) {
@@ -739,18 +747,21 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		// device id and an account id. Bind on the session UUID. A user id that
 		// is not one of those session forms does not bind: other clients use
 		// this field as a stable end-user id, and keying on it would pin every
-		// conversation of that user to one channel. The rule still matches, so
-		// its header template applies.
-		sessionField := claudeCodeUserIDSource(usedSource)
-		if sessionField {
+		// conversation of that user to one channel across tokens and hours. The
+		// rule still matches, so its header template applies, and the request
+		// falls back to its token's previous channel.
+		if claudeCodeUserIDSource(usedSource) {
 			// The generic extractor returns an object's raw JSON, which also
 			// starts with "{". Only a string field is a Claude Code user id.
 			userID, isString := claudeCodeUserIDString(c)
-			if !isString {
-				affinityValue = ""
-			} else {
-				affinityValue = claudeCodeSessionID(userID)
+			sessionID := ""
+			if isString {
+				sessionID = claudeCodeSessionID(userID)
 			}
+			if sessionID == "" {
+				return preferLastChannelWithoutKey(c, setting, rule, usedSource, modelName, usingGroup, path, true)
+			}
+			affinityValue = sessionID
 		}
 
 		ttlSeconds := rule.TTLSeconds
@@ -760,10 +771,6 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		cacheKeySuffix := buildChannelAffinityCacheKeySuffix(rule, modelName, usingGroup, affinityValue)
 		cacheKeyFull := channelAffinityCacheNamespace + ":" + cacheKeySuffix
 		state.SessionMode, state.SessionModeSource = EffectiveSessionMode(setting, rule)
-		if sessionField && affinityValue == "" {
-			state.SessionMode = "off"
-			state.SessionModeSource = "session_rule"
-		}
 		state.RuleName = rule.Name
 		setChannelAffinityContext(c, channelAffinityMeta{
 			CacheKey:       cacheKeyFull,
@@ -809,7 +816,58 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		}
 		return 0, false
 	}
+	if keyless != nil {
+		return preferLastChannelWithoutKey(c, setting, *keyless, operation_setting.ChannelAffinityKeySource{}, modelName, usingGroup, path, false)
+	}
 	return 0, false
+}
+
+// preferLastChannelWithoutKey serves a request that a rule covers but cannot
+// key: its body has no metadata.user_id, or that field is not a Claude Code
+// session. No pin is read or written, since the key would be empty or the
+// end-user id. The request still prefers the channel that served its token's
+// previous request, and records its own channel for the next one, so a client
+// that does not send Claude Code's session keeps its cache on one upstream
+// instead of a random one per request. withTemplate applies the rule's header
+// template; it is set when the rule's key field was present.
+func preferLastChannelWithoutKey(c *gin.Context, setting *operation_setting.ChannelAffinitySetting, rule operation_setting.ChannelAffinityRule, usedSource operation_setting.ChannelAffinityKeySource, modelName string, usingGroup string, path string, withTemplate bool) (int, bool) {
+	state := RequestPolicy(c)
+	mode, source := EffectiveSessionMode(setting, rule)
+	if mode == "off" && !withTemplate {
+		return 0, false
+	}
+	// Without a key there is no binding a strict mode could insist on.
+	if mode == "strict" {
+		mode = "prefer"
+	}
+	state.SessionMode, state.SessionModeSource = mode, source
+	state.RuleName = rule.Name
+	meta := channelAffinityMeta{
+		TTLSeconds:    rule.TTLSeconds,
+		RuleName:      rule.Name,
+		KeySourceType: strings.TrimSpace(usedSource.Type),
+		KeySourceKey:  strings.TrimSpace(usedSource.Key),
+		KeySourcePath: strings.TrimSpace(usedSource.Path),
+		UsingGroup:    usingGroup,
+		ModelName:     modelName,
+		RequestPath:   path,
+	}
+	if withTemplate {
+		meta.ParamTemplate = cloneStringAnyMap(rule.ParamOverrideTemplate)
+	}
+	setChannelAffinityContext(c, meta)
+	state.AddEvent(PolicyEvent{Decision: PolicyDecision{Action: "match", Reason: "session_key_missing", Source: "session_rule"}})
+	if mode == "off" {
+		return 0, false
+	}
+	lastChannelID, ok := getPreferredLastChannel(c, modelName, usingGroup)
+	if !ok {
+		return 0, false
+	}
+	meta.LastChannelFallback = true
+	setChannelAffinityContext(c, meta)
+	state.AddEvent(PolicyEvent{Decision: PolicyDecision{Action: "select", Reason: "last_channel_fallback", Source: "last_channel"}})
+	return lastChannelID, true
 }
 
 func ShouldSkipRetryAfterChannelAffinityFailure(c *gin.Context) bool {
