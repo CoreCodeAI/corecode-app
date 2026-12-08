@@ -421,9 +421,8 @@ export function attemptsSentence(
 }
 
 /**
- * The overview's quota signal: the Claude pool's quota is tight or short
- * under the forecast the account pool tab opens under. Its detail is the
- * accounts to add. Nothing when it has room, or without an outlook.
+ * The overview's quota signal: the Claude pool's quota is tight or short.
+ * Its detail is the accounts to add. Nothing when it has room, or without an outlook.
  */
 export function overviewQuotaSignals(
   t: TFunction,

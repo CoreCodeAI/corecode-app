@@ -18,21 +18,13 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { getRouteApi } from '@tanstack/react-router'
-import { RefreshCw } from 'lucide-react'
+import { ExternalLink, RefreshCw } from 'lucide-react'
 import { Fragment, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { SectionPageLayout } from '@/components/layout'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -42,7 +34,6 @@ import {
   getInsights,
   getPoolOutlook,
   getUpstreamRunway,
-  getPoolUsage,
   VIEW_MAX_DAYS,
   type InsightsView,
 } from './api'
@@ -55,28 +46,19 @@ import {
   INSIGHTS_PRESETS,
   INSIGHTS_TAB_GROUPS,
   OVERVIEW_VIEWS,
-  POOL_REFRESH_CHOICES,
   previousRange,
   rangeStart,
-  readPoolRefresh,
   sourceState,
   STALE_VIEW_SECONDS,
   TODAY_DAYS,
   useInsightsFormat,
-  writePoolRefresh,
   type InsightsRangeInfo,
   type InsightsSources,
   type SourceState,
   type InsightsTab,
 } from './lib'
 import { InsightsSpanContext } from './partial-days'
-import type {
-  EngineOutlook,
-  LogsSince,
-  PoolProvider,
-  PoolUsage,
-  UpstreamRunway,
-} from './types'
+import type { EngineOutlook, LogsSince, UpstreamRunway } from './types'
 
 const route = getRouteApi('/_authenticated/site-insights/')
 
@@ -85,7 +67,6 @@ const route = getRouteApi('/_authenticated/site-insights/')
 const TAB_MODULES = {
   overview: () => import('./components/overview-tab'),
   capacity: () => import('./components/capacity-tab'),
-  pool: () => import('./components/pool-tab'),
   quality: () => import('./components/quality-tab'),
   upstream: () => import('./components/upstream-tab'),
   finance: () => import('./components/finance-tab'),
@@ -95,16 +76,13 @@ const TAB_MODULES = {
   channels: () => import('./components/channels-tab'),
   risk: () => import('./components/risk-tab'),
   personas: () => import('./components/personas-tab'),
-} satisfies Record<InsightsTab, () => Promise<unknown>>
+} satisfies Record<Exclude<InsightsTab, 'pool'>, () => Promise<unknown>>
 
 const OverviewTab = lazy(() =>
   TAB_MODULES.overview().then((module) => ({ default: module.OverviewTab }))
 )
 const CapacityTab = lazy(() =>
   TAB_MODULES.capacity().then((module) => ({ default: module.CapacityTab }))
-)
-const PoolTab = lazy(() =>
-  TAB_MODULES.pool().then((module) => ({ default: module.PoolTab }))
 )
 const QualityTab = lazy(() =>
   TAB_MODULES.quality().then((module) => ({ default: module.QualityTab }))
@@ -149,8 +127,7 @@ function TabFallback() {
   )
 }
 
-// The capacity view carries live in-flight counts; the pool is all live.
-// The pool tab itself refreshes at the interval chosen on it.
+// Capacity carries live in-flight counts; the overview also reads the engine pool.
 const REFRESH_MS: Partial<Record<InsightsView, number>> = {
   capacity: 30_000,
   pool: 15_000,
@@ -202,7 +179,6 @@ export function SiteInsights() {
     return () => clearInterval(timer)
   }, [])
   const behind = clock - now > STALE_VIEW_SECONDS
-  const [poolRefresh, setPoolRefresh] = useState(readPoolRefresh)
   // A range of days starts on the hour it starts in, so a span is the same on
   // every tab; today starts at the viewer's midnight.
   const range: InsightsRangeInfo = {
@@ -291,44 +267,22 @@ export function SiteInsights() {
       meta: { errorToast: false },
     }
   }
-  const view = tab === 'overview' ? undefined : tab
+  const view = tab === 'overview' || tab === 'pool' ? undefined : tab
   const query = useQuery({
     ...insightsQuery(view ?? 'capacity'),
     enabled: view !== undefined,
-    refetchInterval:
-      view === 'pool'
-        ? poolRefresh * 1000 || false
-        : ((view && REFRESH_MS[view]) ?? false),
+    refetchInterval: (view && REFRESH_MS[view]) ?? false,
     // A new range keeps the old figures on screen until its own arrive. Only
     // the same tab's data fits its component, so another tab starts empty.
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === view ? previous : undefined,
   })
-  // The pool tab's use on both sides moves slowly; the server shares a
-  // read for a minute.
-  const provider: PoolProvider = search.provider ?? 'claude'
-  const usage = useQuery({
-    queryKey: ['site-insights', 'pool-usage', provider],
-    queryFn: () => getPoolUsage(provider),
-    enabled: tab === 'pool',
-    refetchInterval: poolRefresh ? 60_000 : false,
-    staleTime: 30_000,
-  })
-  // The Claude pool's quota ahead moves with the pool, so it refreshes with
-  // it. Its failure is shown in its own panel, not as a toast on every poll.
-  // The capacity tab and the overview read the same query for their verdicts,
-  // which fall back to their own wording without it.
+  // Capacity and overview share the engine quota outlook.
   const outlook = useQuery({
     queryKey: ['site-insights', 'pool-outlook'],
     queryFn: getPoolOutlook,
-    enabled:
-      (tab === 'pool' && provider === 'claude') ||
-      tab === 'capacity' ||
-      tab === 'overview',
-    refetchInterval:
-      tab === 'pool'
-        ? poolRefresh * 1000 || false
-        : (REFRESH_MS.capacity ?? false),
+    enabled: tab === 'capacity' || tab === 'overview',
+    refetchInterval: REFRESH_MS.capacity,
     meta: { errorToast: false },
   })
   // How long each upstream account's balance lasts. Balances are live and the
@@ -348,6 +302,7 @@ export function SiteInsights() {
     queryKey: ['site-insights', 'day-profile'],
     queryFn: getDayProfile,
     staleTime: 60 * 60_000,
+    enabled: tab !== 'pool',
     retry: false,
     meta: { errorToast: false },
   })
@@ -428,18 +383,18 @@ export function SiteInsights() {
           ...OVERVIEW_VIEWS.filter((item) => item !== 'pool').map(viewStart)
         )
       : range.start
-  // The pool is live and has no earlier period.
+  // Personas has no earlier period.
   const previous = useQuery({
     ...previousQuery(view ?? 'capacity'),
-    enabled: view !== undefined && view !== 'pool' && view !== 'personas',
+    enabled: view !== undefined && view !== 'personas',
   })
   const prefetch = (next: InsightsTab) => {
-    if (next === tab) return
+    if (next === tab || next === 'pool') return
     // The tab's code, so it is there by the click.
     void TAB_MODULES[next]()
     if (next === 'overview') return
     void queryClient.prefetchQuery(insightsQuery(next))
-    if (next !== 'pool' && next !== 'personas') {
+    if (next !== 'personas') {
       void queryClient.prefetchQuery(previousQuery(next))
     }
     if (next === 'channels' || next === 'risk') {
@@ -480,18 +435,7 @@ export function SiteInsights() {
   }
   const presetLabel = (preset: number) =>
     preset === TODAY_DAYS ? t('Today') : t('{{count}} days', { count: preset })
-  const refreshLabel = (seconds: number) => {
-    if (seconds === 0) return t('Off')
-    if (seconds < 60) return t('Every {{count}} seconds', { count: seconds })
-    return t('Every {{count}} minutes', { count: seconds / 60 })
-  }
-  const refreshItems = POOL_REFRESH_CHOICES.map((seconds) => ({
-    value: String(seconds),
-    label: refreshLabel(seconds),
-  }))
   const fetching = view ? query.isFetching : overviewFetching > 0
-  // The pool is live and refreshes itself: its figures are from its last read.
-  const asOf = tab === 'pool' ? Math.floor(query.dataUpdatedAt / 1000) : now
   const readsBusinessPrevious = tab === 'growth' || tab === 'finance'
   const sources: InsightsSources = {
     view: sourceState(query),
@@ -588,32 +532,8 @@ export function SiteInsights() {
                 ))}
               </TabsList>
             </Tabs>
-            <div className='flex items-center gap-2'>
-              {tab === 'pool' ? (
-                <Select
-                  items={refreshItems}
-                  value={String(poolRefresh)}
-                  onValueChange={(value) => {
-                    if (value === null) return
-                    const next = Number(value)
-                    setPoolRefresh(next)
-                    writePoolRefresh(next)
-                  }}
-                >
-                  <SelectTrigger className='h-8' aria-label={t('Auto refresh')}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent alignItemWithTrigger={false}>
-                    <SelectGroup>
-                      {refreshItems.map((item) => (
-                        <SelectItem key={item.value} value={item.value}>
-                          {item.label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              ) : (
+            {tab !== 'pool' && (
+              <div className='flex items-center gap-2'>
                 <ToggleGroup
                   variant='outline'
                   size='sm'
@@ -654,30 +574,32 @@ export function SiteInsights() {
                     </ToggleGroupItem>
                   ))}
                 </ToggleGroup>
-              )}
-              {asOf > 0 && (
                 <span className='text-muted-foreground text-xs whitespace-nowrap tabular-nums'>
-                  {t('As of {{time}}', { time: fmt.clock(asOf) })}
+                  {t('As of {{time}}', { time: fmt.clock(now) })}
                 </span>
-              )}
-              <SectionMenu container={contentRef} />
-              <Button
-                variant='outline'
-                size='icon-sm'
-                aria-label={t('Refresh')}
-                onClick={() => setNow(Math.floor(Date.now() / 1000))}
-                disabled={fetching}
-              >
-                <RefreshCw className={fetching ? 'animate-spin' : undefined} />
-              </Button>
-            </div>
+                <SectionMenu container={contentRef} />
+                <Button
+                  variant='outline'
+                  size='icon-sm'
+                  aria-label={t('Refresh')}
+                  onClick={() => setNow(Math.floor(Date.now() / 1000))}
+                  disabled={fetching}
+                >
+                  <RefreshCw
+                    className={fetching ? 'animate-spin' : undefined}
+                  />
+                </Button>
+              </div>
+            )}
           </div>
           {behind && tab !== 'pool' && (
             <p className='text-muted-foreground text-xs'>
               {t('Figures are from then; Refresh reads to now.')}
             </p>
           )}
-          <LogsNote start={pageStart} logsSince={logsSince?.logs_since} />
+          {tab !== 'pool' && (
+            <LogsNote start={pageStart} logsSince={logsSince?.logs_since} />
+          )}
           {view && query.isError && (
             <p className='text-destructive text-sm'>
               {query.error instanceof Error
@@ -694,7 +616,8 @@ export function SiteInsights() {
           >
             <div ref={contentRef} className='grid grid-cols-[minmax(0,1fr)]'>
               <Suspense fallback={<TabFallback />}>
-                {view ? (
+                {tab === 'pool' && <PoolTab />}
+                {view && (
                   <InsightsView
                     view={view}
                     data={query.data}
@@ -721,23 +644,6 @@ export function SiteInsights() {
                           }),
                         }),
                     }}
-                    pool={{
-                      provider,
-                      onProvider: (next) =>
-                        navigate({
-                          search: (prev) => ({ ...prev, provider: next }),
-                        }),
-                      usage: usage.data,
-                      usageError:
-                        usage.error instanceof Error
-                          ? usage.error.message
-                          : undefined,
-                      outlook: outlook.data,
-                      outlookError:
-                        outlook.error instanceof Error
-                          ? outlook.error.message
-                          : undefined,
-                    }}
                     capacity={{
                       vendor: search.vendor ?? 'all',
                       onVendor: (next) =>
@@ -760,7 +666,8 @@ export function SiteInsights() {
                       },
                     }}
                   />
-                ) : (
+                )}
+                {tab === 'overview' && (
                   <OverviewTab
                     current={(next) => insightsQuery(next, false)}
                     previous={(next) => previousQuery(next, false)}
@@ -780,10 +687,44 @@ export function SiteInsights() {
   )
 }
 
+function PoolTab() {
+  const { t } = useTranslation()
+  return (
+    <section className='bg-card grid justify-items-start gap-3 rounded-xl border p-4'>
+      <h2 className='text-sm font-semibold'>{t('Account pool')}</h2>
+      <p className='text-muted-foreground text-sm'>
+        {t(
+          'Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.'
+        )}
+      </p>
+      <Button
+        role='link'
+        nativeButton={false}
+        render={
+          <a
+            href='http://localhost:8080/admin/accounts'
+            target='_blank'
+            rel='noopener noreferrer'
+          />
+        }
+      >
+        {t('Open Sub2API accounts')}
+        <ExternalLink data-icon='inline-end' aria-hidden='true' />
+      </Button>
+    </section>
+  )
+}
+
 function InsightsView(props: {
   view: Exclude<
     InsightsView,
-    'business' | 'keys' | 'customers' | 'model-behavior' | 'campaigns' | 'gate'
+    | 'pool'
+    | 'business'
+    | 'keys'
+    | 'customers'
+    | 'model-behavior'
+    | 'campaigns'
+    | 'gate'
   >
   data: unknown
   previous: unknown
@@ -797,14 +738,6 @@ function InsightsView(props: {
   campaigns: unknown
   gate: unknown
   models: { selected: string[]; onChange: (models: string[]) => void }
-  pool: {
-    provider: PoolProvider
-    onProvider: (provider: PoolProvider) => void
-    usage: PoolUsage | undefined
-    usageError: string | undefined
-    outlook: EngineOutlook | undefined
-    outlookError: string | undefined
-  }
   capacity: {
     vendor: CapacityVendor
     onVendor: (vendor: CapacityVendor) => void
@@ -817,8 +750,7 @@ function InsightsView(props: {
   const previous = props.previous as never
   const range = props.range
   const onOpen = props.onOpen
-  // Every tab but the pool gets its queries' states. A spread, so a tab that
-  // does not declare sources yet still type-checks.
+  // A spread, so a tab that does not declare sources yet still type-checks.
   const states = { sources: props.sources }
   switch (props.view) {
     case 'capacity':
@@ -906,8 +838,6 @@ function InsightsView(props: {
           {...states}
         />
       )
-    case 'pool':
-      return <PoolTab data={props.data as never} {...props.pool} />
     case 'channels':
       return (
         <ChannelsTab

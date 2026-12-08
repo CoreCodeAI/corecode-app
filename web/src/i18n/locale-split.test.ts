@@ -58,9 +58,8 @@ describe('the locale split for the boot and core pages', () => {
   })
 
   test('reads keys after and inside template literals with substitutions', () => {
-    // The pool tab names this after several `${...}` templates; their closing
-    // backticks once opened matches that swallowed it, so it went to core.
-    expect(parts.get('Left before the line')).toBe('rest')
+    // The model details page names this after interpolated templates.
+    expect(parts.get('Copy link to this model')).toBe('rest')
     // The error page names this inside one: `${t('...')} ...`.
     expect(parts.get('Oops! Something went wrong')).toBe('boot')
   })

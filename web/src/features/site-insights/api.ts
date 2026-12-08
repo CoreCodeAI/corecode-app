@@ -32,7 +32,6 @@ import type {
   CustomerInsights,
   EngineOutlook,
   EnginePool,
-  EngineResetResult,
   ExperienceInsights,
   FinanceInsights,
   GateInsights,
@@ -40,9 +39,7 @@ import type {
   InsightsRange,
   KeyInsights,
   ModelBehavior,
-  PoolProvider,
   PersonaInsights,
-  PoolUsage,
   QualityInsights,
   RiskInsights,
   UpstreamInsights,
@@ -196,18 +193,6 @@ export async function getUpstreamRunway(): Promise<UpstreamRunway> {
   return res.data.data
 }
 
-/** One provider's use on new-api and gpt-load, with a forecast. */
-export async function getPoolUsage(provider: PoolProvider): Promise<PoolUsage> {
-  const res = await api.get<ApiResponse<PoolUsage>>(
-    '/api/site-insights/pool-usage',
-    { params: { provider } }
-  )
-  if (!res.data.success || res.data.data === undefined) {
-    throw createServerError(res.data, 'Failed to load site insights')
-  }
-  return res.data.data
-}
-
 /**
  * The Claude pool's quota over the next 5 hours, 24 hours and 7 days against
  * each demand forecast. The server shares one computation for 5 seconds.
@@ -292,63 +277,6 @@ export async function saveConcurrencyTiers(
   if (!res.data.success) {
     throw createServerError(res.data, 'Failed to save concurrency tiers')
   }
-}
-
-/**
- * Records in corecode-engine the billing date an operator read for one
- * provider organization, as YYYY-MM-DD; an empty date removes it.
- */
-export async function saveSubscriptionRenewal(params: {
-  organizationUUID: string
-  renewsOn: string
-  organizationName: string
-}): Promise<void> {
-  const res = await api.put<ApiResponse<unknown>>(
-    `/api/site-insights/pool/subscription-renewals/${encodeURIComponent(params.organizationUUID)}`,
-    { renews_on: params.renewsOn, organization_name: params.organizationName }
-  )
-  if (!res.data.success) {
-    throw createServerError(res.data, 'Failed to save the renewal date')
-  }
-}
-
-/**
- * Sets an engine account's manual weight, 1 to 100, or clears it with null
- * so the account returns to the default of 50.
- */
-export async function saveCredentialWeight(params: {
-  groupId: number
-  credentialId: number
-  weight: number | null
-}): Promise<void> {
-  const res = await api.put<ApiResponse<unknown>>(
-    `/api/site-insights/pool/groups/${params.groupId}/credentials/${params.credentialId}/weight`,
-    { weight: params.weight }
-  )
-  if (!res.data.success) {
-    throw createServerError(res.data, 'Failed to save the schedule weight')
-  }
-}
-
-/**
- * Redeems one quota reset credit of an engine account: of the kind given, or
- * the one the provider picks without a kind. A retry after an unknown outcome
- * must reuse the idempotency key so the engine answers for the same redemption.
- */
-export async function consumeResetCredit(params: {
-  groupId: number
-  credentialId: number
-  kind: 'full' | 'partial' | ''
-  idempotencyKey: string
-}): Promise<EngineResetResult> {
-  const res = await api.post<ApiResponse<EngineResetResult>>(
-    `/api/site-insights/pool/groups/${params.groupId}/credentials/${params.credentialId}/reset-credits`,
-    { kind: params.kind, idempotency_key: params.idempotencyKey }
-  )
-  if (!res.data.success || res.data.data === undefined) {
-    throw createServerError(res.data, 'The reset failed.')
-  }
-  return res.data.data
 }
 
 /**

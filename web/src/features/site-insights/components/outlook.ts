@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
-import { useTranslation } from 'react-i18next'
 
 import { accountPrice } from '../lib'
 import {
@@ -35,7 +34,7 @@ import type { Tone } from './shared'
 /** How a window's supply stands against its demand. */
 export type Coverage = 'enough' | 'tight' | 'short'
 
-/** The forecast the account pool tab opens under, and the capacity verdict reads. */
+/** The forecast the capacity and overview verdicts read. */
 const DEFAULT_FORECAST: OutlookModelId = 'smart'
 
 // Demand above this share of the supply reads as tight.
@@ -95,35 +94,10 @@ export function pickModel(
   return available.find((model) => model.id === picked) ?? available.at(-1)
 }
 
-/** How many leading samples stand within `hours` from now. */
-export function samplesWithin(sampleHours: number[], hours: number): number {
-  let count = 0
-  while (count < sampleHours.length && sampleHours[count] <= hours) count++
-  return count
-}
-
-/** The index of the sample nearest `hours`; samples are ascending. */
-export function nearestSample(sampleHours: number[], hours: number): number {
-  let low = 0
-  let high = sampleHours.length - 1
-  while (high - low > 1) {
-    const middle = (low + high) >> 1
-    if (sampleHours[middle] <= hours) low = middle
-    else high = middle
-  }
-  return hours - sampleHours[low] <= sampleHours[high] - hours ? low : high
-}
-
 /** A window's name: "Next 7 days", or "Next 24 hours" under a week. */
 export function windowName(t: TFunction, hours: number): string {
   if (hours === 168) return t('Next 7 days')
   return t('Next {{count}} hours', { count: hours })
-}
-
-/** The windows' names, shared by the remaining and forecast panels. */
-export function useWindowLabel() {
-  const { t } = useTranslation()
-  return (hours: number) => windowName(t, hours)
 }
 
 const COVERAGE_RANK: Record<Coverage, number> = {
@@ -134,8 +108,7 @@ const COVERAGE_RANK: Record<Coverage, number> = {
 
 /**
  * The quota window nearest to binding: the one that is short, else tight,
- * else the one with the largest share of its supply taken. Its addition is
- * the first the forecast offers, as the account pool tab reads it.
+ * else the one with the largest share of its supply taken.
  */
 export type QuotaBinding = {
   coverage: Coverage
@@ -222,12 +195,4 @@ export function quotaSentences(
     lead,
     add,
   }
-}
-
-// One color per source of quota, the same in the bar, its legend, the reset
-// list and the forecast chart's reset marks.
-export const QUOTA_PART_COLORS = {
-  held: 'bg-primary',
-  five: 'bg-chart-2',
-  week: 'bg-chart-3',
 }

@@ -18,14 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, it } from 'vitest'
 
-import {
-  accountsToAdd,
-  coverage,
-  nearestSample,
-  pickModel,
-  samplesWithin,
-  windowOf,
-} from '../outlook'
+import { accountsToAdd, coverage, pickModel, windowOf } from '../outlook'
 import { outlook, outlookModel, outlookWindow } from './outlook-fixture'
 
 describe('a window’s coverage', () => {
@@ -82,24 +75,5 @@ describe('the model shown', () => {
     })
     expect(pickModel(linearOnly, 'smart')?.id).toBe('linear_24h')
     expect(pickModel(outlook({ models: [] }), 'smart')).toBeUndefined()
-  })
-})
-
-describe('curve samples', () => {
-  const hours = [0, 1, 2, 3, 4, 5, 12, 24, 96, 168]
-
-  it('counts the samples inside a window, its end included', () => {
-    expect(samplesWithin(hours, 5)).toBe(6)
-    expect(samplesWithin(hours, 24)).toBe(8)
-    expect(samplesWithin(hours, 168)).toBe(10)
-  })
-
-  it('finds the sample nearest a moment', () => {
-    expect(nearestSample(hours, 0)).toBe(0)
-    expect(nearestSample(hours, 1.4)).toBe(1)
-    expect(nearestSample(hours, 1.6)).toBe(2)
-    expect(nearestSample(hours, 60)).toBe(7)
-    expect(nearestSample(hours, 61)).toBe(8)
-    expect(nearestSample(hours, 400)).toBe(9)
   })
 })

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { render, renderHook, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -142,6 +143,29 @@ describe('a list with no rows', () => {
     expect(screen.getByText('Could not be read')).toBeInTheDocument()
     rerender(<Breakdown items={null} empty='No failed requests' />)
     expect(screen.getByText('No failed requests')).toBeInTheDocument()
+  })
+})
+
+describe('breakdown rows', () => {
+  it('shows the full name, count and share on hover', async () => {
+    const user = userEvent.setup()
+    const name = 'a failure reason long enough that the row truncates it'
+    render(
+      <Breakdown
+        items={[
+          { name, count: 3 },
+          { name: 'other', count: 1 },
+        ]}
+        empty='none'
+      />
+    )
+
+    await user.hover(screen.getByRole('generic', { name: new RegExp(name) }))
+
+    const tooltip = await screen.findByText('3 of 4 · 75%')
+    expect(tooltip.closest('[data-slot=tooltip-content]')).toHaveTextContent(
+      name
+    )
   })
 })
 

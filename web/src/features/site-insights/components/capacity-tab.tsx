@@ -668,7 +668,6 @@ export function CapacityTab(props: {
             search={(prev) => ({
               ...prev,
               tab: 'pool' as const,
-              provider: vendor === 'all' ? prev.provider : vendor,
               vendor: vendor === 'all' ? undefined : vendor,
             })}
             className='text-primary font-medium hover:underline'

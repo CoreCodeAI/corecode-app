@@ -50,11 +50,6 @@ const siteInsightsSearchSchema = z.object({
   rolling: z.boolean().optional().catch(undefined),
   // The quality tab's model filter; every model when absent.
   models: z.array(z.string()).max(100).optional().catch(undefined),
-  // The pool tab's provider; Claude when absent.
-  provider: z
-    .enum(['claude', 'codex', 'grok', 'gemini'])
-    .optional()
-    .catch(undefined),
   // The capacity tab's provider; every provider when absent.
   vendor: z
     .enum(['claude', 'codex', 'grok', 'gemini'])
