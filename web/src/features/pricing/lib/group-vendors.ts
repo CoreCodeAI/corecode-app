@@ -87,7 +87,7 @@ const TRAILING_GROUPS = new Set(['Claude(AWS Quick)'])
 /**
  * Claude groups first, then each other vendor's groups together: the vendor
  * whose cheapest group is cheapest first. Within a vendor, groups priced by
- * the token come before those priced per call (images, video), each cheapest
+ * the token come before those priced per call (images, video), each dearest
  * first, and a trailing group after the rest. Groups no vendor claims come last.
  */
 export function orderGroups(
@@ -119,7 +119,7 @@ export function orderGroups(
       (vendorOf(a) ?? '').localeCompare(vendorOf(b) ?? '') ||
       Number(tokenPriced(b)) - Number(tokenPriced(a)) ||
       Number(TRAILING_GROUPS.has(a)) - Number(TRAILING_GROUPS.has(b)) ||
-      ratio(a) - ratio(b)
+      ratio(b) - ratio(a)
   )
 }
 
