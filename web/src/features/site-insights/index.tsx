@@ -585,7 +585,9 @@ export function SiteInsights() {
                   onClick={() => setNow(Math.floor(Date.now() / 1000))}
                   disabled={fetching}
                 >
-                  <RefreshCw className={fetching ? 'animate-spin' : undefined} />
+                  <RefreshCw
+                    className={fetching ? 'animate-spin' : undefined}
+                  />
                 </Button>
               </div>
             )}
@@ -614,9 +616,8 @@ export function SiteInsights() {
           >
             <div ref={contentRef} className='grid grid-cols-[minmax(0,1fr)]'>
               <Suspense fallback={<TabFallback />}>
-                {tab === 'pool' ? (
-                  <PoolTab />
-                ) : view ? (
+                {tab === 'pool' && <PoolTab />}
+                {view && (
                   <InsightsView
                     view={view}
                     data={query.data}
@@ -665,7 +666,8 @@ export function SiteInsights() {
                       },
                     }}
                   />
-                ) : (
+                )}
+                {tab === 'overview' && (
                   <OverviewTab
                     current={(next) => insightsQuery(next, false)}
                     previous={(next) => previousQuery(next, false)}

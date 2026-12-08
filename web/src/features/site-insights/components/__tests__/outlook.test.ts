@@ -18,12 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { describe, expect, it } from 'vitest'
 
-import {
-  accountsToAdd,
-  coverage,
-  pickModel,
-  windowOf,
-} from '../outlook'
+import { accountsToAdd, coverage, pickModel, windowOf } from '../outlook'
 import { outlook, outlookModel, outlookWindow } from './outlook-fixture'
 
 describe('a window’s coverage', () => {
