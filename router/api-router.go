@@ -543,6 +543,7 @@ func SetApiRouter(router *gin.Engine) {
 			siteInsightsRoute.PUT("/upstream-fees", controller.SetUpstreamFees)
 			siteInsightsRoute.GET("/upstream-runway", controller.GetUpstreamRunway)
 			siteInsightsRoute.GET("/pool", controller.GetEnginePool)
+			siteInsightsRoute.GET("/sub2api-quota", controller.GetSub2APIQuota)
 			siteInsightsRoute.PUT("/pool/subscription-renewals/:organization_uuid", controller.SetEngineSubscriptionRenewal)
 			siteInsightsRoute.POST("/pool/groups/:group_id/credentials/:credential_id/reset-credits", controller.ConsumeEngineResetCredit)
 			siteInsightsRoute.PUT("/pool/groups/:group_id/credentials/:credential_id/weight", controller.SetEngineCredentialWeight)

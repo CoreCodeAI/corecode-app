@@ -95,6 +95,7 @@ func InitOptionMap() {
 	common.OptionMap["PayAddress"] = ""
 	common.OptionMap["EngineControlURL"] = ""
 	common.OptionMap["EngineControlKey"] = ""
+	common.OptionMap["Sub2APIQuotaKey"] = ""
 	common.OptionMap["CustomCallbackAddress"] = ""
 	common.OptionMap["EpayId"] = ""
 	common.OptionMap["EpayKey"] = ""
