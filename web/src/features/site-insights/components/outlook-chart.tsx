@@ -224,7 +224,7 @@ export function OutlookChart(props: {
         width={Math.max(to - from, 0.4)}
         y={0}
         height={100}
-        className='fill-current text-destructive opacity-20'
+        className='text-destructive fill-current opacity-20'
       />
     )
   })
