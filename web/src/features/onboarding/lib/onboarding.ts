@@ -32,10 +32,13 @@ export const ONBOARDING_CLIENTS = [
 
 export type OnboardingClient = (typeof ONBOARDING_CLIENTS)[number]
 
-/** The group the Claude Code clients use: the cheapest, Claude Code only. */
-export const CLAUDE_CODE_GROUP = 'Claude 满血（仅限CC）'
+/**
+ * The group the Claude Code clients use: the cheapest, Claude Code only. Not
+ * the self-hosted pool, which costs more and can run out.
+ */
+export const CLAUDE_CODE_GROUP = '渠道满血Claude （仅限CC）'
 /** The group for everything else that calls Claude. */
-export const EXTERNAL_GROUP = 'Claude 满血（可外接）'
+export const EXTERNAL_GROUP = '渠道满血Claude(可外接)'
 
 /** The plan a new customer can buy once, and the one channel invitees get. */
 export const NEWCOMER_PLAN_ID = 2

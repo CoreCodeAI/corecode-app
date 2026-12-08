@@ -38,21 +38,21 @@ afterEach(async () => {
 
 test('a stored group name shows its translation in another language', async () => {
   await act(() => i18next.changeLanguage('ru'))
-  render(<GroupBadge group='Claude 满血（仅限CC）' />)
+  render(<GroupBadge group='渠道满血Claude （仅限CC）' />)
   expect(
-    screen.getByText('Claude Full (только Claude Code)')
+    screen.getByText('Claude Full, канал (только Claude Code)')
   ).toBeInTheDocument()
-  expect(screen.queryByText('Claude 满血（仅限CC）')).toBeNull()
+  expect(screen.queryByText('渠道满血Claude （仅限CC）')).toBeNull()
 })
 
 test('a Chinese interface shows the stored group name as written', async () => {
   await act(() => i18next.changeLanguage('zhCN'))
-  render(<GroupBadge group='Claude 满血（仅限CC）' />)
-  expect(screen.getByText('Claude 满血（仅限CC）')).toBeInTheDocument()
+  render(<GroupBadge group='渠道满血Claude （仅限CC）' />)
+  expect(screen.getByText('渠道满血Claude （仅限CC）')).toBeInTheDocument()
 })
 
 test('a label the caller passes is shown as written', async () => {
   await act(() => i18next.changeLanguage('ru'))
-  render(<GroupBadge group='Claude 满血（仅限CC）' label='Custom label' />)
+  render(<GroupBadge group='渠道满血Claude （仅限CC）' label='Custom label' />)
   expect(screen.getByText('Custom label')).toBeInTheDocument()
 })

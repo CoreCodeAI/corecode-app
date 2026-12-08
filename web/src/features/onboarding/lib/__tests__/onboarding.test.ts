@@ -58,6 +58,21 @@ describe('pickOnboardingGroup', () => {
     )
   })
 
+  it('prefers the channel group to the self-hosted pool, listed first', () => {
+    // The live catalog lists the self-hosted pool before the channel group,
+    // and both admit Claude Code only.
+    const live = {
+      'Claude 满血自建号池（仅限 CC）': { claude_code_only: true },
+      ...groups,
+    }
+    expect(pickOnboardingGroup(live, 'claude-code').group).toBe(
+      '渠道满血Claude （仅限CC）'
+    )
+    expect(pickOnboardingGroup(live, 'agent').group).toBe(
+      '渠道满血Claude(可外接)'
+    )
+  })
+
   it('gives agent and OpenAI-compatible clients the external group', () => {
     expect(pickOnboardingGroup(groups, 'agent').group).toBe(EXTERNAL_GROUP)
     expect(pickOnboardingGroup(groups, 'openai').group).toBe(EXTERNAL_GROUP)
