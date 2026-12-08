@@ -64,7 +64,10 @@ export type PoolSummary = {
   slots: number
   /** Logged cost per hour over the open hour and the two before; null before any hour. */
   rate: number | null
-  /** Hours the five-hour quota left lasts at that rate; null at no spend. */
+  /**
+   * Hours the five-hour quota left lasts at that rate; null at no spend or
+   * while any measured account has no size.
+   */
   runway: number | null
   nextReset: { at: number; regain: number; name: string } | null
   today: { cost: number; requests: number; errors: number | null } | null
@@ -92,7 +95,8 @@ export function spendRate(
     first = first === null ? hour : Math.min(first, hour)
   }
   if (first === null) return null
-  // The collector's first hour started at its first collection, not on the hour.
+  // Read from the earliest hour on record; in the collector's first hour,
+  // which began before its first collection, the rate reads low.
   const elapsed = (now - first) / HOUR_MS
   return elapsed > 0.25 ? spend / elapsed : null
 }
@@ -177,7 +181,10 @@ export function poolSummary(
   }
   if (summary.measured > 0) summary.meanUsed = used / summary.measured
   summary.rate = spendRate(hours, platform, now)
-  if (summary.rate !== null && summary.rate > 0 && summary.sized > 0) {
+  // The rate is the whole pool's; dollars left on part of it would read
+  // a runway far too short.
+  const allSized = summary.sized > 0 && summary.sized === summary.measured
+  if (summary.rate !== null && summary.rate > 0 && allSized) {
     summary.runway = summary.left / summary.rate
   }
   return summary

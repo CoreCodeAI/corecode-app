@@ -7252,6 +7252,7 @@
     "Open Sub2API accounts": "Sub2API のアカウント管理を開く",
     "Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.": "./tunnel.sh で SSH トンネルを開き、Sub2API にログインしてアカウントを管理します。",
     "Account quota": "アカウントのクォータ",
+    "{{left}} left": "残り {{left}}",
     "Not schedulable": "スケジュール不可",
     "Rate limited": "レート制限中",
     "Overloaded": "過負荷",

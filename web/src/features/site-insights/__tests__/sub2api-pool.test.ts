@@ -154,7 +154,8 @@ describe('poolSummary', () => {
     expect(summary.left).toBe(20)
     expect(summary.sized).toBe(1)
     expect(summary.rate).toBeCloseTo(5)
-    expect(summary.runway).toBeCloseTo(4)
+    // One of the two measured accounts is sized: no runway from half the pool.
+    expect(summary.runway).toBeNull()
     // Account 2 resets sooner but has no measured size to give back.
     expect(summary.nextReset).toEqual({
       at: NOW + 2 * HOUR,
@@ -162,6 +163,32 @@ describe('poolSummary', () => {
       name: '#1',
     })
     expect(summary.today).toEqual({ cost: 7, requests: 10, errors: 1 })
+  })
+})
+
+describe('poolSummary runway', () => {
+  it('reads the runway once every measured account is sized', () => {
+    const summary = poolSummary(
+      [
+        account({
+          id: 1,
+          five_hour: {
+            utilization: 50,
+            resets_at: at(NOW + HOUR),
+            capacity_usd: 40,
+          },
+        }),
+        account({
+          id: 2,
+          five_hour: { utilization: 0, resets_at: null, capacity_usd: 20 },
+        }),
+      ],
+      [hour(-2, 5), hour(-1, 5), hour(0, 2.5)],
+      'anthropic',
+      NOW
+    )
+    expect(summary.left).toBe(40)
+    expect(summary.runway).toBeCloseTo(8)
   })
 })
 

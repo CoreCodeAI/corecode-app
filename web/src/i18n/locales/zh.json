@@ -7252,6 +7252,7 @@
     "Open Sub2API accounts": "打开 Sub2API 账号管理",
     "Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.": "先运行 ./tunnel.sh 打开 SSH 隧道，再登录 Sub2API 管理账号。",
     "Account quota": "账号配额",
+    "{{left}} left": "剩 {{left}}",
     "Not schedulable": "不可调度",
     "Rate limited": "被限流",
     "Overloaded": "过载",

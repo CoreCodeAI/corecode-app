@@ -7252,6 +7252,7 @@
     "Open Sub2API accounts": "Ouvrir les comptes Sub2API",
     "Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.": "Ouvrez le tunnel SSH avec ./tunnel.sh, puis connectez-vous à Sub2API pour gérer les comptes.",
     "Account quota": "Quota des comptes",
+    "{{left}} left": "{{left}} restants",
     "Not schedulable": "Not schedulable",
     "Rate limited": "Limité en débit",
     "Overloaded": "Surchargé",

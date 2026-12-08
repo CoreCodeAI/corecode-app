@@ -7252,6 +7252,7 @@
     "Open Sub2API accounts": "Sub2API 계정 관리 열기",
     "Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.": "./tunnel.sh로 SSH 터널을 연 다음 Sub2API에 로그인하여 계정을 관리하세요.",
     "Account quota": "계정 할당량",
+    "{{left}} left": "{{left}} 남음",
     "Not schedulable": "스케줄 불가",
     "Rate limited": "속도 제한됨",
     "Overloaded": "과부하",

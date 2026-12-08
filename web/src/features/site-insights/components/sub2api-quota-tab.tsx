@@ -604,6 +604,23 @@ function ResetsPanel(props: {
         rows={rows}
         rowKey={(row) => `${row.account.id}-${row.window}`}
         empty={t('No reset is pending.')}
+        card={(row) => (
+          <div className='flex items-start justify-between gap-3 text-sm'>
+            <div className='grid min-w-0 gap-0.5'>
+              <span className='truncate'>{accountName(row.account)}</span>
+              <span className='text-muted-foreground text-xs tabular-nums'>
+                {row.window === 'five_hour' ? t('5-hour') : t('7-day')} ·{' '}
+                {fmt.time(unix(row.at))} ·{' '}
+                {hoursText(t, (row.at - props.now) / 3_600_000)}
+              </span>
+            </div>
+            <span className='shrink-0 tabular-nums'>
+              {row.regain === null
+                ? fmt.pct(row.utilization / 100)
+                : fmt.usd(row.regain)}
+            </span>
+          </div>
+        )}
       />
     </Panel>
   )
@@ -672,6 +689,18 @@ function UnusedPanel(props: {
         columns={columns}
         rows={rows}
         rowKey={(row) => row.account.id}
+        card={(row) => (
+          <div className='flex items-start justify-between gap-3 text-sm'>
+            <div className='grid min-w-0 gap-0.5'>
+              <span className='truncate'>{accountName(row.account)}</span>
+              <span className='text-muted-foreground text-xs tabular-nums'>
+                {t('{{left}} left', { left: fmt.usd(row.left) })} ·{' '}
+                {hoursText(t, row.hours)}
+              </span>
+            </div>
+            <span className='shrink-0 tabular-nums'>{fmt.usd(row.unused)}</span>
+          </div>
+        )}
         empty={
           weekRead
             ? t('All weekly quota is on pace to be used.')

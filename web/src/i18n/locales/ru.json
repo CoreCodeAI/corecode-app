@@ -7252,6 +7252,7 @@
     "Open Sub2API accounts": "Открыть управление аккаунтами Sub2API",
     "Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.": "Откройте SSH-туннель с помощью ./tunnel.sh, затем войдите в Sub2API, чтобы управлять аккаунтами.",
     "Account quota": "Квота аккаунтов",
+    "{{left}} left": "Осталось {{left}}",
     "Not schedulable": "Недоступны для планирования",
     "Rate limited": "Ограничен по частоте",
     "Overloaded": "Перегружен",

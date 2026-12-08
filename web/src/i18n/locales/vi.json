@@ -7252,6 +7252,7 @@
     "Open Sub2API accounts": "Mở trang quản lý tài khoản Sub2API",
     "Start the SSH tunnel with ./tunnel.sh, then sign in to Sub2API to manage accounts.": "Mở đường hầm SSH bằng ./tunnel.sh, sau đó đăng nhập vào Sub2API để quản lý tài khoản.",
     "Account quota": "Hạn mức tài khoản",
+    "{{left}} left": "Còn {{left}}",
     "Not schedulable": "Not schedulable",
     "Rate limited": "Bị giới hạn tốc độ",
     "Overloaded": "Quá tải",
