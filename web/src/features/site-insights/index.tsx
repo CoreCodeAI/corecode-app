@@ -351,21 +351,13 @@ export function SiteInsights() {
       previousQuery?.queryKey[1] === 'customers' ? previous : undefined,
     meta: { errorToast: false },
   })
-  // The channels tab's campaign payback and the risk tab's gate effect: each has
-  // its own read, so the tab's other panels never wait on it. A server without
-  // the view leaves the panel to say so.
+  // The channels tab's campaign payback has its own read, so the tab's other
+  // panels never wait on it. A server without the view leaves the panel to say so.
   const campaigns = useQuery({
     ...insightsQuery('campaigns'),
     enabled: tab === 'channels',
     placeholderData: (previous, previousQuery) =>
       previousQuery?.queryKey[1] === 'campaigns' ? previous : undefined,
-    meta: { errorToast: false },
-  })
-  const gate = useQuery({
-    ...insightsQuery('gate'),
-    enabled: tab === 'risk',
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === 'gate' ? previous : undefined,
     meta: { errorToast: false },
   })
   // The overview's own queries, so Refresh shows them loading there too.
@@ -401,9 +393,9 @@ export function SiteInsights() {
     if (next !== 'personas') {
       void queryClient.prefetchQuery(previousQuery(next))
     }
-    if (next === 'channels' || next === 'risk') {
+    if (next === 'channels') {
       void queryClient.prefetchQuery({
-        ...insightsQuery(next === 'channels' ? 'campaigns' : 'gate'),
+        ...insightsQuery('campaigns'),
         meta: { errorToast: false },
       })
     }
@@ -454,7 +446,6 @@ export function SiteInsights() {
       customers: sourceState(customers),
     }),
     ...(tab === 'channels' && { campaigns: sourceState(campaigns) }),
-    ...(tab === 'risk' && { gate: sourceState(gate) }),
   }
 
   // On a narrow screen the tabs scroll sideways in one row; the open one is
@@ -637,7 +628,6 @@ export function SiteInsights() {
                     customers={customers.data}
                     behavior={behavior.data}
                     campaigns={campaigns.data}
-                    gate={gate.data}
                     models={{
                       selected: models,
                       onChange: (next) =>
@@ -694,13 +684,7 @@ export function SiteInsights() {
 function InsightsView(props: {
   view: Exclude<
     InsightsView,
-    | 'pool'
-    | 'business'
-    | 'keys'
-    | 'customers'
-    | 'model-behavior'
-    | 'campaigns'
-    | 'gate'
+    'pool' | 'business' | 'keys' | 'customers' | 'model-behavior' | 'campaigns'
   >
   data: unknown
   previous: unknown
@@ -712,7 +696,6 @@ function InsightsView(props: {
   customers: unknown
   behavior: unknown
   campaigns: unknown
-  gate: unknown
   models: { selected: string[]; onChange: (models: string[]) => void }
   capacity: {
     vendor: CapacityVendor
@@ -761,7 +744,6 @@ function InsightsView(props: {
         <RiskTab
           data={props.data as never}
           previous={previous}
-          gate={props.gate as never}
           range={range}
           onOpen={onOpen}
           {...states}

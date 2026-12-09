@@ -79,8 +79,8 @@
           // and feedback count. Each URL must equal the one the page
           // requests: prefetchCustomerOverview (with dailySpendRange), the
           // balance card's subscriptions, the uptime panel, prefetchApiKeys,
-          // prefetchWalletPage, usePlanGateNotice, prefetchCommonLogsPage
-          // (with getDefaultTimeRange), getNotice and getFeedbackUnreadCount
+          // prefetchWalletPage, prefetchCommonLogsPage (with
+          // getDefaultTimeRange), getNotice and getFeedbackUnreadCount
           // (src/lib/boot-requests.test.ts checks them).
           var page = path.replace(/[/]+$/, '')
           var urls = []
@@ -125,7 +125,6 @@
               add('/api/subscription/plans')
               add('/api/log/self?p=1&page_size=5&type=1')
               add('/api/affiliate/self')
-              add('/api/subscription/self/plan-gate')
               balance.forEach(add)
             } else if (page === '/usage-logs/common' && !location.search) {
               // Today until an hour from now. The page reuses this range

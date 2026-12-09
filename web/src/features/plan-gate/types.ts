@@ -17,20 +17,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * CoreCode fork: what the newcomer plan's network limit did to a customer's
- * recent requests (GET /api/subscription/self/plan-gate).
+ * CoreCode fork: the newcomer plan's network limit, which ran from 2026-11-21
+ * to 2026-12-02. Logs of that time still carry its mark, so the usage log
+ * still explains them.
  */
 
 /** How a gated request was funded: the balance, another plan, or not at all. */
 export type PlanGateKind = 'wallet' | 'other_plan' | 'refused'
-
-/** Null from the server for a customer who holds no plan the limit guards. */
-export interface PlanGateNotice {
-  window_seconds: number
-  wallet: number
-  other_plan: number
-  refused: number
-  last_at: number
-  /** The customer's active plans the limit guards. */
-  subscription_ids: number[]
-}

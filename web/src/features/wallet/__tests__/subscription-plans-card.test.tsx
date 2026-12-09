@@ -35,9 +35,6 @@ import { SubscriptionPlansCard } from '../components/subscription-plans-card'
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children }: { children?: ReactNode }) => children ?? null,
 }))
-vi.mock('@/features/plan-gate/hooks/use-plan-gate-notice', () => ({
-  usePlanGateNotice: () => ({ data: undefined }),
-}))
 
 const plan: PlanRecord = {
   plan: {

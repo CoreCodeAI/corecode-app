@@ -34,7 +34,6 @@ import type {
   EnginePool,
   ExperienceInsights,
   FinanceInsights,
-  GateInsights,
   GrowthInsights,
   InsightsRange,
   KeyInsights,
@@ -65,7 +64,6 @@ export type InsightsView =
   | 'model-behavior'
   | 'experience'
   | 'campaigns'
-  | 'gate'
 
 export type InsightsByView = {
   capacity: CapacityInsights
@@ -84,7 +82,6 @@ export type InsightsByView = {
   'model-behavior': ModelBehavior
   experience: ExperienceInsights
   campaigns: CampaignInsights
-  gate: GateInsights
 }
 
 /** The longest range, in days, each view's endpoint accepts. */
@@ -109,8 +106,6 @@ export const VIEW_MAX_DAYS: Record<InsightsView, number> = {
   // Its logs reach back 30 days at most; the range may be longer.
   experience: 92,
   campaigns: 366,
-  // The gate view scans request logs for a marker.
-  gate: 14,
 }
 
 export async function getInsights<V extends InsightsView>(

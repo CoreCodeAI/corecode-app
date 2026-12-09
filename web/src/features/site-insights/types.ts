@@ -2102,50 +2102,6 @@ export type CampaignInsights = {
   newcomer?: NewcomerFunnel
 }
 
-/** One day of the newcomer-plan address gate (GET /api/site-insights/gate). */
-export type GateDay = {
-  day: number
-  wallet: number
-  other_plan: number
-  refused: number
-  /** Quota dollars the wallet paid for the wallet rows. */
-  wallet_usd: number
-  users: number
-  exits: number
-}
-
-export type GateExit = { kind: string; requests: number; users: number }
-
-/** Accounts an administrator marked as one studio's, as of now. */
-export type GateCrowd = {
-  accounts: number
-  gated: number
-  granted_usd: number
-  used_usd: number
-  unused_usd: number
-}
-
-/** Accounts exempted by hand, the gate's known mistakes. */
-export type GateExemptions = {
-  accounts: number
-  in_range: number
-  gated: number
-  wallet_before_usd: number
-  refunded_usd: number
-}
-
-export type GateInsights = {
-  days: GateDay[]
-  exits: GateExit[]
-  wallet: number
-  other_plan: number
-  refused: number
-  wallet_usd: number
-  users: number
-  crowd: GateCrowd
-  exemptions: GateExemptions
-}
-
 /**
  * One upstream account, its channels pooled by host: the freshest balance read
  * on any of them, and what its bill spent over the last `days` days (7). basis
