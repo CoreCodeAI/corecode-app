@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -291,6 +292,87 @@ func TestClaudeHelperResendsTheClientBodyWhenTheDefaultTTLIsRejected(t *testing.
 				assert.Equal(t, "claude-code-20250219", second.beta)
 			}
 			assert.Equal(t, tc.wantLog, c.GetString(service.DefaultCacheTTLLogKey))
+		})
+	}
+}
+
+// An upstream that cannot verify a thinking block the history replays gets the
+// body once more without any thinking block, on the same channel, whatever
+// status it used. The conversation's next turn goes without them from the
+// start. Another error, or a history with no thinking block, is not resent.
+func TestClaudeHelperResendsWithoutThinkingWhenASignatureIsRejected(t *testing.T) {
+	service.InitHttpClient()
+	require.NoError(t, i18n.Init(), "an unrecovered rejection carries the translated hint")
+	const rejection = `{"type":"error","error":{"type":"api_error","message":"status_code=500, messages.1.content.0: Invalid ` + "`signature`" + ` in ` + "`thinking`" + ` block (request id: x)"}}`
+	const unrelated = `{"type":"error","error":{"type":"api_error","message":"overloaded"}}`
+	history := func(signature string) string {
+		return `{"model":"claude-fable-5-2","max_tokens":16,"messages":[` +
+			`{"role":"user","content":"hi"},` +
+			`{"role":"assistant","content":[{"type":"thinking","thinking":"","signature":"` + signature + `"},{"type":"text","text":"ok"}]},` +
+			`{"role":"user","content":"again"}]}`
+	}
+	for _, tc := range []struct {
+		name        string
+		passThrough bool
+		body        string
+		firstReply  string
+		firstStatus int
+		wantCalls   int
+		wantLog     string
+	}{
+		{name: "converted 500", body: history("sig-converted"), firstReply: rejection, firstStatus: http.StatusInternalServerError, wantCalls: 2, wantLog: "stripped"},
+		{name: "pass-through 400", passThrough: true, body: history("sig-pass"), firstReply: rejection, firstStatus: http.StatusBadRequest, wantCalls: 2, wantLog: "stripped"},
+		{name: "unrelated error", body: history("sig-unrelated"), firstReply: unrelated, firstStatus: http.StatusInternalServerError, wantCalls: 1},
+		{name: "rejection inside the turn in progress", body: history("sig-live"), firstReply: strings.Replace(rejection, "messages.1.", "messages.2.", 1), firstStatus: http.StatusInternalServerError, wantCalls: 1},
+		{name: "no thinking in history", body: `{"model":"claude-fable-5-2","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`, firstReply: rejection, firstStatus: http.StatusInternalServerError, wantCalls: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			received := make(chan []byte, 4)
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				payload, _ := io.ReadAll(r.Body)
+				received <- payload
+				w.Header().Set("Content-Type", "application/json")
+				if strings.Contains(string(payload), `"thinking"`) {
+					w.WriteHeader(tc.firstStatus)
+					_, _ = io.WriteString(w, tc.firstReply)
+					return
+				}
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = io.WriteString(w, `{"type":"error","error":{"type":"api_error","message":"fixture upstream failure"}}`)
+			}))
+			t.Cleanup(upstream.Close)
+
+			turn := func() *gin.Context {
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(tc.body))
+				c.Request.Header.Set("Content-Type", "application/json")
+				common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeAnthropic)
+				common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL)
+				common.SetContextKey(c, constant.ContextKeyChannelSetting, dto.ChannelSettings{PassThroughBodyEnabled: tc.passThrough})
+				c.Set(string(constant.ContextKeyTokenId), 7)
+				request, err := helper.GetAndValidateClaudeRequest(c)
+				require.NoError(t, err)
+				info := relaycommon.GenRelayInfoClaude(c, request)
+				require.NotNil(t, ClaudeHelper(c, info))
+				return c
+			}
+
+			c := turn()
+			require.Len(t, received, tc.wantCalls)
+			first := <-received
+			assert.JSONEq(t, tc.body, string(first), "the first attempt sends the history as received")
+			assert.Equal(t, tc.wantLog, c.GetString(service.ThinkingSignatureLogKey))
+			if tc.wantCalls == 1 {
+				return
+			}
+			second := <-received
+			assert.NotContains(t, string(second), "thinking")
+			assert.JSONEq(t, `[{"type":"text","text":"ok"}]`, gjson.GetBytes(second, "messages.1.content").Raw)
+
+			c = turn()
+			require.Len(t, received, 1, "the next turn is not refused first")
+			assert.NotContains(t, string(<-received), "thinking")
+			assert.Equal(t, "pre_stripped", c.GetString(service.ThinkingSignatureLogKey))
 		})
 	}
 }

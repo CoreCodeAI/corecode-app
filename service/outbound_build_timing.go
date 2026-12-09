@@ -16,6 +16,13 @@ const outboundBuildTimingKey = "outbound_build_ms"
 // header kept them at 5 minutes.
 const DefaultCacheTTLLogKey = "default_cache_ttl"
 
+// ThinkingSignatureLogKey names the admin log field recording that a Claude
+// request went upstream without its history's thinking blocks: "stripped"
+// when the upstream refused their signatures and the body was resent without
+// them, "pre_stripped" when an earlier turn of the same conversation was
+// refused and this one was sent without them from the start.
+const ThinkingSignatureLogKey = "thinking_signature"
+
 // TimeOutboundBuild starts timing the outbound body build of a relay attempt:
 // the request copy, model mapping, conversion, marshal and body staging that
 // run after a channel is chosen and before the upstream call. It returns the

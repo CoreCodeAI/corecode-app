@@ -105,6 +105,9 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 	}
 
 	var requestBody io.Reader
+	// sentBody is what goes upstream, kept so a refusal of its thinking
+	// signatures can be resent without them.
+	var sentBody common.ReplayableBody
 	// bodyBeforeRewrite is the body as it stood before the relay wrote any
 	// breakpoint of its own, kept until the upstream answers so a rejection of
 	// those breakpoints can be resent without them.
@@ -117,7 +120,8 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		if newAPIError = requestplugin.PassThrough(c, info, storage); newAPIError != nil {
 			return newAPIError
 		}
-		requestBody = common.NewReplayableBodyReader(storage)
+		sentBody = common.NewReplayableBodyReader(storage)
+		requestBody = sentBody
 	} else {
 		convertedRequest, err := adaptor.ConvertClaudeRequest(c, info, request)
 		if err != nil {
@@ -213,7 +217,25 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		}
 		defer closer.Close()
 		jsonData = nil
+		sentBody = body
 		requestBody = body
+	}
+
+	// A conversation an upstream already refused for its thinking signatures
+	// replays the same blocks this turn; send it without them rather than
+	// fail first again.
+	c.Set(service.ThinkingSignatureLogKey, "")
+	conversationKey := strippedConversationKey(c, claudeReq)
+	if conversationKey != "" && strippedConversations.Has(conversationKey) {
+		if body, closer, ok := stripThinkingBody(sentBody, -1); ok {
+			defer closer.Close()
+			sentBody = body
+			requestBody = body
+			c.Set(service.ThinkingSignatureLogKey, "pre_stripped")
+			if bodyBeforeRewrite != nil {
+				bodyBeforeRewrite, _ = relaycommon.StripThinkingBlocks(bodyBeforeRewrite)
+			}
+		}
 	}
 
 	stopOutboundBuild()
@@ -239,12 +261,34 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 			return types.NewError(err, types.ErrorCodeConvertRequestFailed, types.ErrOptionWithSkipRetry())
 		}
 		defer closer.Close()
+		sentBody = body
 		resp, err = adaptor.DoRequest(c, info, body)
 		if err != nil {
 			return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
 		}
 	}
 	bodyBeforeRewrite = nil
+
+	if resp != nil && conversationKey != "" && c.GetString(service.ThinkingSignatureLogKey) == "" {
+		// The upstream cannot verify a thinking block the history replays,
+		// which every channel answers alike for the same body. Send it once
+		// more without the thinking of the turns before the last prompt, the
+		// recovery the API documents; text and tool calls stay. Later turns
+		// of this conversation go without them from the start.
+		if rejected, rejectedIndex := rejectsThinkingSignature(resp.(*http.Response)); rejected {
+			if body, closer, ok := stripThinkingBody(sentBody, rejectedIndex); ok {
+				logger.LogWarn(c, "upstream rejected a thinking signature; resending without history thinking blocks")
+				_ = resp.(*http.Response).Body.Close()
+				defer closer.Close()
+				strippedConversations.Set(conversationKey, struct{}{})
+				c.Set(service.ThinkingSignatureLogKey, "stripped")
+				resp, err = adaptor.DoRequest(c, info, body)
+				if err != nil {
+					return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+				}
+			}
+		}
+	}
 
 	if resp != nil {
 		httpResp = resp.(*http.Response)
