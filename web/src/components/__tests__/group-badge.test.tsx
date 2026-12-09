@@ -57,13 +57,13 @@ test('a label the caller passes is shown as written', async () => {
   expect(screen.getByText('Custom label')).toBeInTheDocument()
 })
 
-test('the self-hosted Claude pool carries its 满血 mark before the name', async () => {
+test('the self-hosted Claude pool carries its 自建 mark before the name', async () => {
   await act(() => i18next.changeLanguage('zhCN'))
   const { container } = render(
     <GroupBadge group='Claude 满血自建号池（仅限 CC）' ratio={2.1} />
   )
   const mark = container.querySelector('[data-group-mark="full"]')
-  expect(mark).toHaveTextContent('满血')
+  expect(mark).toHaveTextContent('自建')
   const name = screen.getByText('Claude 满血自建号池（仅限 CC）')
   expect(
     (mark?.compareDocumentPosition(name) ?? 0) &

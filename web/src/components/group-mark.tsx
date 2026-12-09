@@ -30,7 +30,7 @@ const MARK_STYLE: Record<GroupMarkKind, CSSProperties> = {
 }
 
 const MARK_LABEL: Record<GroupMarkKind, string> = {
-  full: '满血',
+  full: '自建',
 }
 
 /** The label a marked group carries before its name; nothing otherwise. */
