@@ -10,6 +10,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -301,6 +302,7 @@ func TestClaudeHelperResendsTheClientBodyWhenTheDefaultTTLIsRejected(t *testing.
 // start. Another error, or a history with no thinking block, is not resent.
 func TestClaudeHelperResendsWithoutThinkingWhenASignatureIsRejected(t *testing.T) {
 	service.InitHttpClient()
+	require.NoError(t, i18n.Init(), "an unrecovered rejection carries the translated hint")
 	const rejection = `{"type":"error","error":{"type":"api_error","message":"status_code=500, messages.1.content.0: Invalid ` + "`signature`" + ` in ` + "`thinking`" + ` block (request id: x)"}}`
 	const unrelated = `{"type":"error","error":{"type":"api_error","message":"overloaded"}}`
 	history := func(signature string) string {
@@ -321,6 +323,7 @@ func TestClaudeHelperResendsWithoutThinkingWhenASignatureIsRejected(t *testing.T
 		{name: "converted 500", body: history("sig-converted"), firstReply: rejection, firstStatus: http.StatusInternalServerError, wantCalls: 2, wantLog: "stripped"},
 		{name: "pass-through 400", passThrough: true, body: history("sig-pass"), firstReply: rejection, firstStatus: http.StatusBadRequest, wantCalls: 2, wantLog: "stripped"},
 		{name: "unrelated error", body: history("sig-unrelated"), firstReply: unrelated, firstStatus: http.StatusInternalServerError, wantCalls: 1},
+		{name: "rejection inside the turn in progress", body: history("sig-live"), firstReply: strings.Replace(rejection, "messages.1.", "messages.2.", 1), firstStatus: http.StatusInternalServerError, wantCalls: 1},
 		{name: "no thinking in history", body: `{"model":"claude-fable-5-2","max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`, firstReply: rejection, firstStatus: http.StatusInternalServerError, wantCalls: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

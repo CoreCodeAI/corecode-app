@@ -49,3 +49,26 @@ func TestStripThinkingBlocksLeavesABodyWithoutThemUntouched(t *testing.T) {
 		assert.Equal(t, body, string(out))
 	}
 }
+
+// The assistant turns after the last real prompt are a tool-use loop in
+// progress; the API needs their thinking, so they keep it.
+func TestStripThinkingBlocksKeepsTheTurnInProgress(t *testing.T) {
+	body := `{"messages":[` +
+		`{"role":"user","content":"first"},` +
+		`{"role":"assistant","content":[{"type":"thinking","thinking":"","signature":"old"},{"type":"text","text":"a"}]},` +
+		`{"role":"user","content":[{"type":"text","text":"second"}]},` +
+		`{"role":"assistant","content":[{"type":"thinking","thinking":"","signature":"live"},{"type":"tool_use","id":"t1","name":"Bash","input":{}}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}]}`
+	assert.Equal(t, 2, CurrentTurnStart(gjson.Parse(body).Get("messages")))
+	out, changed := StripThinkingBlocks([]byte(body))
+	require.True(t, changed)
+	assert.NotContains(t, string(out), `"old"`)
+	assert.Contains(t, string(out), `{"type":"thinking","thinking":"","signature":"live"}`)
+
+	inProgressOnly := `{"messages":[{"role":"user","content":"go"},` +
+		`{"role":"assistant","content":[{"type":"thinking","thinking":"","signature":"live"},{"type":"tool_use","id":"t1","name":"Bash","input":{}}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"t1","content":"ok"}]}]}`
+	out, changed = StripThinkingBlocks([]byte(inProgressOnly))
+	assert.False(t, changed)
+	assert.Equal(t, inProgressOnly, string(out))
+}

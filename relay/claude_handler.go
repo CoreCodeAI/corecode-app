@@ -227,7 +227,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 	c.Set(service.ThinkingSignatureLogKey, "")
 	conversationKey := strippedConversationKey(c, claudeReq)
 	if conversationKey != "" && strippedConversations.Has(conversationKey) {
-		if body, closer, ok := stripThinkingBody(sentBody); ok {
+		if body, closer, ok := stripThinkingBody(sentBody, -1); ok {
 			defer closer.Close()
 			sentBody = body
 			requestBody = body
@@ -269,22 +269,23 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 	}
 	bodyBeforeRewrite = nil
 
-	if resp != nil && conversationKey != "" && c.GetString(service.ThinkingSignatureLogKey) == "" &&
-		rejectsThinkingSignature(resp.(*http.Response)) {
+	if resp != nil && conversationKey != "" && c.GetString(service.ThinkingSignatureLogKey) == "" {
 		// The upstream cannot verify a thinking block the history replays,
 		// which every channel answers alike for the same body. Send it once
-		// more without any thinking block, the recovery the API documents;
-		// the turn's text and tool calls stay. Later turns of this
-		// conversation go without them from the start.
-		if body, closer, ok := stripThinkingBody(sentBody); ok {
-			logger.LogWarn(c, "upstream rejected a thinking signature; resending without thinking blocks")
-			_ = resp.(*http.Response).Body.Close()
-			defer closer.Close()
-			strippedConversations.Set(conversationKey, struct{}{})
-			c.Set(service.ThinkingSignatureLogKey, "stripped")
-			resp, err = adaptor.DoRequest(c, info, body)
-			if err != nil {
-				return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+		// more without the thinking of the turns before the last prompt, the
+		// recovery the API documents; text and tool calls stay. Later turns
+		// of this conversation go without them from the start.
+		if rejected, rejectedIndex := rejectsThinkingSignature(resp.(*http.Response)); rejected {
+			if body, closer, ok := stripThinkingBody(sentBody, rejectedIndex); ok {
+				logger.LogWarn(c, "upstream rejected a thinking signature; resending without history thinking blocks")
+				_ = resp.(*http.Response).Body.Close()
+				defer closer.Close()
+				strippedConversations.Set(conversationKey, struct{}{})
+				c.Set(service.ThinkingSignatureLogKey, "stripped")
+				resp, err = adaptor.DoRequest(c, info, body)
+				if err != nil {
+					return types.NewOpenAIError(err, types.ErrorCodeDoRequestFailed, http.StatusInternalServerError)
+				}
 			}
 		}
 	}

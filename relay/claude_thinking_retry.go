@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"io"
 	"net/http"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/hot"
+	"github.com/tidwall/gjson"
 )
 
 // strippedConversations remembers, per token and earliest thinking signature,
@@ -77,9 +79,11 @@ func firstThinkingSignature(request *dto.ClaudeRequest) string {
 }
 
 // stripThinkingBody returns the body without its history's thinking blocks,
-// or false when it has none or cannot be read back. The caller closes the
-// returned closer once the upstream call finishes.
-func stripThinkingBody(sent common.ReplayableBody) (common.ReplayableBody, io.Closer, bool) {
+// or false when it has none, cannot be read back, or rejectedIndex (when not
+// negative) names a message of the turn in progress, which dropping history
+// cannot repair. The caller closes the returned closer once the upstream call
+// finishes.
+func stripThinkingBody(sent common.ReplayableBody, rejectedIndex int) (common.ReplayableBody, io.Closer, bool) {
 	if sent == nil {
 		return nil, nil, false
 	}
@@ -90,6 +94,9 @@ func stripThinkingBody(sent common.ReplayableBody) (common.ReplayableBody, io.Cl
 	raw, err := io.ReadAll(reader)
 	_ = reader.Close()
 	if err != nil {
+		return nil, nil, false
+	}
+	if rejectedIndex >= 0 && rejectedIndex >= relaycommon.CurrentTurnStart(gjson.GetBytes(raw, "messages")) {
 		return nil, nil, false
 	}
 	stripped, changed := relaycommon.StripThinkingBlocks(raw)
@@ -111,9 +118,11 @@ func stripThinkingBody(sent common.ReplayableBody) (common.ReplayableBody, io.Cl
 // any error status is read. It reads at most 64 KB and puts it back in front
 // of the rest, so a response it does not claim reaches the error handler
 // unchanged.
-func rejectsThinkingSignature(resp *http.Response) bool {
+//
+// It also returns the messages index the rejection names, or -1.
+func rejectsThinkingSignature(resp *http.Response) (bool, int) {
 	if resp == nil || resp.StatusCode < http.StatusBadRequest || resp.Body == nil {
-		return false
+		return false, -1
 	}
 	head, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
 	resp.Body = struct {
@@ -121,6 +130,16 @@ func rejectsThinkingSignature(resp *http.Response) bool {
 		io.Closer
 	}{io.MultiReader(bytes.NewReader(head), resp.Body), resp.Body}
 	text := strings.ToLower(string(head))
-	return strings.Contains(text, "invalid `signature` in `thinking` block") ||
-		(strings.Contains(text, "invalid") && strings.Contains(text, "signature") && strings.Contains(text, "thinking"))
+	if !strings.Contains(text, "invalid `signature` in `thinking` block") &&
+		!(strings.Contains(text, "invalid") && strings.Contains(text, "signature") && strings.Contains(text, "thinking")) {
+		return false, -1
+	}
+	if match := rejectedMessageIndex.FindStringSubmatch(text); match != nil {
+		if index, err := strconv.Atoi(match[1]); err == nil {
+			return true, index
+		}
+	}
+	return true, -1
 }
+
+var rejectedMessageIndex = regexp.MustCompile(`messages\.(\d+)\.content`)

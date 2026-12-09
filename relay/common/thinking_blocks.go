@@ -16,24 +16,62 @@ func isThinkingBlock(block gjson.Result) bool {
 	return false
 }
 
-// StripThinkingBlocks removes every thinking and redacted_thinking block from
-// a Messages body's history and reports whether it removed any. Each turn's
-// text and tool_use blocks stay; an assistant turn left with no content is
-// dropped. Removing all of them is the recovery the API documents for a
-// history whose signatures it cannot verify. The body is spliced rather than
-// re-marshaled, so system, tools and every other byte stay as sent and keep
-// their cached prefix.
+// CurrentTurnStart returns the index of the last user message that carries
+// more than tool results, the real prompt; the assistant messages after it are
+// the tool-use turn in progress. It is -1 when no such message exists.
+func CurrentTurnStart(messages gjson.Result) int {
+	items := messages.Array()
+	for index := len(items) - 1; index >= 0; index-- {
+		message := items[index]
+		if message.Get("role").String() != "user" {
+			continue
+		}
+		content := message.Get("content")
+		if !content.IsArray() {
+			return index
+		}
+		realInput := false
+		content.ForEach(func(_, block gjson.Result) bool {
+			realInput = block.Get("type").String() != "tool_result"
+			return !realInput
+		})
+		if realInput {
+			return index
+		}
+	}
+	return -1
+}
+
+// StripThinkingBlocks removes the thinking and redacted_thinking blocks of the
+// assistant turns before the last real user prompt, and reports whether it
+// removed any. The turn in progress keeps its blocks: the API requires them
+// while a tool-use loop continues. Each turn's text and tool_use blocks stay;
+// an assistant turn left with no content is dropped. It follows the engine's
+// claudethinking.StripStale. The body is spliced rather than re-marshaled, so
+// system, tools and every other byte stay as sent and keep their cached
+// prefix.
 func StripThinkingBlocks(body []byte) ([]byte, bool) {
 	messages := gjson.GetBytes(body, "messages")
 	if !messages.IsArray() || messages.Index <= 0 {
 		return body, false
 	}
+	boundary := CurrentTurnStart(messages)
 	var rebuilt bytes.Buffer
 	rebuilt.Grow(len(messages.Raw))
 	rebuilt.WriteByte('[')
 	written := 0
 	changed := false
+	index := -1
 	messages.ForEach(func(_, message gjson.Result) bool {
+		index++
+		if index > boundary || message.Get("role").String() != "assistant" {
+			if written > 0 {
+				rebuilt.WriteByte(',')
+			}
+			rebuilt.WriteString(message.Raw)
+			written++
+			return true
+		}
 		raw, keep, edited := stripMessageThinking(message)
 		changed = changed || edited
 		if keep {
