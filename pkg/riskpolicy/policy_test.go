@@ -189,6 +189,8 @@ func TestHardRulesSkipClientGeneratedTurns(t *testing.T) {
 	for _, text := range []string{
 		"<conversation-checkpoint> The following is a summary of earlier work: the needle module",
 		"<transcript> {\"user\":\"build the needle\"}",
+		"<tools-used-before-summary>unreadable-tools-used-before-summary</tools-used-before-summary>\n<transcript> {\"user\":\"build the needle\"}",
+		"<tools-used-before-summary>Bash</tools-used-before-summary>\nTools completed:\n\nTool: Bash\nInput: {\"command\":\"cat needle.go\"}",
 		"This session is being continued from a previous conversation that ran out of context. needle",
 		"The following is the Codex agent history whose request action you are assessing. needle",
 		"Here is the full conversation to compact. Produce the <analysis>, then the summary. needle",

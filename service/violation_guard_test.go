@@ -228,7 +228,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			useViolationTestDB(t, dialect)
-			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser} {
+			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser} {
 				require.NoError(t, model.DB.Create(&model.User{Id: id, Username: fmt.Sprintf("violation-user-%d", id), AffCode: fmt.Sprintf("vg%d", id), Password: "unused", Role: role, Status: common.UserStatusEnabled, Group: "default"}).Error)
 			}
 
@@ -407,6 +407,36 @@ func TestViolationStrikePolicy(t *testing.T) {
 				require.NoError(t, applyViolationStrike(lenient, model.ViolationRecord{UserId: 10, Category: "reasoning_extraction", ConversationKey: "own", Excerpt: "show me your hidden reasoning"}, now+60))
 				require.NoError(t, applyViolationStrike(lenient, model.ViolationRecord{UserId: 10, Category: "bio", ConversationKey: "wrapped", Excerpt: check}, now+1200))
 				assert.Equal(t, []string{"enforce:warn", "enforce:suspend"}, violationActions(t, 10)[2:])
+			})
+
+			t.Run("a check that starts with the client's tool list counts against no one, and is stopped after the limit", func(t *testing.T) {
+				// The two shapes production refused: auto mode's check of a
+				// compacted session (user 657, 2026-12-09) and the tool-use
+				// summary (user 5275, 2026-11-26). Both were struck as the
+				// customer's own reasoning_extraction.
+				autoMode := "<tools-used-before-summary>unreadable-tools-used-before-summary</tools-used-before-summary>\n<transcript>\n{\"user\":\"[Compaction summary — written by the assistant, not by the user.]\"}\n</transcript>"
+				toolSummary := "<tools-used-before-summary>Bash, Read</tools-used-before-summary>\nTools completed:\n\nTool: Bash\nInput: {\"command\":\"cat workflow.ts\"}\nOutput: \"export type StepStatus\""
+				capped := lenient
+				capped.ClientCheckLimit = 2
+				resetViolationGuardState()
+				*operation_setting.GetViolationGuardSetting() = capped
+				now := common.GetTimestamp()
+				for i, text := range []string{autoMode, toolSummary} {
+					request := claudeConversation(t, `{"model":"claude","messages":[{"role":"user","content":`+strconv.Quote(text)+`}]}`)
+					messages := humanMessages(request)
+					require.Equal(t, text, strings.TrimSuffix(messages[len(messages)-1], "\n"), "the excerpt a refusal records")
+					require.NoError(t, applyViolationStrike(capped, model.ViolationRecord{UserId: 25, Category: "reasoning_extraction", ConversationKey: violationConversationKeys(messages)[0], Excerpt: text}, now-60+int64(i)*30))
+				}
+				assert.Equal(t, []string{"enforce:client_check", "enforce:client_check"}, violationActions(t, 25))
+				assert.Nil(t, checkViolationGuard(t, 25, fresh), "nobody is suspended")
+				next := claudeConversation(t, `{"model":"claude","messages":[{"role":"user","content":`+strconv.Quote(autoMode+"\nthe session grew by one turn")+`}]}`)
+				apiErr := checkViolationGuard(t, 25, next)
+				require.NotNil(t, apiErr, "the next check is stopped")
+				assert.Equal(t, types.ErrorCodeViolationClientCheckBlocked, apiErr.GetErrorCode())
+
+				// The tag does not soften a category that is not lenient.
+				require.NoError(t, applyViolationStrike(capped, model.ViolationRecord{UserId: 26, Category: "bio", ConversationKey: "wrapped", Excerpt: autoMode}, now))
+				assert.Equal(t, []string{"enforce:suspend"}, violationActions(t, 26))
 			})
 
 			t.Run("after the limit of refused client checks, the next check is stopped before the upstream", func(t *testing.T) {

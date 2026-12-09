@@ -289,13 +289,12 @@ func RecordUpstreamRefusal(c *gin.Context, info *relaycommon.RelayInfo) {
 }
 
 // clientCheckRefusal reports whether a refusal judged a request the client
-// sent on its own rather than the customer's ask. Claude Code's side
-// requests, such as auto mode's check before a tool call, send the session as
-// one user turn wrapped in <transcript>; the upstream refuses many of them as
-// reasoning_extraction. Only lenient categories qualify, so a client that
-// copies the wrapper cannot hide a refusal of another category.
+// sent on its own rather than the customer's ask; see clientCheckMessage. The
+// upstream refuses many of them as reasoning_extraction. Only lenient
+// categories qualify, so a client that copies the wrapper cannot hide a
+// refusal of another category.
 func clientCheckRefusal(setting operation_setting.ViolationGuardSetting, record model.ViolationRecord) bool {
-	return setting.LenientCategory(record.Category) && strings.HasPrefix(record.Excerpt, clientCheckPrefix)
+	return setting.LenientCategory(record.Category) && clientCheckMessage(record.Excerpt)
 }
 
 // modelRefusal reports whether a refusal came from a model whose upstream
@@ -306,17 +305,32 @@ func modelRefusal(setting operation_setting.ViolationGuardSetting, record model.
 	return setting.LenientCategory(record.Category) && setting.UncountedModel(record.ModelName)
 }
 
-// clientCheckPrefix starts the latest human message of a client check.
-const clientCheckPrefix = "<transcript>"
+// clientCheckPrefixes start the latest human message of a client check, a
+// side request Claude Code writes from the session rather than from what the
+// customer typed. Auto mode's check before a tool call wraps the session in
+// <transcript>, and newer clients put a <tools-used-before-summary> block
+// first (production refusals since 2026-11-26). The tool-use summary request
+// starts with the same block, followed by the tools' inputs and outputs.
+var clientCheckPrefixes = []string{"<transcript>", "<tools-used-before-summary>"}
+
+// clientCheckMessage reports whether a human message is a client check's.
+func clientCheckMessage(message string) bool {
+	for _, prefix := range clientCheckPrefixes {
+		if strings.HasPrefix(message, prefix) {
+			return true
+		}
+	}
+	return false
+}
 
 // clientCheckRequest reports whether a request has the shape of a client
 // check: its latest human message, the one a refusal records as the excerpt,
-// starts with clientCheckPrefix. A request carries no refusal category yet, so
-// the shape alone decides; it is only stopped for a customer whose checks
-// were already refused.
+// is a client check's. A request carries no refusal category yet, so the
+// shape alone decides; it is only stopped for a customer whose checks were
+// already refused.
 func clientCheckRequest(request dto.Request) bool {
 	messages := humanMessages(request)
-	return len(messages) > 0 && strings.HasPrefix(messages[len(messages)-1], clientCheckPrefix)
+	return len(messages) > 0 && clientCheckMessage(messages[len(messages)-1])
 }
 
 // recentUncountedRefusals counts the user's refusals recorded with the

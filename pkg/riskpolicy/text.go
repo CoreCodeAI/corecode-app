@@ -229,12 +229,14 @@ func extractPrompt(input Input) prompt {
 // clientGeneratedPrefixes start user turns that agent clients write from
 // earlier work rather than from what the person typed: Claude Code's
 // compaction summary and conversation checkpoint, the transcript its client
-// checks carry, and Codex's reviewer prompt. Their words come from code and
+// checks carry and the tool list that newer clients put before it or before
+// a tool-use summary, and Codex's reviewer prompt. Their words come from code and
 // tool output, so a forbidden word in a repository would block every later
 // request of the session. They are compared after normalizeText, lowercase.
 var clientGeneratedPrefixes = []string{
 	"<conversation-checkpoint>",
 	"<transcript>",
+	"<tools-used-before-summary>",
 	"this session is being continued from a previous conversation",
 	"the following is the codex agent history",
 	"here is the full conversation to compact",
