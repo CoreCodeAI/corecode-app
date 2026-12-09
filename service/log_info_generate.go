@@ -87,6 +87,9 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 	if ttl := ctx.GetString(DefaultCacheTTLLogKey); ttl != "" {
 		other.SetAdmin(DefaultCacheTTLLogKey, ttl)
 	}
+	if stripped := ctx.GetString(ThinkingSignatureLogKey); stripped != "" {
+		other.SetAdmin(ThinkingSignatureLogKey, stripped)
+	}
 	if relayInfo != nil {
 		if billingModel := relayInfo.GetBillingModelName(); billingModel != "" && billingModel != relayInfo.OriginModelName {
 			other.SetAdmin("billing_model", billingModel)
