@@ -118,7 +118,7 @@ describe('security sidebar visibility', () => {
       'Invitations',
       'Profile',
       'Security & Access',
-      'Feedback',
+      'Submit a ticket',
     ])
     expect(
       result.current
@@ -174,7 +174,7 @@ describe('managed wallet sidebar', () => {
       'Wallet',
       'Profile',
       'Security & Access',
-      'Feedback',
+      'Submit a ticket',
     ])
   })
 })

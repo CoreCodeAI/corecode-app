@@ -149,7 +149,7 @@ export function SidebarModulesSection({
         description: t('Manage your security settings and account access'),
       },
       feedback: {
-        title: t('Feedback'),
+        title: t('Submit a ticket'),
         description: t('Report a problem or suggest an idea.'),
       },
       invoice: {
