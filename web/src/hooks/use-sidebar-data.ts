@@ -171,7 +171,7 @@ export function useSidebarData(badges: SidebarBadges = {}): SidebarData {
             icon: ShieldCheck,
           },
           {
-            title: t('Feedback'),
+            title: t('Submit a ticket'),
             url: '/feedback',
             icon: LifeBuoy,
             badge: unreadFeedback > 0 ? String(unreadFeedback) : undefined,
