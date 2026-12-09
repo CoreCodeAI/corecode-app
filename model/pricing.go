@@ -482,6 +482,7 @@ func updatePricing() {
 			// An expression reading u() prices tasks only; ordinary requests
 			// reject it.
 			pricing.OrdinaryPricing = (relayed || ordinaryChannelModels[model]) && !(tieredModel && billingexpr.UsedVars(pricing.BillingExpr)["u"])
+			dropUniformPluginVariants(&pricing, relayed) // CoreCode
 		}
 		pricingMap = append(pricingMap, pricing)
 	}
