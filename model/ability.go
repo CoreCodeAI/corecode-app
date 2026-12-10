@@ -2,7 +2,6 @@ package model
 
 import (
 	"errors"
-	"sort"
 	"strings"
 	"sync"
 
@@ -139,26 +138,8 @@ func GetChannel(
 		abilities = filterAbilitiesByConstraints(abilities, model, filters)
 	}
 	if len(abilities) > 0 {
-		priorities := make([]int64, 0)
-		seen := make(map[int64]bool)
-		for _, ability := range abilities {
-			priority := int64(0)
-			if ability.Priority != nil {
-				priority = *ability.Priority
-			}
-			if !seen[priority] {
-				seen[priority] = true
-				priorities = append(priorities, priority)
-			}
-		}
-		sort.Slice(priorities, func(i, j int) bool { return priorities[i] > priorities[j] })
-		if retry >= len(priorities) {
-			retry = len(priorities) - 1
-		}
-		targetPriority := priorities[retry]
-		abilities = lo.Filter(abilities, func(ability Ability, _ int) bool {
-			return ability.Priority == nil && targetPriority == 0 || ability.Priority != nil && *ability.Priority == targetPriority
-		})
+		abilities = tierForAttempt(abilityPriorityTiers(abilities), retry)
+		abilities = preferUnusedAbilities(abilities, preferredUnusedChannelIDs(filters))
 	}
 	channel := Channel{}
 	if len(abilities) > 0 {
@@ -182,6 +163,46 @@ func GetChannel(
 	}
 	err = DB.First(&channel, "id = ?", channel.Id).Error
 	return &channel, err
+}
+
+// abilityPriorityTiers groups abilities by priority, highest first. The query
+// orders by priority descending, so one pass preserves the tier order.
+func abilityPriorityTiers(abilities []Ability) [][]Ability {
+	tiers := make([][]Ability, 0, 1)
+	var currentPriority int64
+	haveTier := false
+	for _, ability := range abilities {
+		priority := int64(0)
+		if ability.Priority != nil {
+			priority = *ability.Priority
+		}
+		if !haveTier || priority != currentPriority {
+			tiers = append(tiers, nil)
+			currentPriority = priority
+			haveTier = true
+		}
+		tiers[len(tiers)-1] = append(tiers[len(tiers)-1], ability)
+	}
+	return tiers
+}
+
+// preferUnusedAbilities keeps the abilities this request has not tried. A
+// tier with no unused ability keeps all of them so a retry can still reuse the
+// only channel that serves it.
+func preferUnusedAbilities(abilities []Ability, used map[int]struct{}) []Ability {
+	if len(used) == 0 {
+		return abilities
+	}
+	fresh := make([]Ability, 0, len(abilities))
+	for _, ability := range abilities {
+		if _, ok := used[ability.ChannelId]; !ok {
+			fresh = append(fresh, ability)
+		}
+	}
+	if len(fresh) == 0 {
+		return abilities
+	}
+	return fresh
 }
 
 // filterAbilitiesByConstraints applies the same ChannelSatisfiesFilters

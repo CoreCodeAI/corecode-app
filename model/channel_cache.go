@@ -155,41 +155,26 @@ func GetRandomSatisfiedChannel(
 		return nil, fmt.Errorf("database consistency error: channel #%d does not exist, please contact the administrator", channels[0])
 	}
 
-	uniquePriorities := make(map[int]bool)
-	for _, channelId := range channels {
-		if channel, ok := channelsIDM[channelId]; ok {
-			uniquePriorities[int(channel.GetPriority())] = true
-		} else {
-			return nil, fmt.Errorf("database consistency error: channel #%d does not exist, please contact the administrator", channelId)
-		}
+	tiers, err := channelPriorityTiers(channels)
+	if err != nil {
+		return nil, err
 	}
-	var sortedUniquePriorities []int
-	for priority := range uniquePriorities {
-		sortedUniquePriorities = append(sortedUniquePriorities, priority)
-	}
-	sort.Sort(sort.Reverse(sort.IntSlice(sortedUniquePriorities)))
+	targetChannelIDs := tierForAttempt(tiers, retry)
+	targetChannelIDs = preferUnusedChannelIDs(targetChannelIDs, preferredUnusedChannelIDs(filters))
 
-	if retry >= len(uniquePriorities) {
-		retry = len(uniquePriorities) - 1
-	}
-	targetPriority := int64(sortedUniquePriorities[retry])
-
-	// get the priority for the given retry number
 	var sumWeight = 0
-	var targetChannels []*Channel
-	for _, channelId := range channels {
-		if channel, ok := channelsIDM[channelId]; ok {
-			if channel.GetPriority() == targetPriority {
-				sumWeight += channel.GetWeight()
-				targetChannels = append(targetChannels, channel)
-			}
-		} else {
+	targetChannels := make([]*Channel, 0, len(targetChannelIDs))
+	for _, channelId := range targetChannelIDs {
+		channel, ok := channelsIDM[channelId]
+		if !ok {
 			return nil, fmt.Errorf("database consistency error: channel #%d does not exist, please contact the administrator", channelId)
 		}
+		sumWeight += channel.GetWeight()
+		targetChannels = append(targetChannels, channel)
 	}
 
 	if len(targetChannels) == 0 {
-		return nil, errors.New(fmt.Sprintf("no channel found, group: %s, model: %s, priority: %d", group, model, targetPriority))
+		return nil, errors.New(fmt.Sprintf("no channel found, group: %s, model: %s", group, model))
 	}
 
 	// smoothing factor and adjustment
@@ -221,6 +206,82 @@ func GetRandomSatisfiedChannel(
 	}
 	// return null if no channel is not found
 	return nil, errors.New("channel not found")
+}
+
+// channelPriorityTiers groups candidate ids by priority tier, highest first.
+// InitChannelCache sorts each candidate list by priority descending, so a
+// single pass preserves the tier order.
+func channelPriorityTiers(channels []int) ([][]int, error) {
+	tiers := make([][]int, 0, 1)
+	var currentPriority int64
+	haveTier := false
+	for _, channelId := range channels {
+		channel, ok := channelsIDM[channelId]
+		if !ok {
+			return nil, fmt.Errorf("database consistency error: channel #%d does not exist, please contact the administrator", channelId)
+		}
+		priority := channel.GetPriority()
+		if !haveTier || priority != currentPriority {
+			tiers = append(tiers, nil)
+			currentPriority = priority
+			haveTier = true
+		}
+		tiers[len(tiers)-1] = append(tiers[len(tiers)-1], channelId)
+	}
+	return tiers, nil
+}
+
+// tierForAttempt maps an attempt index to a priority tier. Every channel of a
+// tier is attempted once before the next tier is used; an attempt past the
+// last tier stays in the lowest tier.
+func tierForAttempt[T any](tiers [][]T, retry int) []T {
+	if retry < 0 {
+		retry = 0
+	}
+	for _, tier := range tiers {
+		if retry < len(tier) {
+			return tier
+		}
+		retry -= len(tier)
+	}
+	return tiers[len(tiers)-1]
+}
+
+// preferredUnusedChannelIDs collects the channels this request already
+// attempted.
+func preferredUnusedChannelIDs(filters []dto.ChannelFilter) map[int]struct{} {
+	var used map[int]struct{}
+	for _, filter := range filters {
+		if filter.Kind != dto.FilterPreferUnusedChannel {
+			continue
+		}
+		if used == nil {
+			used = make(map[int]struct{}, len(filter.ExcludedChannelIDs))
+		}
+		for _, channelId := range filter.ExcludedChannelIDs {
+			used[channelId] = struct{}{}
+		}
+	}
+	return used
+}
+
+// preferUnusedChannelIDs keeps the candidates this request has not tried. A
+// tier with no unused channel keeps all of its channels so a retry can still
+// reuse the only channel that serves it.
+func preferUnusedChannelIDs(ids []int, used map[int]struct{}) []int {
+	if len(used) == 0 {
+		return ids
+	}
+	fresh := make([]int, 0, len(ids))
+	for _, id := range ids {
+		if _, ok := used[id]; !ok {
+			fresh = append(fresh, id)
+		}
+	}
+	if len(fresh) == 0 {
+		return ids
+	}
+	return fresh
 }
 
 // IsModelListed reports whether any channel, enabled or disabled, lists the
