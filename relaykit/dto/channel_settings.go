@@ -159,6 +159,35 @@ type ChannelOtherSettings struct {
 	// runway's spend in dollars paid; the channel's own balance stays in the
 	// upstream's dollars. 0 means a credit costs a dollar.
 	CreditPrice float64 `json:"credit_price,omitempty"`
+	// EndUserHeader names the request header that carries CoreCode's id for
+	// the end user to this upstream, such as "X-End-User". The upstream uses
+	// it to tell apart the people behind one key and keep each on one
+	// account. Empty sends none.
+	EndUserHeader string `json:"end_user_header,omitempty"`
+}
+
+// ValidateEndUserHeader accepts an empty name or an HTTP header token that is
+// not a credential, hop-by-hop or content header the relay sets itself.
+func (s *ChannelOtherSettings) ValidateEndUserHeader() error {
+	if s == nil || s.EndUserHeader == "" {
+		return nil
+	}
+	name := s.EndUserHeader
+	if strings.TrimSpace(name) != name || len(name) > 64 {
+		return fmt.Errorf("invalid end_user_header: %q", name)
+	}
+	for i := 0; i < len(name); i++ {
+		b := name[i]
+		if !(b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z' || b >= '0' && b <= '9' || b == '-' || b == '_') {
+			return fmt.Errorf("invalid end_user_header: %q", name)
+		}
+	}
+	switch strings.ToLower(name) {
+	case "authorization", "x-api-key", "x-goog-api-key", "host", "content-type", "content-length",
+		"accept", "accept-encoding", "connection", "upgrade", "cookie", "anthropic-version", "anthropic-beta":
+		return fmt.Errorf("invalid end_user_header: %q is set by the relay", name)
+	}
+	return nil
 }
 
 // BalanceSourceSub2API reads the balance from the upstream's GET /v1/usage, as

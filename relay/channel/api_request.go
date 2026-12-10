@@ -103,6 +103,10 @@ var passthroughSkipHeaderNamesLower = map[string]struct{}{
 	// The relay's own cache ttl switch (relay/common.ClientCacheTTLHeader),
 	// read before the upstream call; an upstream has no use for it.
 	"x-corecode-cache-ttl": {},
+
+	// The customer's end user (service.EndUserHeader). A channel that takes
+	// one is sent CoreCode's own id for it, never the customer's value.
+	"x-end-user": {},
 }
 
 var headerPassthroughRegexCache sync.Map // map[string]*regexp.Regexp
@@ -294,6 +298,14 @@ func processHeaderOverride(info *common.RelayInfo, c *gin.Context) (map[string]s
 		}
 
 		headerOverride[key] = value
+	}
+
+	// Set last, so neither a passthrough rule nor an override can replace
+	// the id CoreCode vouches for.
+	if hasClientRequest && info.ChannelMeta != nil && info.ChannelOtherSettings.EndUserHeader != "" {
+		if endUser := service.UpstreamEndUser(c); endUser != "" {
+			headerOverride[strings.ToLower(info.ChannelOtherSettings.EndUserHeader)] = endUser
+		}
 	}
 	return headerOverride, nil
 }
@@ -580,6 +592,9 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
 	resp, err := relayClient.Do(req)
+	if err == nil && resp != nil {
+		service.RecordUpstreamSticky(c, resp.Header.Get("X-Sticky-Status"), resp.Header.Get("X-Sticky-Account"))
+	}
 	if err != nil && req.Context().Err() != nil && c.Request.Context().Err() != nil {
 		// The client left, so no other channel can serve it and this channel did
 		// nothing wrong: stop without a retry, an error log, or a channel penalty.

@@ -173,7 +173,13 @@ func buildLastChannelCacheKey(c *gin.Context, modelName string, usingGroup strin
 	if tokenID <= 0 || modelName == "" {
 		return ""
 	}
-	return strconv.Itoa(tokenID) + ":" + strings.TrimSpace(usingGroup) + ":" + modelName
+	key := strconv.Itoa(tokenID) + ":" + strings.TrimSpace(usingGroup) + ":" + modelName
+	// Each end user of a shared key keeps their own channel, so one person's
+	// cache is not moved by another's requests.
+	if endUser, ok := ClientEndUser(c); ok {
+		key += ":eu:" + affinityFingerprint(endUser)
+	}
+	return key
 }
 
 // RecordLastChannel remembers the channel that served this request, so the

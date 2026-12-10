@@ -72,6 +72,7 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 		return
 	}
 	other.SetAdmin("use_channel", ctx.GetStringSlice("use_channel"))
+	appendEndUserInfo(ctx, other)
 	if read, ok := common.GetRequestBodyRead(ctx); ok {
 		other.SetAdmin("request_body", read)
 	}
