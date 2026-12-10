@@ -43,6 +43,11 @@ const (
 	// FilterExcludedChannel keeps a request's retries off a channel whose
 	// upstream already said it cannot serve the request.
 	FilterExcludedChannel ChannelFilterKind = "excluded_channel"
+	// FilterPreferUnusedChannel makes a retry pick a channel this request has
+	// not tried yet. It is a preference, not a constraint: when every channel
+	// in the target priority tier is already used, the selection falls back to
+	// that tier rather than skipping it.
+	FilterPreferUnusedChannel ChannelFilterKind = "prefer_unused_channel"
 )
 
 type ChannelFilter struct {
@@ -56,6 +61,9 @@ type ChannelFilter struct {
 	TaskPluginRelayOnly bool
 	// ExcludedChannelID is the channel FilterExcludedChannel rejects.
 	ExcludedChannelID int
+	// ExcludedChannelIDs are the channels this request already attempted.
+	// FilterPreferUnusedChannel prefers candidates outside this set.
+	ExcludedChannelIDs []int
 }
 
 type ChannelConstraints struct {

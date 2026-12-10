@@ -474,3 +474,28 @@ func pinnedChannelUnavailable(pin dto.ChannelPin, statusCode int, messageID stri
 func AppendUsedChannel(c *gin.Context, channelID int) {
 	c.Set("use_channel", append(c.GetStringSlice("use_channel"), fmt.Sprintf("%d", channelID)))
 }
+
+// AddUsedChannelPreference makes the next attempt pick a channel this request
+// has not tried yet within its priority tier. The selection falls back to a
+// used channel when the tier has no other candidate, so a single-channel tier
+// still retries that channel.
+func AddUsedChannelPreference(c *gin.Context) {
+	if c == nil {
+		return
+	}
+	used := make([]int, 0, 2)
+	for _, raw := range c.GetStringSlice("use_channel") {
+		channelID, err := strconv.Atoi(raw)
+		if err != nil || channelID <= 0 {
+			continue
+		}
+		used = append(used, channelID)
+	}
+	if len(used) == 0 {
+		return
+	}
+	GetChannelConstraints(c).AddFilter(dto.ChannelFilter{
+		Kind:               dto.FilterPreferUnusedChannel,
+		ExcludedChannelIDs: used,
+	})
+}
