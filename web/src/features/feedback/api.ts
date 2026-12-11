@@ -47,6 +47,20 @@ export async function getMyFeedback(page: PageParams): Promise<FeedbackPage> {
   return res.data.data
 }
 
+/** Appends the customer's follow-up to one of their reports. */
+export async function addFeedbackFollowUp(
+  id: number,
+  content: string
+): Promise<void> {
+  const res = await api.post<Envelope<null>>(
+    `/api/feedback/self/${id}/messages`,
+    { content }
+  )
+  if (!res.data.success) {
+    throw createServerError(res.data, 'Failed to submit feedback')
+  }
+}
+
 /** Counts the customer's reports with a reply they have not seen. */
 export async function getFeedbackUnreadCount(): Promise<number> {
   const res = await api.get<Envelope<{ count: number }>>(

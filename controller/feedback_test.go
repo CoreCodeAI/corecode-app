@@ -54,11 +54,11 @@ func useFeedbackTestDB(t *testing.T, dialect string) {
 	model.DB, model.LOG_DB = db, db
 	common.SetDatabaseTypes(common.DatabaseType(dialect), common.DatabaseType(dialect))
 	common.RedisEnabled = false
-	tables := []any{&model.Feedback{}, &model.User{}, &model.Log{}}
+	tables := []any{&model.Feedback{}, &model.FeedbackMessage{}, &model.User{}, &model.Log{}}
 	require.False(t, db.Migrator().HasTable(&model.Feedback{}), "use an empty test database")
 	require.NoError(t, db.AutoMigrate(tables...))
 	// A second migration must find nothing to change.
-	require.NoError(t, db.AutoMigrate(&model.Feedback{}))
+	require.NoError(t, db.AutoMigrate(&model.Feedback{}, &model.FeedbackMessage{}))
 	for _, id := range []int{11, 12} {
 		require.NoError(t, db.Create(&model.User{Id: id, Username: "user" + strconv.Itoa(id), AffCode: "aff" + strconv.Itoa(id), Quota: 1000}).Error)
 	}
@@ -81,6 +81,10 @@ func callFeedback(t *testing.T, handler gin.HandlerFunc, method, target, body st
 	c.Set("id", userId)
 	if _, id, ok := strings.Cut(target, "/admin/"); ok {
 		c.Params = gin.Params{{Key: "id", Value: id}}
+	} else if _, rest, ok := strings.Cut(target, "/self/"); ok {
+		if id, _, ok := strings.Cut(rest, "/messages"); ok {
+			c.Params = gin.Params{{Key: "id", Value: id}}
+		}
 	}
 	handler(c)
 	var response map[string]any
@@ -292,4 +296,93 @@ func TestFeedbackReplyUnread(t *testing.T) {
 			assert.Equal(t, false, markSeen(11, 0)["success"])
 		})
 	}
+}
+
+func TestFeedbackFollowUp(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useFeedbackTestDB(t, dialect)
+			_, response := callFeedback(t, SubmitFeedback, http.MethodPost, "/api/feedback", validFeedback, 11)
+			require.Equal(t, true, response["success"], response)
+			var saved model.Feedback
+			require.NoError(t, model.DB.Where("user_id = ?", 11).First(&saved).Error)
+			admin := "/api/feedback/admin/" + strconv.Itoa(saved.Id)
+			self := "/api/feedback/self/" + strconv.Itoa(saved.Id) + "/messages"
+			followUp := func(userId int, body string) map[string]any {
+				t.Helper()
+				_, response := callFeedback(t, AddSelfFeedbackFollowUp, http.MethodPost, self, body, userId)
+				return response
+			}
+			messages := func() []any {
+				t.Helper()
+				_, response := callFeedback(t, GetSelfFeedback, http.MethodGet, "/api/feedback/self", "", 11)
+				require.Equal(t, true, response["success"], response)
+				return response["data"].(map[string]any)["items"].([]any)[0].(map[string]any)["messages"].([]any)
+			}
+			status := func() string {
+				t.Helper()
+				var feedback model.Feedback
+				require.NoError(t, model.DB.Where("id = ?", saved.Id).First(&feedback).Error)
+				return feedback.Status
+			}
+			assert.Empty(t, messages(), "a new report lists an empty conversation")
+
+			_, response = callFeedback(t, UpdateFeedback, http.MethodPatch, admin, `{"status":"resolved","admin_reply":"Fixed, thanks"}`, 1)
+			require.Equal(t, true, response["success"], response)
+			assert.EqualValues(t, 0, openFeedbackCount(t))
+
+			// Only the owner can follow up, and not with an empty message.
+			assert.Equal(t, false, followUp(12, `{"content":"not mine"}`)["success"])
+			assert.Equal(t, false, followUp(11, `{"content":"   "}`)["success"])
+			assert.Equal(t, false, followUp(11, `{"content":"`+strings.Repeat("x", feedbackFollowUpLimit+1)+`"}`)["success"])
+			assert.Empty(t, messages())
+			assert.Equal(t, model.FeedbackStatusResolved, status())
+
+			// A follow-up reopens a resolved report and keeps the first reply.
+			require.Equal(t, true, followUp(11, `{"content":"  It started again at 12:00  "}`)["success"])
+			assert.Equal(t, model.FeedbackStatusPending, status())
+			assert.EqualValues(t, 1, openFeedbackCount(t))
+			got := messages()
+			require.Len(t, got, 1)
+			assert.Equal(t, "It started again at 12:00", got[0].(map[string]any)["content"])
+			assert.Equal(t, false, got[0].(map[string]any)["from_admin"])
+			assert.NotContains(t, got[0].(map[string]any), "author_id")
+
+			// An administrator's follow-up is appended, is unread, and leaves
+			// admin_reply alone.
+			var before model.Feedback
+			require.NoError(t, model.DB.Where("id = ?", saved.Id).First(&before).Error)
+			_, response = callFeedback(t, UpdateFeedback, http.MethodPatch, admin, `{"status":"processing","admin_reply":"Fixed, thanks","follow_up":"Checking 12:00 now"}`, 1)
+			require.Equal(t, true, response["success"], response)
+			assert.Len(t, response["data"].(map[string]any)["messages"], 2, "the saved report carries its conversation")
+			got = messages()
+			require.Len(t, got, 2)
+			assert.Equal(t, "Checking 12:00 now", got[1].(map[string]any)["content"])
+			assert.Equal(t, true, got[1].(map[string]any)["from_admin"])
+			var after model.Feedback
+			require.NoError(t, model.DB.Where("id = ?", saved.Id).First(&after).Error)
+			assert.Equal(t, "Fixed, thanks", after.AdminReply)
+			assert.Greater(t, after.RepliedTime, before.RepliedTime, "a follow-up reply is news to the customer")
+
+			// A follow-up on a report still being processed keeps its status.
+			require.Equal(t, true, followUp(11, `{"content":"Also at 13:00"}`)["success"])
+			assert.Equal(t, model.FeedbackStatusProcessing, status())
+		})
+	}
+}
+
+func TestFeedbackFollowUpThrottlesOneAccount(t *testing.T) {
+	useFeedbackTestDB(t, "sqlite")
+	_, response := callFeedback(t, SubmitFeedback, http.MethodPost, "/api/feedback", validFeedback, 11)
+	require.Equal(t, true, response["success"], response)
+	var saved model.Feedback
+	require.NoError(t, model.DB.First(&saved).Error)
+	self := "/api/feedback/self/" + strconv.Itoa(saved.Id) + "/messages"
+	for range model.FeedbackMaxFollowUpsPerUserPerHour {
+		_, response = callFeedback(t, AddSelfFeedbackFollowUp, http.MethodPost, self, `{"content":"more"}`, 11)
+		require.Equal(t, true, response["success"], response)
+	}
+	code, response := callFeedback(t, AddSelfFeedbackFollowUp, http.MethodPost, self, `{"content":"more"}`, 11)
+	assert.Equal(t, http.StatusTooManyRequests, code)
+	assert.Equal(t, false, response["success"])
 }

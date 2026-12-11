@@ -161,11 +161,62 @@ it('saving a review sends the status, reply and reward and reloads the list', as
     expect(patch).toHaveBeenCalledWith('/api/feedback/admin/7', {
       status: 'resolved',
       admin_reply: 'Fixed',
+      follow_up: '',
       reward_usd: 5,
     })
   )
   await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(before))
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+})
+
+it('a report with a conversation shows it and appends a new reply', async () => {
+  renderPage({
+    ...pending,
+    admin_reply: 'Fixed, thanks',
+    messages: [
+      {
+        id: 1,
+        feedback_id: 7,
+        from_admin: false,
+        content: 'It started again at 12:00',
+        created_time: 1761617000,
+      },
+    ],
+  })
+  const patch = vi
+    .spyOn(api, 'patch')
+    .mockResolvedValue({ data: { success: true, data: pending } })
+  const user = userEvent.setup()
+  await screen.findByText('429 on every request')
+
+  await user.click(screen.getByRole('button', { name: 'Review' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).getByText('It started again at 12:00')).toBeVisible()
+  await user.type(
+    within(dialog).getByLabelText('Add a new reply'),
+    'Checking 12:00 now'
+  )
+  await user.click(within(dialog).getByRole('button', { name: 'Save' }))
+
+  await waitFor(() =>
+    expect(patch).toHaveBeenCalledWith(
+      '/api/feedback/admin/7',
+      expect.objectContaining({
+        admin_reply: 'Fixed, thanks',
+        follow_up: 'Checking 12:00 now',
+      })
+    )
+  )
+})
+
+it('a report without a first reply offers no new-reply field', async () => {
+  renderPage()
+  const user = userEvent.setup()
+  await screen.findByText('429 on every request')
+
+  await user.click(screen.getByRole('button', { name: 'Review' }))
+  const dialog = await screen.findByRole('dialog')
+  expect(within(dialog).queryByLabelText('Add a new reply')).toBeNull()
 })
 
 it('a rewarded report shows the reward and cannot be rewarded again', async () => {

@@ -43,6 +43,17 @@ export interface Feedback {
   seen_time: number
   created_time: number
   updated_time: number
+  /** Follow-ups after the description and the first reply, oldest first */
+  messages?: FeedbackMessage[]
+}
+
+export interface FeedbackMessage {
+  id: number
+  feedback_id: number
+  /** True for an administrator's reply, false for the customer's follow-up */
+  from_admin: boolean
+  content: string
+  created_time: number
 }
 
 export interface FeedbackFilters {
@@ -61,6 +72,8 @@ export interface FeedbackPage {
 export interface FeedbackUpdate {
   status: FeedbackStatus
   admin_reply: string
+  /** A reply appended to the conversation; the first reply stays as it is */
+  follow_up?: string
   /** A one-time reward in US dollars of quota; 0 grants nothing */
   reward_usd: number
 }

@@ -49,6 +49,10 @@ const FeedbackMaxPerUserPerHour = 5
 // entries are attached to a report.
 const FeedbackRecentLogCount = 5
 
+// FeedbackMaxFollowUpsPerUserPerHour bounds how many follow-ups one account
+// can add to its reports in an hour, counted from the stored messages.
+const FeedbackMaxFollowUpsPerUserPerHour = 10
+
 // ErrFeedbackAlreadyRewarded is returned when a reward is granted on a report
 // that already carries one.
 var ErrFeedbackAlreadyRewarded = errors.New("feedback already rewarded")
@@ -81,6 +85,20 @@ type Feedback struct {
 	SeenTime    int64 `json:"seen_time" gorm:"bigint;not null;default:0"`
 	CreatedTime int64 `json:"created_time" gorm:"bigint;index"`
 	UpdatedTime int64 `json:"updated_time" gorm:"bigint"`
+	// Messages is the conversation after the description and the first
+	// reply, oldest first. Lists fill it; it is not a column.
+	Messages []FeedbackMessage `json:"messages" gorm:"-"`
+}
+
+// FeedbackMessage is one follow-up on a report: the customer adding
+// information, or an administrator answering it.
+type FeedbackMessage struct {
+	Id          int    `json:"id"`
+	FeedbackId  int    `json:"feedback_id" gorm:"index;not null"`
+	AuthorId    int    `json:"-" gorm:"not null"`
+	FromAdmin   bool   `json:"from_admin" gorm:"not null;default:false"`
+	Content     string `json:"content" gorm:"type:text;not null"`
+	CreatedTime int64  `json:"created_time" gorm:"bigint;index"`
 }
 
 // FeedbackLogEntry is the part of a usage log entry attached to a report.
@@ -102,10 +120,12 @@ type FeedbackFilter struct {
 }
 
 // FeedbackUpdate is an administrator's change to a report. RewardQuota 0
-// grants nothing.
+// grants nothing. A non-empty FollowUp is appended to the conversation as
+// the administrator's message.
 type FeedbackUpdate struct {
 	Status      string
 	AdminReply  string
+	FollowUp    string
 	RewardQuota int
 	AdminId     int
 }
@@ -194,7 +214,70 @@ func ListFeedback(filter FeedbackFilter, pageInfo *common.PageInfo) ([]*Feedback
 		Offset(pageInfo.GetStartIdx()).
 		Limit(pageInfo.GetPageSize()).
 		Find(&feedback).Error
-	return feedback, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	if err := attachFeedbackMessages(feedback); err != nil {
+		return nil, 0, err
+	}
+	return feedback, total, nil
+}
+
+// attachFeedbackMessages fills each report's conversation with one query.
+func attachFeedbackMessages(feedback []*Feedback) error {
+	if len(feedback) == 0 {
+		return nil
+	}
+	byId := make(map[int]*Feedback, len(feedback))
+	ids := make([]int, 0, len(feedback))
+	for _, item := range feedback {
+		item.Messages = make([]FeedbackMessage, 0)
+		byId[item.Id] = item
+		ids = append(ids, item.Id)
+	}
+	var messages []FeedbackMessage
+	if err := DB.Where("feedback_id IN ?", ids).Order("id ASC").Find(&messages).Error; err != nil {
+		return err
+	}
+	for _, message := range messages {
+		if item, ok := byId[message.FeedbackId]; ok {
+			item.Messages = append(item.Messages, message)
+		}
+	}
+	return nil
+}
+
+// CountFeedbackFollowUpsSince counts the follow-ups userId wrote at or after
+// since, a unix second.
+func CountFeedbackFollowUpsSince(userId int, since int64) (int64, error) {
+	var count int64
+	err := DB.Model(&FeedbackMessage{}).
+		Where("author_id = ? AND from_admin = ? AND created_time >= ?", userId, false, since).
+		Count(&count).Error
+	return count, err
+}
+
+// AddFeedbackFollowUp appends the customer's follow-up to one of their own
+// reports. A resolved or invalid report goes back to pending so it is open
+// for an administrator again. It returns gorm.ErrRecordNotFound when id is
+// not a report of userId's.
+func AddFeedbackFollowUp(userId int, id int, content string) error {
+	return DB.Transaction(func(tx *gorm.DB) error {
+		var feedback Feedback
+		if err := lockForUpdate(tx).Where("id = ? AND user_id = ?", id, userId).First(&feedback).Error; err != nil {
+			return err
+		}
+		now := common.GetTimestamp()
+		message := FeedbackMessage{FeedbackId: id, AuthorId: userId, Content: content, CreatedTime: now}
+		if err := tx.Create(&message).Error; err != nil {
+			return err
+		}
+		changes := map[string]any{"updated_time": now}
+		if feedback.Status == FeedbackStatusResolved || feedback.Status == FeedbackStatusInvalid {
+			changes["status"] = FeedbackStatusPending
+		}
+		return tx.Model(&Feedback{}).Where("id = ?", id).Updates(changes).Error
+	})
 }
 
 // UpdateFeedback records an administrator's status and reply on a report and,
@@ -217,8 +300,14 @@ func UpdateFeedback(id int, update FeedbackUpdate) (*Feedback, error) {
 		}
 		// Each change moves RepliedTime forward, even within one second, so a
 		// customer who saw the previous one sees this one as unread.
-		if update.Status != feedback.Status || update.AdminReply != feedback.AdminReply || update.RewardQuota > 0 {
+		if update.Status != feedback.Status || update.AdminReply != feedback.AdminReply || update.FollowUp != "" || update.RewardQuota > 0 {
 			changes["replied_time"] = max(now, feedback.RepliedTime+1)
+		}
+		if update.FollowUp != "" {
+			message := FeedbackMessage{FeedbackId: id, AuthorId: update.AdminId, FromAdmin: true, Content: update.FollowUp, CreatedTime: now}
+			if err := tx.Create(&message).Error; err != nil {
+				return err
+			}
 		}
 		if update.RewardQuota > 0 {
 			if feedback.RewardQuota > 0 {
@@ -246,6 +335,9 @@ func UpdateFeedback(id int, update FeedbackUpdate) (*Feedback, error) {
 		return tx.Where("id = ?", id).First(&feedback).Error
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := attachFeedbackMessages([]*Feedback{&feedback}); err != nil {
 		return nil, err
 	}
 	syncCreditUserQuotaCache(feedback.UserId, update.RewardQuota, "feedback reward")
