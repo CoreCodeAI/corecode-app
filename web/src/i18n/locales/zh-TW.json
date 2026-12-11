@@ -10336,7 +10336,11 @@
     "Enter a valid WeChat ID": "請填寫正確的微信號",
     "Thanks! Your account manager will add you soon.": "已收到，客服經理會盡快添加您。",
     "Failed to save your WeChat ID": "微信號儲存失敗",
-    "Channel cache": "渠道快取"
+    "Channel cache": "渠道快取",
+    "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "快取讀取佔全部輸入的 {{rate}}；分組按輸入 token 從多到少排列。",
+    "{{count}} hours are on an older rollup and are left out.": "{{count}} 個小時仍是舊版彙總，未計入。",
+    "{{count}} channels": "{{count}} 個渠道",
+    "{{name}} cache rate": "{{name}} 快取率"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

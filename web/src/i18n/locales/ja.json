@@ -10336,7 +10336,11 @@
     "Enter a valid WeChat ID": "正しい WeChat ID を入力してください",
     "Thanks! Your account manager will add you soon.": "ありがとうございます。担当者からまもなくご連絡します。",
     "Failed to save your WeChat ID": "WeChat ID を保存できませんでした",
-    "Channel cache": "チャネルキャッシュ"
+    "Channel cache": "チャネルキャッシュ",
+    "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "入力全体のうちキャッシュ読み取りは {{rate}}。グループは入力トークンの多い順です。",
+    "{{count}} hours are on an older rollup and are left out.": "{{count}} 時間分は古い集計のままで、含まれていません。",
+    "{{count}} channels": "{{count}} チャネル",
+    "{{name}} cache rate": "{{name}} のキャッシュ率"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"
