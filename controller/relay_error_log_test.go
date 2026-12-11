@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -71,7 +72,7 @@ func TestProcessChannelErrorUsesSnapshotWithoutLeakingChannelMetadata(t *testing
 	}
 	apiErr := types.NewOpenAIError(errors.New("upstream failed"), types.ErrorCodeBadResponseStatusCode, http.StatusBadGateway)
 
-	processChannelError(ctx, channelSnapshot, apiErr, nil)
+	processChannelError(ctx, channelSnapshot, apiErr, nil, false)
 
 	var stored model.Log
 	require.NoError(t, database.First(&stored).Error)
@@ -99,4 +100,68 @@ func TestProcessChannelErrorUsesSnapshotWithoutLeakingChannelMetadata(t *testing
 	for _, key := range []string{"channel_id", "channel_name", "channel_type"} {
 		assert.NotContains(t, userOther, key)
 	}
+}
+
+// TestRetriedAttemptErrorLogsStayAdminOnly pins that an attempt the request
+// retried past is recorded for operators and hidden from the customer: the
+// customer's log page must show only the attempt that ended the request.
+func TestRetriedAttemptErrorLogsStayAdminOnly(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousDB, previousLogDB := model.DB, model.LOG_DB
+	previousMainDatabaseType := common.MainDatabaseType()
+	previousLogDatabaseType := common.LogDatabaseType()
+	previousErrorLogEnabled := constant.ErrorLogEnabled
+	previousCache, previousRedis := common.MemoryCacheEnabled, common.RedisEnabled
+
+	database, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	sqlDB, err := database.DB()
+	require.NoError(t, err)
+	sqlDB.SetMaxOpenConns(1)
+	require.NoError(t, database.AutoMigrate(&model.User{}, &model.Log{}, &model.Channel{}))
+	model.DB, model.LOG_DB = database, database
+	common.SetDatabaseTypes(common.DatabaseTypeSQLite, common.DatabaseTypeSQLite)
+	common.MemoryCacheEnabled, common.RedisEnabled = false, false
+	constant.ErrorLogEnabled = true
+	t.Cleanup(func() {
+		model.DB, model.LOG_DB = previousDB, previousLogDB
+		common.SetDatabaseTypes(previousMainDatabaseType, previousLogDatabaseType)
+		common.MemoryCacheEnabled, common.RedisEnabled = previousCache, previousRedis
+		constant.ErrorLogEnabled = previousErrorLogEnabled
+		require.NoError(t, sqlDB.Close())
+	})
+
+	require.NoError(t, database.Create(&model.User{Id: 9, Username: "retry-owner", Group: "default"}).Error)
+	for _, id := range []int{301, 302} {
+		require.NoError(t, database.Create(&model.Channel{Id: id, Name: fmt.Sprintf("retry-channel-%d", id), Key: "fixture-key"}).Error)
+	}
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/chat/completions", nil)
+	ctx.Set("id", 9)
+	ctx.Set("token_name", "retry-token")
+	ctx.Set("token_id", 12)
+	ctx.Set("original_model", "gpt-test")
+	ctx.Set("group", "default")
+	ctx.Set("use_channel", []string{"301", "302"})
+	common.SetContextKey(ctx, constant.ContextKeyRequestStartTime, time.Now())
+
+	retried := types.NewOpenAIError(errors.New("upstream 502"), types.ErrorCodeBadResponseStatusCode, http.StatusBadGateway)
+	processChannelError(ctx, types.ChannelError{ChannelId: 301, ChannelType: 1, ChannelName: "first"}, retried, nil, true)
+	final := types.NewOpenAIError(errors.New("upstream 503"), types.ErrorCodeBadResponseStatusCode, http.StatusServiceUnavailable)
+	processChannelError(ctx, types.ChannelError{ChannelId: 302, ChannelType: 1, ChannelName: "second"}, final, nil, false)
+
+	userLogs, userTotal, err := model.GetUserLogs(9, model.LogFilter{Type: model.LogTypeError}, 0, 10)
+	require.NoError(t, err)
+	assert.Equal(t, int64(1), userTotal, "a customer sees only the attempt that ended the request")
+	require.Len(t, userLogs, 1)
+	assert.Equal(t, 302, userLogs[0].ChannelId)
+
+	adminLogs, adminTotal, err := model.GetAllLogs(model.LogFilter{Type: model.LogTypeError}, 0, 10)
+	require.NoError(t, err)
+	assert.Equal(t, int64(2), adminTotal, "operators keep every attempt")
+	require.Len(t, adminLogs, 2)
+
+	used, err := model.SumUsedQuota(model.LogTypeError, time.Now().Add(-time.Hour).Unix(), time.Now().Add(time.Hour).Unix(), "", 9, "", "", 0, "")
+	require.NoError(t, err)
+	assert.Equal(t, 0, used.Quota, "administrator-only rows carry no billing quota")
 }

@@ -141,7 +141,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		// plugins did.
 		ingress := &relaycommon.RelayInfo{}
 		ingress.SetRequestPluginIngress(ingressSteps, ingressRecord)
-		service.RecordRelayErrorLog(c, 0, newAPIError, ingress)
+		service.RecordRelayErrorLog(c, 0, newAPIError, ingress, false)
 		return
 	}
 
@@ -298,7 +298,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			decision = service.PolicyDecision{Action: "stop", Reason: "response_already_started", Source: "system"}
 		}
 		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)
-		processChannelError(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, relayInfo)
+		processChannelError(c, *types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey, common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()), newAPIError, relayInfo, decision.Action == "retry")
 
 		if decision.Action != "retry" {
 			break
@@ -412,8 +412,8 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 	return channel, nil
 }
 
-func processChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
-	service.ProcessChannelError(c, channelError, err, relayInfo)
+func processChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo, adminOnly bool) {
+	service.ProcessChannelError(c, channelError, err, relayInfo, adminOnly)
 }
 
 func RelayMidjourney(c *gin.Context) {
@@ -504,7 +504,7 @@ func midjourneyRequestPlugins(c *gin.Context, relayInfo *relaycommon.RelayInfo) 
 		relayInfo.SetRequestPluginIngress(relayInfo.RequestPluginSteps, relayInfo.RequestPluginRecord)
 	}
 	if apiErr != nil {
-		service.RecordRelayErrorLog(c, channelID, apiErr, relayInfo)
+		service.RecordRelayErrorLog(c, channelID, apiErr, relayInfo, false)
 	}
 	return apiErr
 }
@@ -708,7 +708,7 @@ func executeTaskSubmissionWith(
 	if ingressErr != nil {
 		// The submission reached no channel and reserved nothing; its error
 		// log shows what the plugins did.
-		service.RecordRelayErrorLog(c, 0, ingressErr, relayInfo)
+		service.RecordRelayErrorLog(c, 0, ingressErr, relayInfo, false)
 		taskErr = requestplugin.TaskError(ingressErr)
 		diagnostics.failed(stage, "request_plugin", taskErr, false)
 		return nil, taskErr
@@ -806,11 +806,12 @@ func executeTaskSubmissionWith(
 				*types.NewChannelError(channel.Id, channel.Type, channel.Name, channel.ChannelInfo.IsMultiKey,
 					common.GetContextKeyString(c, constant.ContextKeyChannelKey), channel.GetAutoBan()),
 				taskAPIError,
-				relayInfo)
+				relayInfo,
+				decision.Action == "retry")
 		} else if requestplugin.Stopped(taskErr) {
 			// A request plugin stopped the attempt; its error log shows what
 			// the plugins did.
-			service.RecordRelayErrorLog(c, channel.Id, taskReportError(taskErr), relayInfo)
+			service.RecordRelayErrorLog(c, channel.Id, taskReportError(taskErr), relayInfo, decision.Action == "retry")
 		}
 
 		willRetry := decision.Action == "retry"
