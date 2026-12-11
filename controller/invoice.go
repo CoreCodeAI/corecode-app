@@ -454,9 +454,15 @@ func GetInvoiceOrdersAdmin(c *gin.Context) {
 		common.ApiError(c, err)
 		return
 	}
+	lastTitle, err := model.LastInvoiceTitle(userId)
+	if err != nil {
+		common.ApiError(c, err)
+		return
+	}
 	common.ApiSuccess(c, gin.H{
-		"user":   gin.H{"id": user.Id, "username": user.Username, "email": user.Email},
-		"orders": orders,
+		"user":       gin.H{"id": user.Id, "username": user.Username, "email": user.Email},
+		"orders":     orders,
+		"last_title": lastTitle,
 	})
 }
 

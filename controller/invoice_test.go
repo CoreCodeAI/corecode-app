@@ -596,6 +596,7 @@ func TestInvoiceFiledByAnAdministrator(t *testing.T) {
 			data := response["data"].(map[string]any)
 			assert.Equal(t, "user11", data["user"].(map[string]any)["username"])
 			assert.Len(t, data["orders"], len(invoiceableKeys(t, 11)))
+			assert.Nil(t, data["last_title"], "no application yet")
 			response = invoiceJSON(t, callInvoice(t, GetInvoiceOrdersAdmin, http.MethodGet, "/api/invoice/admin/orders?user_id=99", "", 1))
 			assert.Equal(t, "User does not exist", response["message_key"])
 
@@ -623,6 +624,21 @@ func TestInvoiceFiledByAnAdministrator(t *testing.T) {
 			assert.Equal(t, 5000000, userQuota(t, 11))
 			assert.NotContains(t, invoiceableKeys(t, 11), "topup:101")
 
+			// The next filing, and the customer's own form, start from this title.
+			lastTitle := map[string]any{
+				"title_type": "company",
+				"title":      "示例科技有限公司",
+				"tax_no":     "91110000MA01ABCD3X",
+				"category":   "软件开发服务",
+				"email":      "finance@example.com",
+			}
+			response = invoiceJSON(t, callInvoice(t, GetInvoiceOrdersAdmin, http.MethodGet, "/api/invoice/admin/orders?user_id=11", "", 1))
+			assert.Equal(t, lastTitle, response["data"].(map[string]any)["last_title"])
+			response = invoiceJSON(t, callInvoice(t, GetInvoiceSummary, http.MethodGet, "/api/invoice/summary", "", 11))
+			assert.Equal(t, lastTitle, response["data"].(map[string]any)["last_title"])
+			response = invoiceJSON(t, callInvoice(t, GetInvoiceSummary, http.MethodGet, "/api/invoice/summary", "", 12))
+			assert.Nil(t, response["data"].(map[string]any)["last_title"], "another account's title")
+
 			var audits []model.AuditLog
 			require.NoError(t, model.LOG_DB.Where("action = ?", "invoice.admin_create").Find(&audits).Error)
 			require.Len(t, audits, 1)
@@ -636,6 +652,10 @@ func TestInvoiceFiledByAnAdministrator(t *testing.T) {
 			require.Equal(t, true, response["success"], response)
 			assert.Equal(t, 5000000, userQuota(t, 11))
 			assert.Contains(t, invoiceableKeys(t, 11), "topup:101")
+
+			// A rejected title is not offered again.
+			response = invoiceJSON(t, callInvoice(t, GetInvoiceOrdersAdmin, http.MethodGet, "/api/invoice/admin/orders?user_id=11", "", 1))
+			assert.Nil(t, response["data"].(map[string]any)["last_title"])
 		})
 	}
 }

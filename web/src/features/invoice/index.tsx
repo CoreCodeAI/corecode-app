@@ -167,6 +167,7 @@ export function InvoiceCenter() {
               config={config.data}
               orders={chosen}
               defaultEmail={self.data?.email ?? email}
+              lastTitle={summary.data?.last_title}
               balance={self.data?.quota ?? 0}
               onSubmitted={() => {
                 setSelected(new Set())
