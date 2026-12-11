@@ -3,6 +3,7 @@ package channel
 import (
 	"bytes"
 	"context"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -268,4 +269,38 @@ func TestDoRequestCapturesUpstreamRequestIDs(t *testing.T) {
 
 	assert.Equal(t, "gptload-req-1", ctx.GetString(common2.UpstreamGPTLoadRequestIdKey))
 	assert.Equal(t, "oneapi-req-1", ctx.GetString(common2.UpstreamRequestIdKey))
+}
+
+// The default Claude rule forwards the conversation id: an upstream pool pins
+// an account to it, and a conversation that moves accounts loses its cache.
+func TestClaudeAffinityTemplateForwardsSessionHeader(t *testing.T) {
+	t.Parallel()
+
+	var template map[string]any
+	for _, rule := range operation_setting.GetChannelAffinitySetting().Rules {
+		if rule.Name == "claude cli trace" {
+			template = rule.ParamOverrideTemplate
+		}
+	}
+	require.NotNil(t, template)
+
+	gin.SetMode(gin.TestMode)
+	ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+	ctx.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+	ctx.Request.Header.Set("X-Claude-Code-Session-Id", "fd295610-5fba-432a-857e-b8d6438c76aa")
+
+	info := &relaycommon.RelayInfo{
+		RequestHeaders: map[string]string{
+			"X-Claude-Code-Session-Id": "fd295610-5fba-432a-857e-b8d6438c76aa",
+		},
+		ChannelMeta: &relaycommon.ChannelMeta{ParamOverride: template},
+	}
+	_, err := relaycommon.ApplyParamOverrideWithRelayInfo([]byte(`{"model":"claude-opus-5-5"}`), info)
+	require.NoError(t, err)
+	headers, err := processHeaderOverride(info, ctx)
+	require.NoError(t, err)
+
+	upstreamReq := httptest.NewRequest(http.MethodPost, "https://example.com/v1/messages", nil)
+	applyHeaderOverrideToRequest(upstreamReq, headers)
+	require.Equal(t, "fd295610-5fba-432a-857e-b8d6438c76aa", upstreamReq.Header.Get("X-Claude-Code-Session-Id"))
 }

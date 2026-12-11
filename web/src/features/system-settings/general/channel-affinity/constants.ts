@@ -57,6 +57,7 @@ const CLAUDE_CLI_HEADER_PASSTHROUGH_HEADERS = [
   'Anthropic-Beta',
   'Anthropic-Dangerous-Direct-Browser-Access',
   'Anthropic-Version',
+  'X-Claude-Code-Session-Id',
 ]
 
 function buildPassHeadersTemplate(headers: string[]) {
