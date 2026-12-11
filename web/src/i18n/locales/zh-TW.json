@@ -1019,7 +1019,7 @@
     "Cache read price": "快取讀取單價",
     "Cache reads ÷ (reads + writes), for models that report cache usage": "快取讀取 ÷（讀取 + 寫入），只統計會回報快取用量的模型",
     "Cache usage is recorded only after the upgrade; historical data is not backfilled.": "快取用量僅從升級後開始記錄，歷史資料不回填。",
-    "Cache write": "緩存寫入",
+    "Cache write": "快取寫入",
     "Cache Write": "緩存寫入",
     "Cache Write (12h)": "快取寫入（12 小時）",
     "Cache Write (1h)": "快取寫入（1 小時）",
