@@ -42,11 +42,12 @@ func sub2APIWeekFor(five float64) float64 {
 }
 
 // sub2APIOutlookAccounts reads the snapshot's Claude accounts as the
-// projection runs them. An account that is blocked for good adds no supply;
+// projection runs them. weekLimited is true when any account reports a sized
+// 7-day window; one that does not stands in a week that never binds. An account that is blocked for good adds no supply;
 // one blocked until a time returns then. An account without a size is
 // given the median of those with one, and counted as assumed; with no size
 // anywhere it is unknown.
-func sub2APIOutlookAccounts(snapshot *sub2APIQuotaSnapshot, nowMS int64) (result outlookPool, assumed int, ok bool) {
+func sub2APIOutlookAccounts(snapshot *sub2APIQuotaSnapshot, nowMS int64) (result outlookPool, assumed int, weekLimited, ok bool) {
 	type row struct {
 		account  sub2APIQuotaAccount
 		capacity float64
@@ -109,49 +110,89 @@ func sub2APIOutlookAccounts(snapshot *sub2APIQuotaSnapshot, nowMS int64) (result
 		}
 		account.weekFull = sub2APIWeekFor(capacity)
 		account.week = account.weekFull
+		if week, weekSized := sub2APIWindowCapacity(r.account.SevenDay); weekSized {
+			// The account reports a 7-day window: it binds as the engine's
+			// weeks did, and its quota left is what it holds now.
+			weekLimited = true
+			account.weekFull, account.week = week, week
+			if window := r.account.SevenDay; window.ResetsAt != nil && window.ResetsAt.UnixMilli() > nowMS {
+				account.week = week * math.Max(0, 100-window.Utilization) / 100
+				account.weekReset = window.ResetsAt.UnixMilli()
+			}
+		}
 		if r.account.BlockedTill != nil && r.account.BlockedTill.UnixMilli() > nowMS {
 			account.readyMS = r.account.BlockedTill.UnixMilli()
 		}
 		result.accounts = append(result.accounts, account)
 		result.counted++
 		result.fiveCapacity += capacity
-		// What its 5-hour windows serve in a week: the pool's sustainable
-		// supply is then its 5-hour windows' rate.
-		result.weekCapacity += capacity * outlookWeek.Hours() / outlookFiveHour.Hours()
+		// What it serves in a week: its 5-hour windows' throughput, capped by
+		// its 7-day window when it reports one.
+		result.weekCapacity += math.Min(account.weekFull, capacity*outlookWeek.Hours()/outlookFiveHour.Hours())
 	}
-	return result, assumed, ok
+	return result, assumed, weekLimited, ok
 }
 
 // sub2APIDemandLevel is the Claude accounts' logged cost per hour over the
 // last day, and the last hour's, 12 hours' and day's cost when the snapshot
-// covers them. The collector's hours cover the day once it has run a day;
-// before that the latest whole Sub2API day stands in, then today so far.
+// covers them. The collector's hours cover the day once it has run a day
+// without a gap; until then the unbroken hours behind now stand in, at their
+// own rate, then the latest whole Sub2API day, then today so far.
 func sub2APIDemandLevel(snapshot *sub2APIQuotaSnapshot, now time.Time) (burn, hourUSD, halfDayUSD, dayUSD float64) {
 	open := now.Truncate(time.Hour)
 	// The open hour has run this share of itself; the hour a span reaches
 	// back into counts for the rest.
 	ran := now.Sub(open).Hours()
-	byHour := map[time.Time]float64{}
-	var first *time.Time
+	// Keyed by unix seconds: a time.Time key also compares the location, and
+	// the snapshot's hours come back from JSON in UTC while now is local.
+	byHour := map[int64]float64{}
 	for _, row := range snapshot.Hours {
 		if row.Platform != "anthropic" {
 			continue
 		}
-		byHour[row.Hour] += row.Spend
-		if hour := row.Hour; first == nil || hour.Before(*first) {
-			first = &hour
-		}
+		byHour[row.Hour.Unix()] += row.Spend
+	}
+	at := func(back int) (float64, bool) {
+		spend, found := byHour[open.Add(-time.Duration(back)*time.Hour).Unix()]
+		return spend, found
 	}
 	span := func(hours int) float64 {
 		total := 0.0
 		for back := 0; back < hours; back++ {
-			total += byHour[open.Add(-time.Duration(back)*time.Hour)]
+			spend, _ := at(back)
+			total += spend
 		}
-		return total + byHour[open.Add(-time.Duration(hours)*time.Hour)]*(1-ran)
+		spend, _ := at(hours)
+		return total + spend*(1-ran)
 	}
-	if first != nil && !first.After(now.Add(-24*time.Hour)) {
+	// covered counts the whole hours behind the open one that the collector
+	// read without a gap; a missing hour was not read, not idle. The open
+	// hour may not have its first collection yet.
+	covered := 0
+	for covered < 24 {
+		if _, found := at(covered + 1); !found {
+			break
+		}
+		covered++
+	}
+	if covered >= 24 {
 		hourUSD, halfDayUSD, dayUSD = span(1), span(12), span(24)
 		return dayUSD / 24, hourUSD, halfDayUSD, dayUSD
+	}
+	if covered >= 1 {
+		// The open hour and the unbroken hours before it, at their rate.
+		total := 0.0
+		for back := 0; back <= covered; back++ {
+			spend, _ := at(back)
+			total += spend
+		}
+		burn = total / (float64(covered) + ran)
+		hourUSD = span(1)
+		halfDayUSD = burn * 12
+		if covered >= 12 {
+			halfDayUSD = span(12)
+		}
+		return burn, hourUSD, halfDayUSD, burn * 24
 	}
 	// Sub2API's day is the relay's, Beijing time.
 	beijing := time.FixedZone("CST", 8*3600)
@@ -188,7 +229,7 @@ func sub2APIDemandLevel(snapshot *sub2APIQuotaSnapshot, now time.Time) (burn, ho
 // demand model, in Sub2API's logged dollars. Nil without a Claude account.
 func sub2APIPoolOutlook(snapshot *sub2APIQuotaSnapshot, now time.Time, demand outlookDemand) *EngineOutlook {
 	nowMS := now.UnixMilli()
-	accounts, assumed, ok := sub2APIOutlookAccounts(snapshot, nowMS)
+	accounts, assumed, weekLimited, ok := sub2APIOutlookAccounts(snapshot, nowMS)
 	if !ok {
 		return nil
 	}
@@ -206,13 +247,29 @@ func sub2APIPoolOutlook(snapshot *sub2APIQuotaSnapshot, now time.Time, demand ou
 		if len(five)%2 == 0 {
 			median = (five[len(five)/2-1] + five[len(five)/2]) / 2
 		}
-		plans = []outlookPlan{{plan: sub2APIOutlookPlan, tier: sub2APIOutlookTier,
+		plan := outlookPlan{plan: sub2APIOutlookPlan, tier: sub2APIOutlookTier,
 			fiveUSD: median, weekUSD: median * outlookWeek.Hours() / outlookFiveHour.Hours(),
-			measured: accounts.counted - assumed, weekless: true}}
+			measured: accounts.counted - assumed, weekless: true}
+		if weekLimited {
+			// An added account like the median one, week included.
+			weeks := make([]float64, 0, len(accounts.accounts))
+			for _, account := range accounts.accounts {
+				weeks = append(weeks, account.weekFull)
+			}
+			slices.Sort(weeks)
+			week := weeks[len(weeks)/2]
+			if len(weeks)%2 == 0 {
+				week = (weeks[len(weeks)/2-1] + weeks[len(weeks)/2]) / 2
+			}
+			plan.weekUSD = math.Min(week, plan.weekUSD)
+			plan.weekless = false
+		}
+		plans = []outlookPlan{plan}
 	}
 	outlook := projectPool(pool, nowMS, demand, plans)
 	outlook.Channel = "claude"
 	outlook.Source = "sub2api"
+	outlook.WeekLimited = weekLimited
 	outlook.Assumed = assumed
 	return outlook
 }
