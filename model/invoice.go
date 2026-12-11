@@ -891,6 +891,41 @@ type InvoiceSummary struct {
 	Available  InvoiceAmount `json:"available"`
 	Processing InvoiceAmount `json:"processing"`
 	Issued     InvoiceAmount `json:"issued"`
+	// LastTitle prefills the form; nil before the first application.
+	LastTitle *InvoiceTitle `json:"last_title"`
+}
+
+// InvoiceTitle is the title and recipient of an application, as the
+// customer last entered them.
+type InvoiceTitle struct {
+	TitleType string `json:"title_type"`
+	Title     string `json:"title"`
+	TaxNo     string `json:"tax_no"`
+	Category  string `json:"category"`
+	Email     string `json:"email"`
+}
+
+// LastInvoiceTitle returns the title of userId's latest application that was
+// not rejected, or nil when there is none. A rejection usually means the
+// title was wrong, so it is not offered again.
+func LastInvoiceTitle(userId int) (*InvoiceTitle, error) {
+	var invoices []Invoice
+	err := DB.Select("title_type", "title", "tax_no", "category", "email").
+		Where("user_id = ? AND status <> ?", userId, InvoiceStatusRejected).
+		Order("created_time DESC, id DESC").
+		Limit(1).
+		Find(&invoices).Error
+	if err != nil || len(invoices) == 0 {
+		return nil, err
+	}
+	invoice := invoices[0]
+	return &InvoiceTitle{
+		TitleType: invoice.TitleType,
+		Title:     invoice.Title,
+		TaxNo:     invoice.TaxNo,
+		Category:  invoice.Category,
+		Email:     invoice.Email,
+	}, nil
 }
 
 func GetInvoiceSummary(userId int) (*InvoiceSummary, error) {
@@ -915,6 +950,9 @@ func GetInvoiceSummary(userId int) (*InvoiceSummary, error) {
 		return nil, err
 	}
 	if summary.Issued, err = sum(InvoiceStatusIssued); err != nil {
+		return nil, err
+	}
+	if summary.LastTitle, err = LastInvoiceTitle(userId); err != nil {
 		return nil, err
 	}
 	return summary, nil

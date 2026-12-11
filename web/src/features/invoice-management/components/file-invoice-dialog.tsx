@@ -174,6 +174,7 @@ export function FileInvoiceDialog(props: { onClose: () => void }) {
             config={config.data}
             orders={chosen}
             defaultEmail={account.user.email}
+            lastTitle={account.last_title}
             balance={0}
             filingTaxFromBalance={taxFromBalance}
             onFile={(submission) =>

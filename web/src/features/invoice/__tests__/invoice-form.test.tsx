@@ -23,7 +23,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 import { api } from '@/lib/api'
 
 import { InvoiceForm } from '../components/invoice-form'
-import type { InvoiceConfig, InvoiceableOrder } from '../types'
+import type { InvoiceConfig, InvoiceTitle, InvoiceableOrder } from '../types'
 
 const config: InvoiceConfig = {
   enabled: true,
@@ -133,6 +133,64 @@ it('submits the orders and the title with a balance-paid tax', async () => {
       { order_type: 'subscription', order_id: 201 },
     ],
   })
+})
+
+const lastTitle: InvoiceTitle = {
+  title_type: 'company',
+  title: '示例科技有限公司',
+  tax_no: '91110000MA01ABCD3X',
+  category: '软件开发服务',
+  email: 'invoice@example.com',
+}
+
+it('starts from the last title and submits it unchanged', async () => {
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { invoice: { id: 9 } } },
+  })
+  const onSubmitted = vi.fn()
+  render(
+    <InvoiceForm
+      config={config}
+      orders={orders}
+      defaultEmail='finance@example.com'
+      lastTitle={lastTitle}
+      balance={5000000}
+      onSubmitted={onSubmitted}
+    />
+  )
+
+  expect(screen.getByLabelText(/Company name/)).toHaveValue('示例科技有限公司')
+  expect(screen.getByLabelText(/Taxpayer identification number/)).toHaveValue(
+    '91110000MA01ABCD3X'
+  )
+  await userEvent.click(
+    screen.getByRole('button', { name: 'Submit and pay tax' })
+  )
+
+  await waitFor(() => expect(onSubmitted).toHaveBeenCalled())
+  expect(post).toHaveBeenCalledWith(
+    '/api/invoice',
+    expect.objectContaining({ ...lastTitle, payment_method: 'balance' })
+  )
+})
+
+it('a last title that arrives late fills an untouched form only', async () => {
+  const props = {
+    config,
+    orders,
+    defaultEmail: 'finance@example.com',
+    balance: 5000000,
+    onSubmitted: vi.fn(),
+  }
+  const { rerender } = render(<InvoiceForm {...props} />)
+  rerender(<InvoiceForm {...props} lastTitle={lastTitle} />)
+  expect(screen.getByLabelText(/Company name/)).toHaveValue('示例科技有限公司')
+  cleanup()
+
+  const typed = render(<InvoiceForm {...props} />)
+  await userEvent.type(screen.getByLabelText(/Company name/), '另一家公司')
+  typed.rerender(<InvoiceForm {...props} lastTitle={lastTitle} />)
+  expect(screen.getByLabelText(/Company name/)).toHaveValue('另一家公司')
 })
 
 it('an individual title has no tax number field and sends none', async () => {

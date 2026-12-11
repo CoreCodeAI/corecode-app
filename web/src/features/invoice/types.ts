@@ -115,6 +115,19 @@ export interface InvoiceSummary {
   available: InvoiceAmount
   processing: InvoiceAmount
   issued: InvoiceAmount
+  last_title: InvoiceTitle | null
+}
+
+/**
+ * The title and recipient of the account's latest application that was not
+ * rejected, to prefill the next one.
+ */
+export interface InvoiceTitle {
+  title_type: InvoiceTitleType
+  title: string
+  tax_no: string
+  category: string
+  email: string
 }
 
 export interface InvoicePage {
@@ -152,6 +165,7 @@ export interface InvoiceAdminSubmission extends InvoiceTitleSubmission {
 export interface InvoiceUserOrders {
   user: { id: number; username: string; email: string }
   orders: InvoiceableOrder[]
+  last_title: InvoiceTitle | null
 }
 
 /**

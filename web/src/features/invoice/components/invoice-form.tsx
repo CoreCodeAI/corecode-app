@@ -18,7 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Clock, Loader2, Wallet } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -61,6 +61,7 @@ import { invoiceFormSchema, type InvoiceFormValues } from '../lib/schema'
 import type {
   InvoiceConfig,
   InvoiceCustomerTaxMethod,
+  InvoiceTitle,
   InvoiceTitleSubmission,
   InvoiceTitleType,
   InvoiceableOrder,
@@ -70,12 +71,14 @@ import type {
  * The title, recipient and tax payment of an application. With `onFile`, an
  * administrator files it for a customer and no payment is asked for: the tax
  * is deducted from the customer's balance when `filingTaxFromBalance` is set,
- * and recorded as collected offline otherwise.
+ * and recorded as collected offline otherwise. `lastTitle` prefills the
+ * title and recipient until the form is edited.
  */
 export function InvoiceForm(props: {
   config: InvoiceConfig
   orders: InvoiceableOrder[]
   defaultEmail: string
+  lastTitle?: InvoiceTitle | null
   balance: number
   onSubmitted: () => void
   onFile?: (submission: InvoiceTitleSubmission) => Promise<void>
@@ -86,15 +89,27 @@ export function InvoiceForm(props: {
   const [submitting, setSubmitting] = useState(false)
   const form = useForm<InvoiceFormValues>({
     resolver: zodResolver(invoiceFormSchema),
-    defaultValues: {
-      title_type: 'company',
-      title: '',
-      tax_no: '',
-      category: props.config.categories[0] ?? '',
-      email: props.defaultEmail,
-      payment_method: 'balance',
-    },
+    defaultValues: titleDefaults(
+      props.lastTitle,
+      props.config.categories,
+      props.defaultEmail
+    ),
   })
+  // The customer's last title arrives with the summary, after the form
+  // mounts; it fills the form once, and only if nothing has been typed.
+  // isDirty is read here because react-hook-form tracks it only when read
+  // during render.
+  const { isDirty } = form.formState
+  const prefilled = useRef(false)
+  const { lastTitle } = props
+  useEffect(() => {
+    if (!lastTitle || prefilled.current) return
+    prefilled.current = true
+    if (isDirty) return
+    form.reset(
+      titleDefaults(lastTitle, props.config.categories, props.defaultEmail)
+    )
+  }, [lastTitle, isDirty, form, props.config.categories, props.defaultEmail])
   const titleType = form.watch('title_type')
   const method = form.watch('payment_method')
 
@@ -399,4 +414,24 @@ export function InvoiceForm(props: {
       </CardContent>
     </Card>
   )
+}
+
+/** The form's starting values: the last title when there is one. */
+function titleDefaults(
+  last: InvoiceTitle | null | undefined,
+  categories: string[],
+  defaultEmail: string
+): InvoiceFormValues {
+  return {
+    title_type: last?.title_type ?? 'company',
+    title: last?.title ?? '',
+    tax_no: last?.tax_no ?? '',
+    // A category the administrator has since removed is not offered.
+    category:
+      last && categories.includes(last.category)
+        ? last.category
+        : (categories[0] ?? ''),
+    email: last?.email || defaultEmail,
+    payment_method: 'balance',
+  }
 }
