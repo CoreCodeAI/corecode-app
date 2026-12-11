@@ -138,10 +138,10 @@ export function ChannelCacheTab(props: {
                   {t('Input tokens')}
                 </TableHead>
                 <TableHead className='hidden text-right md:table-cell'>
-                  {t('Cache reads')}
+                  {t('Cache read')}
                 </TableHead>
                 <TableHead className='hidden text-right md:table-cell'>
-                  {t('Cache writes')}
+                  {t('Cache write')}
                 </TableHead>
                 <TableHead className='pr-4 text-right'>
                   {t('Weighted cache rate')}
