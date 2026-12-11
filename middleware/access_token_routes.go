@@ -75,6 +75,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/feedback/self":               accessTokenSessionRule,
 	"GET /api/feedback/self/unread":        accessTokenSessionRule,
 	"POST /api/feedback/self/seen":         accessTokenSessionRule,
+	"POST /api/feedback/self/:id/messages": accessTokenSessionRule,
 	"GET /api/feedback/admin":              accessTokenSessionRule,
 	"GET /api/campaign-links":              accessTokenScopeRule("user:read"),
 	"POST /api/campaign-links":             accessTokenSessionRule,

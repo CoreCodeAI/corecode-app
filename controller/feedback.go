@@ -21,6 +21,7 @@ import (
 const (
 	feedbackDescriptionLimit = 4000
 	feedbackReplyLimit       = 2000
+	feedbackFollowUpLimit    = 2000
 	// feedbackMaxRewardUSD bounds one reward, so a typo cannot hand out a
 	// fortune.
 	feedbackMaxRewardUSD = 1000
@@ -37,6 +38,9 @@ type feedbackRequest struct {
 type feedbackUpdateRequest struct {
 	Status     string `json:"status"`
 	AdminReply string `json:"admin_reply"`
+	// FollowUp, when not blank, is appended to the conversation as a new
+	// reply, leaving the first reply as it is.
+	FollowUp string `json:"follow_up"`
 	// RewardUSD is a reward in US dollars of quota; 0 grants nothing.
 	RewardUSD float64 `json:"reward_usd"`
 }
@@ -141,6 +145,51 @@ func MarkSelfFeedbackSeen(c *gin.Context) {
 	common.ApiSuccess(c, nil)
 }
 
+type feedbackFollowUpRequest struct {
+	Content string `json:"content"`
+}
+
+// AddSelfFeedbackFollowUp appends the signed-in customer's follow-up to one
+// of their reports and reopens it if it was closed.
+func AddSelfFeedbackFollowUp(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var request feedbackFollowUpRequest
+	if err := common.DecodeJson(c.Request.Body, &request); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	content := strings.TrimSpace(request.Content)
+	if content == "" || utf8.RuneCountInString(content) > feedbackFollowUpLimit {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	userId := c.GetInt("id")
+	recent, err := model.CountFeedbackFollowUpsSince(userId, time.Now().Add(-time.Hour).Unix())
+	if err != nil {
+		common.SysError(common.LogText("feedback follow-up throttle lookup failed: %v", err))
+		common.ApiErrorT(c, "Database error, please contact the administrator")
+		return
+	}
+	if recent >= model.FeedbackMaxFollowUpsPerUserPerHour {
+		common.ApiErrorStatus(c, http.StatusTooManyRequests, common.NewMessage("Too much feedback, please try again later."))
+		return
+	}
+	switch err := model.AddFeedbackFollowUp(userId, id, content); {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		common.ApiErrorT(c, "Feedback not found")
+		return
+	case err != nil:
+		common.SysError(common.LogText("failed to save feedback follow-up: %v", err))
+		common.ApiErrorT(c, "Database error, please contact the administrator")
+		return
+	}
+	common.ApiSuccessT(c, "Feedback submitted", nil)
+}
+
 // GetOpenFeedbackCount returns how many reports wait on an administrator, for
 // the sidebar badge.
 func GetOpenFeedbackCount(c *gin.Context) {
@@ -190,8 +239,10 @@ func UpdateFeedback(c *gin.Context) {
 		return
 	}
 	reply := strings.TrimSpace(request.AdminReply)
+	followUp := strings.TrimSpace(request.FollowUp)
 	if !slices.Contains(model.FeedbackStatuses, request.Status) ||
 		utf8.RuneCountInString(reply) > feedbackReplyLimit ||
+		utf8.RuneCountInString(followUp) > feedbackFollowUpLimit ||
 		math.IsNaN(request.RewardUSD) || request.RewardUSD < 0 || request.RewardUSD > feedbackMaxRewardUSD {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
@@ -205,6 +256,7 @@ func UpdateFeedback(c *gin.Context) {
 	feedback, err := model.UpdateFeedback(id, model.FeedbackUpdate{
 		Status:      request.Status,
 		AdminReply:  reply,
+		FollowUp:    followUp,
 		RewardQuota: rewardQuota,
 		AdminId:     c.GetInt("id"),
 	})

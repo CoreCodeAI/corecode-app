@@ -28,6 +28,7 @@ import { Label } from '@/components/ui/label'
 import { NativeSelect, NativeSelectOption } from '@/components/ui/native-select'
 import { Textarea } from '@/components/ui/textarea'
 import { updateFeedback } from '@/features/feedback/api'
+import { FeedbackThreadMessage } from '@/features/feedback/components/my-feedback-list'
 import {
   ALL_FEEDBACK_KEY,
   FEEDBACK_CATEGORY_CONFIG,
@@ -70,6 +71,8 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<FeedbackStatus>(props.feedback.status)
   const [reply, setReply] = useState(props.feedback.admin_reply)
+  const [followUp, setFollowUp] = useState('')
+  const messages = props.feedback.messages ?? []
   const [reward, setReward] = useState('')
   const rewarded = props.feedback.reward_quota > 0
   const rewardUSD = Number(reward || 0)
@@ -81,6 +84,7 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
       updateFeedback(props.feedback.id, {
         status,
         admin_reply: reply,
+        follow_up: followUp,
         reward_usd: rewarded ? 0 : rewardUSD,
       }),
     onSuccess: async () => {
@@ -155,6 +159,28 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
             </div>
           ))}
         </dl>
+        {messages.length > 0 && (
+          <div className='flex flex-col gap-2'>
+            <p className='text-muted-foreground text-sm'>{t('Conversation')}</p>
+            {props.feedback.admin_reply && (
+              <FeedbackThreadMessage
+                label={t('Reply')}
+                time={0}
+                content={props.feedback.admin_reply}
+                fromAdmin
+              />
+            )}
+            {messages.map((message) => (
+              <FeedbackThreadMessage
+                key={message.id}
+                label={message.from_admin ? t('Reply') : t('Customer')}
+                time={message.created_time}
+                content={message.content}
+                fromAdmin={message.from_admin}
+              />
+            ))}
+          </div>
+        )}
         <div className='flex flex-col gap-2'>
           <Label htmlFor='feedback-status'>{t('Status')}</Label>
           <NativeSelect
@@ -182,6 +208,23 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
             onChange={(event) => setReply(event.target.value)}
           />
         </div>
+        {props.feedback.admin_reply && (
+          <div className='flex flex-col gap-2'>
+            <Label htmlFor='feedback-follow-up'>{t('Add a new reply')}</Label>
+            <Textarea
+              id='feedback-follow-up'
+              rows={3}
+              maxLength={2000}
+              value={followUp}
+              onChange={(event) => setFollowUp(event.target.value)}
+            />
+            <p className='text-muted-foreground text-xs'>
+              {t(
+                'Appended below the conversation. The first reply above stays as it is.'
+              )}
+            </p>
+          </div>
+        )}
         <div className='flex flex-col gap-2'>
           <Label htmlFor='feedback-reward'>{t('Reward (USD)')}</Label>
           {rewarded ? (

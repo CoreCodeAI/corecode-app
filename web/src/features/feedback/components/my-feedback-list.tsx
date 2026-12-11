@@ -16,19 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { MessageSquareText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { EmptyState } from '@/components/empty-state'
 import { LoadingState } from '@/components/loading-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
+import { handleServerError } from '@/lib/handle-server-error'
 
-import { getMyFeedback, markFeedbackSeen } from '../api'
+import { addFeedbackFollowUp, getMyFeedback, markFeedbackSeen } from '../api'
 import {
   FEEDBACK_CATEGORY_CONFIG,
   FEEDBACK_POLL_MS,
@@ -36,14 +40,105 @@ import {
   FEEDBACK_UNREAD_KEY,
   MY_FEEDBACK_KEY,
 } from '../constants'
-import type { Feedback } from '../types'
+import type { Feedback, FeedbackMessage } from '../types'
 
 const PAGE = { p: 1, page_size: 50 }
+
+/** One message of the conversation under a report. */
+export function FeedbackThreadMessage(props: {
+  label: string
+  time: number
+  content: string
+  fromAdmin: boolean
+}) {
+  return (
+    <div
+      className={
+        props.fromAdmin
+          ? 'bg-muted/50 rounded-md p-3 text-sm'
+          : 'rounded-md border p-3 text-sm'
+      }
+    >
+      <p className='text-muted-foreground mb-1 text-xs'>
+        {props.label}
+        {props.time > 0 && (
+          <>
+            {' · '}
+            <span className='tabular-nums'>
+              {formatTimestampToDate(props.time)}
+            </span>
+          </>
+        )}
+      </p>
+      <p className='break-words whitespace-pre-wrap'>{props.content}</p>
+    </div>
+  )
+}
+
+/** Lets the customer add information to a report they already filed. */
+function FollowUpForm(props: { feedbackId: number }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [content, setContent] = useState('')
+  const send = useMutation({
+    mutationFn: () => addFeedbackFollowUp(props.feedbackId, content.trim()),
+    onSuccess: async () => {
+      toast.success(t('Feedback submitted'))
+      setContent('')
+      setOpen(false)
+      await queryClient.invalidateQueries({ queryKey: MY_FEEDBACK_KEY })
+    },
+    onError: (error) =>
+      handleServerError(error, t('Failed to submit feedback')),
+  })
+  if (!open) {
+    return (
+      <div>
+        <Button variant='outline' size='sm' onClick={() => setOpen(true)}>
+          {t('Add more information')}
+        </Button>
+      </div>
+    )
+  }
+  const fieldId = `feedback-follow-up-${props.feedbackId}`
+  return (
+    <div className='flex flex-col gap-2'>
+      <label htmlFor={fieldId} className='sr-only'>
+        {t('Add more information')}
+      </label>
+      <Textarea
+        id={fieldId}
+        rows={3}
+        maxLength={2000}
+        autoFocus
+        value={content}
+        placeholder={t(
+          'Add a time, what changed or anything you left out. A closed report reopens.'
+        )}
+        onChange={(event) => setContent(event.target.value)}
+      />
+      <div className='flex gap-2'>
+        <Button
+          size='sm'
+          onClick={() => send.mutate()}
+          disabled={send.isPending || content.trim() === ''}
+        >
+          {t('Send')}
+        </Button>
+        <Button variant='outline' size='sm' onClick={() => setOpen(false)}>
+          {t('Cancel')}
+        </Button>
+      </div>
+    </div>
+  )
+}
 
 function FeedbackItem(props: { feedback: Feedback; fresh: boolean }) {
   const { t } = useTranslation()
   const status = FEEDBACK_STATUS_CONFIG[props.feedback.status]
   const category = FEEDBACK_CATEGORY_CONFIG[props.feedback.category]
+  const messages: FeedbackMessage[] = props.feedback.messages ?? []
   return (
     <li className='flex flex-col gap-2 rounded-lg border p-4'>
       <div className='flex flex-wrap items-center gap-2'>
@@ -68,23 +163,24 @@ function FeedbackItem(props: { feedback: Feedback; fresh: boolean }) {
         {props.feedback.description}
       </p>
       {props.feedback.admin_reply && (
-        <div className='bg-muted/50 rounded-md p-3 text-sm'>
-          <p className='text-muted-foreground mb-1 text-xs'>
-            {t('Reply')}
-            {props.feedback.replied_time > 0 && (
-              <>
-                {' · '}
-                <span className='tabular-nums'>
-                  {formatTimestampToDate(props.feedback.replied_time)}
-                </span>
-              </>
-            )}
-          </p>
-          <p className='break-words whitespace-pre-wrap'>
-            {props.feedback.admin_reply}
-          </p>
-        </div>
+        <FeedbackThreadMessage
+          label={t('Reply')}
+          // replied_time moves with every later reply, so it dates the first
+          // one only while there is no conversation.
+          time={messages.length === 0 ? props.feedback.replied_time : 0}
+          content={props.feedback.admin_reply}
+          fromAdmin
+        />
       )}
+      {messages.map((message) => (
+        <FeedbackThreadMessage
+          key={message.id}
+          label={message.from_admin ? t('Reply') : t('You')}
+          time={message.created_time}
+          content={message.content}
+          fromAdmin={message.from_admin}
+        />
+      ))}
       {props.feedback.reward_quota > 0 && (
         <p className='text-sm text-emerald-700 dark:text-emerald-400'>
           {t('Reward credited: {{amount}}', {
@@ -92,6 +188,7 @@ function FeedbackItem(props: { feedback: Feedback; fresh: boolean }) {
           })}
         </p>
       )}
+      <FollowUpForm feedbackId={props.feedback.id} />
     </li>
   )
 }
