@@ -77,7 +77,7 @@ func autoDisableRequested(c *gin.Context, channelError types.ChannelError, err *
 	return ShouldDisableChannel(err) && channelError.AutoBan && !common.GetContextKeyBool(c, constant.ContextKeyChannelUpstreamKeyUsed)
 }
 
-func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
+func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo, adminOnly bool) {
 	if err == nil {
 		return
 	}
@@ -90,12 +90,12 @@ func ProcessChannelError(c *gin.Context, channelError types.ChannelError, err *t
 		})
 	}
 
-	RecordRelayErrorLog(c, channelError.ChannelId, err, relayInfo)
+	RecordRelayErrorLog(c, channelError.ChannelId, err, relayInfo, adminOnly)
 }
 
 // RecordRelayErrorLog writes the error log of a failed relay request when
 // error logs are on. channelId is 0 for a request that reached no channel.
-func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo) {
+func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo, adminOnly bool) {
 	if !constant.ErrorLogEnabled || !types.IsRecordErrorLog(err) {
 		return
 	}
@@ -120,7 +120,7 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 		startTime = time.Now()
 	}
 	useTimeSeconds := int(time.Since(startTime).Seconds())
-	model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(common.UpstreamAddresses(c)...), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other)
+	model.RecordErrorLog(c, userId, channelId, modelName, tokenName, err.MaskSensitiveErrorWithStatusCode(common.UpstreamAddresses(c)...), tokenId, useTimeSeconds, common.GetContextKeyBool(c, constant.ContextKeyIsStream), userGroup, other, adminOnly)
 }
 
 // RecordNoChannelErrorLog records a request turned away because no channel of
@@ -142,5 +142,5 @@ func RecordNoChannelErrorLog(c *gin.Context, modelName, group string, statusCode
 	other.SetPublic("error_code", model.ErrorNoChannel)
 	other.SetPublic("status_code", statusCode)
 	model.RecordErrorLog(c, c.GetInt("id"), 0, modelName, c.GetString("token_name"), model.NoChannelErrorContent(statusCode, group),
-		c.GetInt("token_id"), 0, false, group, other)
+		c.GetInt("token_id"), 0, false, group, other, false)
 }
