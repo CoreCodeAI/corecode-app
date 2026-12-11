@@ -437,6 +437,15 @@ func GetChannelInsights(c *gin.Context) {
 	})
 }
 
+// GetChannelCacheInsights serves the cache view on its own: each billing
+// group's input-weighted cache rate by channel, without the rest of the
+// upstream view.
+func GetChannelCacheInsights(c *gin.Context) {
+	serveInsights(c, model.InsightsMaxDays, func(r model.InsightsRange) (*model.ChannelCacheInsights, error) {
+		return cachedRead("channel-cache", r, model.GetChannelCacheInsights)
+	})
+}
+
 // SetChannelCosts replaces the fees paid to promotion channels.
 func SetChannelCosts(c *gin.Context) {
 	var request struct {

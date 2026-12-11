@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 
 import { useInsightsFormat } from '../lib'
-import type { UpstreamInsights } from '../types'
+import type { UpstreamCacheGroup } from '../types'
 import {
   cacheGroupRows,
   channelNamer,
@@ -34,7 +34,12 @@ import { Panel, SimpleTable, type TableState } from './shared'
  * when it used more than one: cache reads over input, replayed log by log.
  */
 export function UpstreamCacheGroups(props: {
-  data: UpstreamInsights | undefined
+  data:
+    | {
+        cache_groups?: UpstreamCacheGroup[] | null
+        channels?: { id: number; name: string }[] | null
+      }
+    | undefined
   state?: TableState
 }) {
   const { t } = useTranslation()

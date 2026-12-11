@@ -538,6 +538,7 @@ func SetApiRouter(router *gin.Engine) {
 			siteInsightsRoute.GET("/model-behavior", controller.GetModelBehavior)
 			siteInsightsRoute.GET("/business", controller.GetBusinessInsights)
 			siteInsightsRoute.GET("/channels", controller.GetChannelInsights)
+			siteInsightsRoute.GET("/channel-cache", controller.GetChannelCacheInsights)
 			siteInsightsRoute.PUT("/channel-costs", controller.SetChannelCosts)
 			siteInsightsRoute.PUT("/ip-costs", controller.SetIPCosts)
 			siteInsightsRoute.PUT("/commission-exempt", controller.SetCommissionExempt)

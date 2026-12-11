@@ -10335,7 +10335,8 @@
     "WeChat ID": "WeChat ID",
     "Enter a valid WeChat ID": "올바른 WeChat ID를 입력하세요",
     "Thanks! Your account manager will add you soon.": "감사합니다! 계정 매니저가 곧 추가해 드립니다.",
-    "Failed to save your WeChat ID": "WeChat ID를 저장하지 못했습니다"
+    "Failed to save your WeChat ID": "WeChat ID를 저장하지 못했습니다",
+    "Channel cache": "채널 캐시"
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

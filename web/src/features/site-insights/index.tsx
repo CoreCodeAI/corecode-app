@@ -68,6 +68,7 @@ const TAB_MODULES = {
   overview: () => import('./components/overview-tab'),
   capacity: () => import('./components/capacity-tab'),
   quality: () => import('./components/quality-tab'),
+  'channel-cache': () => import('./components/channel-cache-tab'),
   upstream: () => import('./components/upstream-tab'),
   finance: () => import('./components/finance-tab'),
   growth: () => import('./components/growth-tab'),
@@ -87,6 +88,11 @@ const CapacityTab = lazy(() =>
 )
 const QualityTab = lazy(() =>
   TAB_MODULES.quality().then((module) => ({ default: module.QualityTab }))
+)
+const ChannelCacheTab = lazy(() =>
+  TAB_MODULES['channel-cache']().then((module) => ({
+    default: module.ChannelCacheTab,
+  }))
 )
 const UpstreamTab = lazy(() =>
   TAB_MODULES.upstream().then((module) => ({ default: module.UpstreamTab }))
@@ -416,6 +422,7 @@ export function SiteInsights() {
     capacity: t('Capacity'),
     pool: t('Account pool'),
     quality: t('Service quality'),
+    'channel-cache': t('Channel cache'),
     finance: t('Funds'),
     growth: t('Growth'),
     channels: t('Promotion channels'),
@@ -807,6 +814,8 @@ function InsightsView(props: {
           {...states}
         />
       )
+    case 'channel-cache':
+      return <ChannelCacheTab data={props.data as never} />
     case 'upstream':
       return (
         <UpstreamTab

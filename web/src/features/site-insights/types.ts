@@ -1840,6 +1840,21 @@ export type UpstreamCacheGroup = Omit<UpstreamCacheChannel, 'channel_id'> & {
   channels: UpstreamCacheChannel[]
 }
 
+/** A channel that served requests in the range, as the cache view names it. */
+export type ChannelCacheChannel = {
+  id: number
+  name: string
+  type: number
+}
+
+/** The cache view: the groups' replayed cache use and the channels it names. */
+export type ChannelCacheInsights = {
+  cache_groups?: UpstreamCacheGroup[] | null
+  channels?: ChannelCacheChannel[] | null
+  /** Hours stored under an older rollup version, whose cache figures are left out. */
+  stale_hours?: number
+}
+
 /** A metric of a model's day the model-behavior view judges. */
 export type BehaviorMetric =
   | 'output'

@@ -35,6 +35,7 @@ const siteInsightsSearchSchema = z.object({
       'experience',
       'personas',
       'quality',
+      'channel-cache',
       // The business tab was split up: its models went to funds, referrals
       // and groups to growth, clients to quality. An old link opens funds.
       'business',
