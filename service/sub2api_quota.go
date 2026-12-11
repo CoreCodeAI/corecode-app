@@ -234,7 +234,11 @@ func (c sub2APIQuotaClient) collect(ctx context.Context, now time.Time, previous
 				return nil, errors.New("Sub2API account inventory changed during collection")
 			}
 			seen[account.ID] = true
-			if (account.Platform == "anthropic" && (account.Type == "oauth" || account.Type == "setup-token")) ||
+			// Anthropic API key accounts include the cc-bridge tunnels: Sub2API
+			// probes their /usage, so they report windows like OAuth accounts.
+			// An official API key account without a base URL reports no window
+			// and shows as unmeasured, which is the honest reading.
+			if (account.Platform == "anthropic" && (account.Type == "oauth" || account.Type == "setup-token" || account.Type == "apikey")) ||
 				(account.Platform == "openai" && account.Type == "oauth") {
 				reason, until := account.blocked(now)
 				groups := account.GroupIDs
