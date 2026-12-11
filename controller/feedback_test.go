@@ -54,7 +54,7 @@ func useFeedbackTestDB(t *testing.T, dialect string) {
 	model.DB, model.LOG_DB = db, db
 	common.SetDatabaseTypes(common.DatabaseType(dialect), common.DatabaseType(dialect))
 	common.RedisEnabled = false
-	tables := []any{&model.Feedback{}, &model.User{}, &model.Log{}}
+	tables := []any{&model.Feedback{}, &model.FeedbackReply{}, &model.User{}, &model.Log{}}
 	require.False(t, db.Migrator().HasTable(&model.Feedback{}), "use an empty test database")
 	require.NoError(t, db.AutoMigrate(tables...))
 	// A second migration must find nothing to change.
@@ -80,6 +80,10 @@ func callFeedback(t *testing.T, handler gin.HandlerFunc, method, target, body st
 	c.Request.Header.Set("User-Agent", "feedback-test/1.0")
 	c.Set("id", userId)
 	if _, id, ok := strings.Cut(target, "/admin/"); ok {
+		c.Params = gin.Params{{Key: "id", Value: id}}
+	}
+	if _, rest, ok := strings.Cut(target, "/self/"); ok {
+		id, _, _ := strings.Cut(rest, "/")
 		c.Params = gin.Params{{Key: "id", Value: id}}
 	}
 	handler(c)
@@ -292,4 +296,75 @@ func TestFeedbackReplyUnread(t *testing.T) {
 			assert.Equal(t, false, markSeen(11, 0)["success"])
 		})
 	}
+}
+
+func TestFeedbackCustomerFollowUp(t *testing.T) {
+	useFeedbackTestDB(t, "sqlite")
+	_, response := callFeedback(t, SubmitFeedback, http.MethodPost, "/api/feedback", validFeedback, 11)
+	require.Equal(t, true, response["success"], response)
+	var saved model.Feedback
+	require.NoError(t, model.DB.Where("user_id = ?", 11).First(&saved).Error)
+	target := "/api/feedback/self/" + strconv.Itoa(saved.Id) + "/replies"
+
+	// The owner can add details; the server trims and keeps the report open.
+	_, response = callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target, `{"content":"  It also happens on sonnet.  "}`, 11)
+	require.Equal(t, true, response["success"], response)
+	data := response["data"].(map[string]any)
+	assert.Equal(t, "pending", data["status"])
+	replies := data["replies"].([]any)
+	require.Len(t, replies, 1)
+	first := replies[0].(map[string]any)
+	assert.Equal(t, false, first["is_admin"])
+	assert.Equal(t, "It also happens on sonnet.", first["content"])
+	assert.EqualValues(t, 11, first["author_id"])
+
+	// Another account cannot append to it.
+	_, response = callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target, `{"content":"hijack"}`, 12)
+	assert.Equal(t, false, response["success"])
+
+	// Blank and oversized messages are rejected.
+	_, response = callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target, `{"content":"   "}`, 11)
+	assert.Equal(t, false, response["success"])
+	_, response = callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target,
+		`{"content":"`+strings.Repeat("x", feedbackReplyLimit+1)+`"}`, 11)
+	assert.Equal(t, false, response["success"])
+
+	// An administrator's reply joins the same conversation.
+	_, response = callFeedback(t, UpdateFeedback, http.MethodPatch, "/api/feedback/admin/"+strconv.Itoa(saved.Id), `{"status":"resolved","admin_reply":"Fixed"}`, 1)
+	require.Equal(t, true, response["success"], response)
+	replies = response["data"].(map[string]any)["replies"].([]any)
+	require.Len(t, replies, 2)
+	assert.Equal(t, true, replies[1].(map[string]any)["is_admin"])
+
+	// Saving the same reply again does not post it twice.
+	_, response = callFeedback(t, UpdateFeedback, http.MethodPatch, "/api/feedback/admin/"+strconv.Itoa(saved.Id), `{"status":"resolved","admin_reply":"Fixed"}`, 1)
+	require.Equal(t, true, response["success"], response)
+	assert.Len(t, response["data"].(map[string]any)["replies"].([]any), 2)
+
+	// A follow-up on a closed report reopens it for review and is not an
+	// unread reply for the customer.
+	_, response = callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target, `{"content":"It came back"}`, 11)
+	require.Equal(t, true, response["success"], response)
+	assert.Equal(t, "pending", response["data"].(map[string]any)["status"])
+	var stored model.Feedback
+	require.NoError(t, model.DB.Where("id = ?", saved.Id).First(&stored).Error)
+	assert.LessOrEqual(t, stored.SeenTime, stored.RepliedTime)
+	_, response = callFeedback(t, GetSelfUnreadFeedback, http.MethodGet, "/api/feedback/self/unread", "", 11)
+	assert.EqualValues(t, 1, response["data"].(map[string]any)["count"], "only the administrator's reply is unread")
+}
+
+func TestFeedbackCustomerFollowUpLimit(t *testing.T) {
+	useFeedbackTestDB(t, "sqlite")
+	_, response := callFeedback(t, SubmitFeedback, http.MethodPost, "/api/feedback", validFeedback, 11)
+	require.Equal(t, true, response["success"], response)
+	var saved model.Feedback
+	require.NoError(t, model.DB.Where("user_id = ?", 11).First(&saved).Error)
+	target := "/api/feedback/self/" + strconv.Itoa(saved.Id) + "/replies"
+	for i := 0; i < model.FeedbackMaxCustomerReplies; i++ {
+		_, response = callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target, `{"content":"more"}`, 11)
+		require.Equal(t, true, response["success"], response)
+	}
+	status, response := callFeedback(t, AddSelfFeedbackReply, http.MethodPost, target, `{"content":"one too many"}`, 11)
+	assert.Equal(t, http.StatusTooManyRequests, status)
+	assert.Equal(t, false, response["success"])
 }

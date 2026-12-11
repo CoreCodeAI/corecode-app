@@ -44,6 +44,7 @@ const answered: Feedback = {
   seen_time: 1761616920,
   created_time: 1761616000,
   updated_time: 1761616920,
+  replies: [],
 }
 
 function renderPage(items: Feedback[]) {
@@ -177,4 +178,57 @@ it('a failed submission keeps what the customer typed', async () => {
     ).toBeEnabled()
   )
   expect(screen.getByLabelText(/^Title/)).toHaveValue('Charged twice')
+})
+
+it('shows the conversation between the customer and the support team', async () => {
+  renderPage([
+    {
+      ...answered,
+      replies: [
+        {
+          id: 1,
+          feedback_id: 3,
+          author_id: 11,
+          is_admin: false,
+          content: 'It happens again this morning',
+          created_time: 1761616500,
+        },
+        {
+          id: 2,
+          feedback_id: 3,
+          author_id: 1,
+          is_admin: true,
+          content: 'Fixed, thanks',
+          created_time: 1761616920,
+        },
+      ],
+    },
+  ])
+
+  expect(await screen.findByText('It happens again this morning')).toBeVisible()
+  expect(screen.getByText('Fixed, thanks')).toBeVisible()
+  expect(screen.getByText(/You ·/)).toBeVisible()
+  expect(screen.getByText(/Support team ·/)).toBeVisible()
+})
+
+it('adds information to an existing report and reloads the list', async () => {
+  const { get } = renderPage([answered])
+  const post = vi.spyOn(api, 'post').mockResolvedValue({
+    data: { success: true, data: { ...answered, replies: [] } },
+  })
+  const user = userEvent.setup()
+  const before = get.mock.calls.length
+
+  await user.click(
+    await screen.findByRole('button', { name: 'Add information' })
+  )
+  await user.type(screen.getByLabelText('Add information'), 'It happens again')
+  await user.click(screen.getByRole('button', { name: 'Send' }))
+
+  await waitFor(() =>
+    expect(post).toHaveBeenCalledWith('/api/feedback/self/3/replies', {
+      content: 'It happens again',
+    })
+  )
+  await waitFor(() => expect(get.mock.calls.length).toBeGreaterThan(before))
 })

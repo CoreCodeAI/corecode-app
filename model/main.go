@@ -396,6 +396,7 @@ func migrateDB() error {
 		&UserContractBonus{},
 		&EnterpriseApplication{},
 		&Feedback{},
+		&FeedbackReply{},
 		&Invoice{},
 		&InvoiceItem{},
 		&InvoiceFile{},

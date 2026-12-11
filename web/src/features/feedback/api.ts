@@ -47,6 +47,21 @@ export async function getMyFeedback(page: PageParams): Promise<FeedbackPage> {
   return res.data.data
 }
 
+/** Appends a follow-up to one of the customer's reports. */
+export async function addFeedbackReply(
+  id: number,
+  content: string
+): Promise<Feedback> {
+  const res = await api.post<Envelope<Feedback>>(
+    `/api/feedback/self/${id}/replies`,
+    { content }
+  )
+  if (!res.data.success || !res.data.data) {
+    throw createServerError(res.data, 'Failed to add information')
+  }
+  return res.data.data
+}
+
 /** Counts the customer's reports with a reply they have not seen. */
 export async function getFeedbackUnreadCount(): Promise<number> {
   const res = await api.get<Envelope<{ count: number }>>(

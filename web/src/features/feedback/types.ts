@@ -43,6 +43,18 @@ export interface Feedback {
   seen_time: number
   created_time: number
   updated_time: number
+  /** The conversation on the report, oldest first */
+  replies: FeedbackReply[]
+}
+
+/** One message on a report: the customer's follow-up or an administrator's answer */
+export interface FeedbackReply {
+  id: number
+  feedback_id: number
+  author_id: number
+  is_admin: boolean
+  content: string
+  created_time: number
 }
 
 export interface FeedbackFilters {

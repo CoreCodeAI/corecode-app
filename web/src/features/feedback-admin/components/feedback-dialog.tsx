@@ -69,7 +69,7 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [status, setStatus] = useState<FeedbackStatus>(props.feedback.status)
-  const [reply, setReply] = useState(props.feedback.admin_reply)
+  const [reply, setReply] = useState('')
   const [reward, setReward] = useState('')
   const rewarded = props.feedback.reward_quota > 0
   const rewardUSD = Number(reward || 0)
@@ -155,6 +155,61 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
             </div>
           ))}
         </dl>
+        {(() => {
+          const replies = props.feedback.replies ?? []
+          const hasAdminMessage = replies.some((reply) => reply.is_admin)
+          return (
+            <div className='flex flex-col gap-2'>
+              <p className='text-sm font-medium'>{t('Conversation')}</p>
+              <div className='flex flex-col gap-2'>
+                {replies.map((message) => (
+                  <div
+                    key={message.id}
+                    className={
+                      message.is_admin
+                        ? 'bg-muted/50 rounded-md p-3 text-sm'
+                        : 'rounded-md border p-3 text-sm'
+                    }
+                  >
+                    <p className='text-muted-foreground mb-1 text-xs'>
+                      {message.is_admin ? t('Support team') : t('Customer')}
+                      {' · '}
+                      <span className='tabular-nums'>
+                        {formatTimestampToDate(message.created_time)}
+                      </span>
+                    </p>
+                    <p className='break-words whitespace-pre-wrap'>
+                      {message.content}
+                    </p>
+                  </div>
+                ))}
+                {!hasAdminMessage && props.feedback.admin_reply && (
+                  <div className='bg-muted/50 rounded-md p-3 text-sm'>
+                    <p className='text-muted-foreground mb-1 text-xs'>
+                      {t('Support team')}
+                      {props.feedback.replied_time > 0 && (
+                        <>
+                          {' · '}
+                          <span className='tabular-nums'>
+                            {formatTimestampToDate(props.feedback.replied_time)}
+                          </span>
+                        </>
+                      )}
+                    </p>
+                    <p className='break-words whitespace-pre-wrap'>
+                      {props.feedback.admin_reply}
+                    </p>
+                  </div>
+                )}
+                {replies.length === 0 && !props.feedback.admin_reply && (
+                  <p className='text-muted-foreground text-sm'>
+                    {t('No replies yet.')}
+                  </p>
+                )}
+              </div>
+            </div>
+          )
+        })()}
         <div className='flex flex-col gap-2'>
           <Label htmlFor='feedback-status'>{t('Status')}</Label>
           <NativeSelect
@@ -179,6 +234,7 @@ export function FeedbackDialog(props: FeedbackDialogProps) {
             rows={3}
             maxLength={2000}
             value={reply}
+            placeholder={t('Write a reply; it is added to the conversation.')}
             onChange={(event) => setReply(event.target.value)}
           />
         </div>

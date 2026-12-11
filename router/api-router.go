@@ -57,6 +57,7 @@ func SetApiRouter(router *gin.Engine) {
 			feedbackRoute.GET("/self", controller.GetSelfFeedback)
 			feedbackRoute.GET("/self/unread", controller.GetSelfUnreadFeedback)
 			feedbackRoute.POST("/self/seen", controller.MarkSelfFeedbackSeen)
+			feedbackRoute.POST("/self/:id/replies", middleware.UserCriticalRateLimit("feedback-reply"), controller.AddSelfFeedbackReply)
 		}
 		feedbackAdminRoute := apiRouter.Group("/feedback/admin", middleware.DisableCache(), middleware.AdminAuth())
 		{

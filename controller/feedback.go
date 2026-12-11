@@ -41,6 +41,10 @@ type feedbackUpdateRequest struct {
 	RewardUSD float64 `json:"reward_usd"`
 }
 
+type feedbackFollowUpRequest struct {
+	Content string `json:"content"`
+}
+
 type feedbackContext struct {
 	UserAgent  string                   `json:"user_agent"`
 	RecentLogs []model.FeedbackLogEntry `json:"recent_logs"`
@@ -139,6 +143,39 @@ func MarkSelfFeedbackSeen(c *gin.Context) {
 		return
 	}
 	common.ApiSuccess(c, nil)
+}
+
+// AddSelfFeedbackReply appends a follow-up from the customer to one of their
+// own reports, so they can add details after submitting it.
+func AddSelfFeedbackReply(c *gin.Context) {
+	id, err := strconv.Atoi(c.Param("id"))
+	if err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	var request feedbackFollowUpRequest
+	if err := common.DecodeJson(c.Request.Body, &request); err != nil {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	content := strings.TrimSpace(request.Content)
+	if content == "" || utf8.RuneCountInString(content) > feedbackReplyLimit {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	feedback, err := model.AddFeedbackCustomerReply(id, c.GetInt("id"), content)
+	switch {
+	case errors.Is(err, gorm.ErrRecordNotFound):
+		common.ApiErrorT(c, "Feedback not found")
+		return
+	case errors.Is(err, model.ErrFeedbackReplyLimit):
+		common.ApiErrorStatus(c, http.StatusTooManyRequests, common.NewMessage("Too many replies to this feedback."))
+		return
+	case err != nil:
+		common.ApiError(c, err)
+		return
+	}
+	common.ApiSuccess(c, feedback)
 }
 
 // GetOpenFeedbackCount returns how many reports wait on an administrator, for

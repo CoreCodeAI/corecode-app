@@ -16,19 +16,23 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { MessageSquareText } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Loader2, MessageSquareText } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 
 import { EmptyState } from '@/components/empty-state'
 import { LoadingState } from '@/components/loading-state'
 import { StatusBadge } from '@/components/status-badge'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Textarea } from '@/components/ui/textarea'
 import { formatQuotaWithCurrency } from '@/lib/currency'
 import { formatTimestampToDate } from '@/lib/format'
+import { handleServerError } from '@/lib/handle-server-error'
 
-import { getMyFeedback, markFeedbackSeen } from '../api'
+import { addFeedbackReply, getMyFeedback, markFeedbackSeen } from '../api'
 import {
   FEEDBACK_CATEGORY_CONFIG,
   FEEDBACK_POLL_MS,
@@ -39,6 +43,127 @@ import {
 import type { Feedback } from '../types'
 
 const PAGE = { p: 1, page_size: 50 }
+const FOLLOW_UP_LIMIT = 2000
+
+/** The report's conversation; old reports show only their single reply. */
+function Conversation(props: { feedback: Feedback }) {
+  const { t } = useTranslation()
+  const replies = props.feedback.replies ?? []
+  const hasAdminMessage = replies.some((reply) => reply.is_admin)
+  const legacyReply = !hasAdminMessage && props.feedback.admin_reply
+  return (
+    <div className='flex flex-col gap-2'>
+      {replies.map((reply) => (
+        <div
+          key={reply.id}
+          className={
+            reply.is_admin
+              ? 'bg-muted/50 rounded-md p-3 text-sm'
+              : 'rounded-md border p-3 text-sm'
+          }
+        >
+          <p className='text-muted-foreground mb-1 text-xs'>
+            {reply.is_admin ? t('Support team') : t('You')}
+            {' · '}
+            <span className='tabular-nums'>
+              {formatTimestampToDate(reply.created_time)}
+            </span>
+          </p>
+          <p className='break-words whitespace-pre-wrap'>{reply.content}</p>
+        </div>
+      ))}
+      {legacyReply && (
+        <div className='bg-muted/50 rounded-md p-3 text-sm'>
+          <p className='text-muted-foreground mb-1 text-xs'>
+            {t('Reply')}
+            {props.feedback.replied_time > 0 && (
+              <>
+                {' · '}
+                <span className='tabular-nums'>
+                  {formatTimestampToDate(props.feedback.replied_time)}
+                </span>
+              </>
+            )}
+          </p>
+          <p className='break-words whitespace-pre-wrap'>
+            {props.feedback.admin_reply}
+          </p>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Lets the customer add details to a report they already submitted. */
+function FollowUpForm(props: { feedbackId: number }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const [content, setContent] = useState('')
+  const trimmed = content.trim()
+  const send = useMutation({
+    mutationFn: () => addFeedbackReply(props.feedbackId, trimmed),
+    onSuccess: async () => {
+      toast.success(t('Reply sent'))
+      setContent('')
+      setOpen(false)
+      await queryClient.invalidateQueries({ queryKey: MY_FEEDBACK_KEY })
+    },
+    onError: (error) =>
+      handleServerError(error, t('Failed to add information')),
+  })
+
+  if (!open) {
+    return (
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        className='self-start'
+        onClick={() => setOpen(true)}
+      >
+        {t('Add information')}
+      </Button>
+    )
+  }
+  return (
+    <form
+      className='flex flex-col gap-2'
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (trimmed) send.mutate()
+      }}
+    >
+      <Textarea
+        rows={3}
+        maxLength={FOLLOW_UP_LIMIT}
+        value={content}
+        placeholder={t('Write more details here.')}
+        onChange={(event) => setContent(event.target.value)}
+        aria-label={t('Add information')}
+      />
+      <div className='flex gap-2'>
+        <Button type='submit' size='sm' disabled={send.isPending || !trimmed}>
+          {send.isPending && (
+            <Loader2 className='animate-spin' aria-hidden='true' />
+          )}
+          {t('Send')}
+        </Button>
+        <Button
+          type='button'
+          variant='ghost'
+          size='sm'
+          onClick={() => {
+            setOpen(false)
+            setContent('')
+          }}
+        >
+          {t('Cancel')}
+        </Button>
+      </div>
+    </form>
+  )
+}
 
 function FeedbackItem(props: { feedback: Feedback; fresh: boolean }) {
   const { t } = useTranslation()
@@ -67,24 +192,7 @@ function FeedbackItem(props: { feedback: Feedback; fresh: boolean }) {
       <p className='text-sm break-words whitespace-pre-wrap'>
         {props.feedback.description}
       </p>
-      {props.feedback.admin_reply && (
-        <div className='bg-muted/50 rounded-md p-3 text-sm'>
-          <p className='text-muted-foreground mb-1 text-xs'>
-            {t('Reply')}
-            {props.feedback.replied_time > 0 && (
-              <>
-                {' · '}
-                <span className='tabular-nums'>
-                  {formatTimestampToDate(props.feedback.replied_time)}
-                </span>
-              </>
-            )}
-          </p>
-          <p className='break-words whitespace-pre-wrap'>
-            {props.feedback.admin_reply}
-          </p>
-        </div>
-      )}
+      <Conversation feedback={props.feedback} />
       {props.feedback.reward_quota > 0 && (
         <p className='text-sm text-emerald-700 dark:text-emerald-400'>
           {t('Reward credited: {{amount}}', {
@@ -92,6 +200,7 @@ function FeedbackItem(props: { feedback: Feedback; fresh: boolean }) {
           })}
         </p>
       )}
+      <FollowUpForm feedbackId={props.feedback.id} />
     </li>
   )
 }

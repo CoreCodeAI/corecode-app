@@ -62,6 +62,7 @@ const pending: Feedback = {
   seen_time: 0,
   created_time: 1761616000,
   updated_time: 1761616000,
+  replies: [],
 }
 
 function renderPage(item: Feedback = pending) {

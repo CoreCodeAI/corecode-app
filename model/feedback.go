@@ -45,6 +45,10 @@ var FeedbackStatuses = []string{
 // not reset it.
 const FeedbackMaxPerUserPerHour = 5
 
+// FeedbackMaxCustomerReplies bounds how many follow-ups one customer can add
+// to a single report.
+const FeedbackMaxCustomerReplies = 20
+
 // FeedbackRecentLogCount is how many of the submitter's latest usage log
 // entries are attached to a report.
 const FeedbackRecentLogCount = 5
@@ -52,6 +56,10 @@ const FeedbackRecentLogCount = 5
 // ErrFeedbackAlreadyRewarded is returned when a reward is granted on a report
 // that already carries one.
 var ErrFeedbackAlreadyRewarded = errors.New("feedback already rewarded")
+
+// ErrFeedbackReplyLimit is returned when a customer tries to add more
+// follow-ups to one report than FeedbackMaxCustomerReplies allows.
+var ErrFeedbackReplyLimit = errors.New("feedback reply limit reached")
 
 // Feedback is a customer's report or suggestion, filed from the console, and
 // the administrator's reply to it.
@@ -81,6 +89,21 @@ type Feedback struct {
 	SeenTime    int64 `json:"seen_time" gorm:"bigint;not null;default:0"`
 	CreatedTime int64 `json:"created_time" gorm:"bigint;index"`
 	UpdatedTime int64 `json:"updated_time" gorm:"bigint"`
+	// Replies is the conversation on the report, oldest first: the customer's
+	// follow-ups and the administrators' answers.
+	Replies []FeedbackReply `json:"replies" gorm:"-"`
+}
+
+// FeedbackReply is one message in a report's conversation, either the
+// customer's follow-up or an administrator's answer. AdminReply still holds
+// the latest administrator message so older clients keep working.
+type FeedbackReply struct {
+	Id          int    `json:"id"`
+	FeedbackId  int    `json:"feedback_id" gorm:"index;not null"`
+	AuthorId    int    `json:"author_id" gorm:"not null"`
+	IsAdmin     bool   `json:"is_admin" gorm:"not null;default:false"`
+	Content     string `json:"content" gorm:"type:text"`
+	CreatedTime int64  `json:"created_time" gorm:"bigint;not null;index"`
 }
 
 // FeedbackLogEntry is the part of a usage log entry attached to a report.
@@ -140,6 +163,39 @@ func RecentFeedbackLogs(userId int) ([]FeedbackLogEntry, error) {
 	return entries, err
 }
 
+// feedbackRepliesByReport loads the conversations of feedbackIds and groups
+// them by report, oldest message first.
+func feedbackRepliesByReport(feedbackIds []int) (map[int][]FeedbackReply, error) {
+	messages := make([]FeedbackReply, 0)
+	if err := DB.Where("feedback_id IN ?", feedbackIds).Order("id ASC").Find(&messages).Error; err != nil {
+		return nil, err
+	}
+	byReport := make(map[int][]FeedbackReply, len(feedbackIds))
+	for _, message := range messages {
+		byReport[message.FeedbackId] = append(byReport[message.FeedbackId], message)
+	}
+	return byReport, nil
+}
+
+// attachFeedbackReplies fills in each report's conversation with one query.
+func attachFeedbackReplies(feedback []*Feedback) error {
+	if len(feedback) == 0 {
+		return nil
+	}
+	ids := make([]int, 0, len(feedback))
+	for _, item := range feedback {
+		ids = append(ids, item.Id)
+	}
+	byReport, err := feedbackRepliesByReport(ids)
+	if err != nil {
+		return err
+	}
+	for _, item := range feedback {
+		item.Replies = byReport[item.Id]
+	}
+	return nil
+}
+
 // CountUnreadFeedback counts userId's reports whose latest reply the
 // customer has not seen.
 func CountUnreadFeedback(userId int) (int64, error) {
@@ -194,7 +250,10 @@ func ListFeedback(filter FeedbackFilter, pageInfo *common.PageInfo) ([]*Feedback
 		Offset(pageInfo.GetStartIdx()).
 		Limit(pageInfo.GetPageSize()).
 		Find(&feedback).Error
-	return feedback, total, err
+	if err != nil {
+		return nil, 0, err
+	}
+	return feedback, total, attachFeedbackReplies(feedback)
 }
 
 // UpdateFeedback records an administrator's status and reply on a report and,
@@ -243,11 +302,76 @@ func UpdateFeedback(id int, update FeedbackUpdate) (*Feedback, error) {
 		if err := tx.Model(&Feedback{}).Where("id = ?", id).Updates(changes).Error; err != nil {
 			return err
 		}
+		// A changed reply joins the conversation; saving the same text again
+		// does not post it twice.
+		if reply := strings.TrimSpace(update.AdminReply); reply != "" && reply != feedback.AdminReply {
+			message := FeedbackReply{
+				FeedbackId:  id,
+				AuthorId:    update.AdminId,
+				IsAdmin:     true,
+				Content:     reply,
+				CreatedTime: now,
+			}
+			if err := tx.Create(&message).Error; err != nil {
+				return err
+			}
+		}
 		return tx.Where("id = ?", id).First(&feedback).Error
 	})
 	if err != nil {
 		return nil, err
 	}
+	if err := attachFeedbackReplies([]*Feedback{&feedback}); err != nil {
+		return nil, err
+	}
 	syncCreditUserQuotaCache(feedback.UserId, update.RewardQuota, "feedback reward")
+	return &feedback, nil
+}
+
+// AddFeedbackCustomerReply appends a follow-up to a report the customer owns
+// and reopens the report when it was already closed. It does not move
+// RepliedTime, which only records administrator changes for the unread badge.
+// It returns gorm.ErrRecordNotFound when the report does not exist or belongs
+// to another account.
+func AddFeedbackCustomerReply(feedbackId, userId int, content string) (*Feedback, error) {
+	var feedback Feedback
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		if err := lockForUpdate(tx).Where("id = ? AND user_id = ?", feedbackId, userId).First(&feedback).Error; err != nil {
+			return err
+		}
+		var count int64
+		if err := tx.Model(&FeedbackReply{}).
+			Where("feedback_id = ? AND is_admin = ?", feedbackId, false).
+			Count(&count).Error; err != nil {
+			return err
+		}
+		if count >= FeedbackMaxCustomerReplies {
+			return ErrFeedbackReplyLimit
+		}
+		now := common.GetTimestamp()
+		message := FeedbackReply{
+			FeedbackId:  feedbackId,
+			AuthorId:    userId,
+			Content:     content,
+			CreatedTime: now,
+		}
+		if err := tx.Create(&message).Error; err != nil {
+			return err
+		}
+		changes := map[string]any{"updated_time": now}
+		if feedback.Status == FeedbackStatusResolved || feedback.Status == FeedbackStatusInvalid {
+			changes["status"] = FeedbackStatusPending
+		}
+		if err := tx.Model(&Feedback{}).Where("id = ?", feedbackId).Updates(changes).Error; err != nil {
+			return err
+		}
+		return tx.Where("id = ?", feedbackId).First(&feedback).Error
+	})
+	if err != nil {
+		return nil, err
+	}
+	if err := attachFeedbackReplies([]*Feedback{&feedback}); err != nil {
+		return nil, err
+	}
 	return &feedback, nil
 }
