@@ -876,3 +876,60 @@ func TestSub2APIQuotaCredentialUsesOptionMap(t *testing.T) {
 	common.OptionMapRWMutex.Unlock()
 	assert.Empty(t, sub2APIQuotaCredential())
 }
+
+// The cc-bridge tunnels are anthropic API key accounts, and the pool tab must
+// show them: Sub2API probes their /usage, so they carry windows like OAuth
+// accounts. An openai API key account is not collected yet.
+func TestSub2APIQuotaCollectsAnthropicAPIKeyAccounts(t *testing.T) {
+	items := []map[string]any{
+		sub2APIQuotaTestInventoryItem(901, "anthropic", "apikey"),
+		sub2APIQuotaTestInventoryItem(902, "anthropic", "oauth"),
+		sub2APIQuotaTestInventoryItem(903, "openai", "apikey"),
+		sub2APIQuotaTestInventoryItem(904, "anthropic", "setup-token"),
+	}
+
+	_, client := startSub2APIQuotaTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/v1/admin/accounts":
+			writeSub2APIQuotaTestEnvelope(w, map[string]any{"items": items, "pages": 1})
+		case "/api/v1/admin/accounts/usage/batch":
+			var body struct {
+				AccountIDs []int64 `json:"account_ids"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			usage := map[string]any{}
+			for _, id := range body.AccountIDs {
+				usage[strconv.FormatInt(id, 10)] = map[string]any{
+					"updated_at": sub2APIQuotaTestNow.Add(-time.Minute),
+					"five_hour":  map[string]any{"utilization": 42.5},
+				}
+			}
+			writeSub2APIQuotaTestEnvelope(w, map[string]any{"usage": usage, "errors": map[string]string{}})
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	})
+
+	snapshot, err := client.collect(context.Background(), sub2APIQuotaTestNow, nil)
+	require.NoError(t, err)
+	require.NotNil(t, snapshot)
+
+	byID := map[int64]sub2APIQuotaAccount{}
+	for _, account := range snapshot.Accounts {
+		byID[account.ID] = account
+	}
+
+	tunnel, ok := byID[901]
+	require.True(t, ok, "the anthropic apikey tunnel account is collected")
+	assert.Equal(t, "apikey", tunnel.Type)
+	assert.True(t, tunnel.Available)
+	require.NotNil(t, tunnel.FiveHour)
+	assert.Equal(t, 42.5, tunnel.FiveHour.Utilization)
+
+	assert.Contains(t, byID, int64(902), "anthropic oauth accounts stay collected")
+	assert.Contains(t, byID, int64(904), "anthropic setup-token accounts stay collected")
+	assert.NotContains(t, byID, int64(903), "openai apikey accounts stay out until they report windows")
+}
