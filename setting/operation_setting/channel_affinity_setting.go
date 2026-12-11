@@ -95,6 +95,9 @@ var claudeCliPassThroughHeaders = []string{
 	"Anthropic-Beta",
 	"Anthropic-Dangerous-Direct-Browser-Access",
 	"Anthropic-Version",
+	// The conversation id an upstream pool can pin an account to, so the
+	// conversation keeps its prompt cache.
+	"X-Claude-Code-Session-Id",
 }
 
 func buildPassHeaderTemplate(headers []string) map[string]any {
