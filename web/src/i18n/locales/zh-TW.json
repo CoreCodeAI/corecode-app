@@ -10335,7 +10335,8 @@
     "WeChat ID": "微信號",
     "Enter a valid WeChat ID": "請填寫正確的微信號",
     "Thanks! Your account manager will add you soon.": "已收到，客服經理會盡快添加您。",
-    "Failed to save your WeChat ID": "微信號儲存失敗"
+    "Failed to save your WeChat ID": "微信號儲存失敗",
+    "Channel cache": "渠道快取"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

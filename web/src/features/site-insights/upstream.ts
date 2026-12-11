@@ -24,6 +24,7 @@ import { contributions, isOpenHour, type Contribution } from './analysis'
 import { costBehind, SMALL_SAMPLE } from './lib'
 import type {
   TaskOutcome,
+  UpstreamCacheGroup,
   UpstreamChannel,
   UpstreamDay,
   UpstreamHour,
@@ -161,7 +162,7 @@ export function idleDisabled(
 
 /** A channel's name by id, or #id for one the view does not list. */
 export function channelNamer(
-  data: UpstreamInsights | undefined
+  data: { channels?: { id: number; name: string }[] | null } | undefined
 ): (id: number) => string {
   const names = new Map((data?.channels ?? []).map((row) => [row.id, row.name]))
   return (id: number) => names.get(id) ?? `#${id}`
@@ -880,7 +881,7 @@ export type UpstreamCacheRow = {
  * is null without input.
  */
 export function cacheGroupRows(
-  data: UpstreamInsights | undefined
+  data: { cache_groups?: UpstreamCacheGroup[] | null } | undefined
 ): UpstreamCacheRow[] {
   const rate = (read: number, input: number) =>
     input > 0 ? read / input : null

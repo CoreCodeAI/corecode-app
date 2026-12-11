@@ -10335,7 +10335,8 @@
     "WeChat ID": "WeChat ID",
     "Enter a valid WeChat ID": "Enter a valid WeChat ID",
     "Thanks! Your account manager will add you soon.": "Thanks! Your account manager will add you soon.",
-    "Failed to save your WeChat ID": "Failed to save your WeChat ID"
+    "Failed to save your WeChat ID": "Failed to save your WeChat ID",
+    "Channel cache": "Channel cache"
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

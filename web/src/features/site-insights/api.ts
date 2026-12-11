@@ -29,6 +29,7 @@ import type {
   IPCost,
   PaymentFeeRate,
   ChannelInsights,
+  ChannelCacheInsights,
   CustomerInsights,
   EngineOutlook,
   EnginePool,
@@ -58,6 +59,7 @@ export type InsightsView =
   | 'business'
   | 'pool'
   | 'channels'
+  | 'channel-cache'
   | 'upstream'
   | 'customers'
   | 'personas'
@@ -76,6 +78,7 @@ export type InsightsByView = {
   business: BusinessInsights
   pool: EnginePool
   channels: ChannelInsights
+  'channel-cache': ChannelCacheInsights
   upstream: UpstreamInsights
   customers: CustomerInsights
   personas: PersonaInsights
@@ -97,6 +100,7 @@ export const VIEW_MAX_DAYS: Record<InsightsView, number> = {
   // The pool is live; it takes no range.
   pool: 1,
   channels: 366,
+  'channel-cache': 92,
   upstream: 92,
   customers: 366,
   // The spend is always the 30 days that end at the range's end; the range

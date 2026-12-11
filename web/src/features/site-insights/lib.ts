@@ -48,7 +48,10 @@ export type InsightsTab =
 /** Tabs in the order shown, grouped by what they answer. */
 export const INSIGHTS_TAB_GROUPS: { key: string; tabs: InsightsTab[] }[] = [
   { key: 'overview', tabs: ['overview'] },
-  { key: 'operations', tabs: ['capacity', 'pool', 'quality', 'upstream'] },
+  {
+    key: 'operations',
+    tabs: ['capacity', 'pool', 'quality', 'channel-cache', 'upstream'],
+  },
   {
     key: 'business',
     tabs: [
@@ -398,6 +401,7 @@ export function useTabLabel(): (tab: InsightsTab) => string {
     capacity: t('Capacity'),
     pool: t('Account pool'),
     quality: t('Service quality'),
+    'channel-cache': t('Channel cache'),
     finance: t('Funds'),
     growth: t('Growth'),
     channels: t('Promotion channels'),

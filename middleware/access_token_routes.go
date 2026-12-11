@@ -315,6 +315,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/site-insights/business":                                                        accessTokenScopeRule("billing:read"),
 	"GET /api/site-insights/user-spend":                                                      accessTokenScopeRule("billing:read"),
 	"GET /api/site-insights/channels":                                                        accessTokenScopeRule("billing:read"),
+	"GET /api/site-insights/channel-cache":                                                   accessTokenScopeRule("ops:read"),
 	"PUT /api/site-insights/channel-costs":                                                   accessTokenScopeRule("billing:write"),
 	"PUT /api/site-insights/ip-costs":                                                        accessTokenScopeRule("billing:write"),
 	"PUT /api/site-insights/commission-exempt":                                               accessTokenScopeRule("billing:write"),

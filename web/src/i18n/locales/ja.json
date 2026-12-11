@@ -10335,7 +10335,8 @@
     "WeChat ID": "WeChat ID",
     "Enter a valid WeChat ID": "正しい WeChat ID を入力してください",
     "Thanks! Your account manager will add you soon.": "ありがとうございます。担当者からまもなくご連絡します。",
-    "Failed to save your WeChat ID": "WeChat ID を保存できませんでした"
+    "Failed to save your WeChat ID": "WeChat ID を保存できませんでした",
+    "Channel cache": "チャネルキャッシュ"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

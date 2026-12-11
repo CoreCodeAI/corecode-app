@@ -10335,7 +10335,8 @@
     "WeChat ID": "WeChat ID",
     "Enter a valid WeChat ID": "Nhập WeChat ID hợp lệ",
     "Thanks! Your account manager will add you soon.": "Cảm ơn! Quản lý tài khoản sẽ sớm thêm bạn.",
-    "Failed to save your WeChat ID": "Không lưu được WeChat ID"
+    "Failed to save your WeChat ID": "Không lưu được WeChat ID",
+    "Channel cache": "Bộ nhớ đệm kênh"
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"
