@@ -10336,7 +10336,11 @@
     "Enter a valid WeChat ID": "Введите корректный WeChat ID",
     "Thanks! Your account manager will add you soon.": "Спасибо! Менеджер скоро добавит вас.",
     "Failed to save your WeChat ID": "Не удалось сохранить WeChat ID",
-    "Channel cache": "Кэш каналов"
+    "Channel cache": "Кэш каналов",
+    "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Чтения из кэша — {{rate}} всего ввода; группы идут по вводу, от большего к меньшему.",
+    "{{count}} hours are on an older rollup and are left out.": "{{count}} ч. остались на старой сводке и не учтены.",
+    "{{count}} channels": "Каналов: {{count}}",
+    "{{name}} cache rate": "Кэш-рейт {{name}}"
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

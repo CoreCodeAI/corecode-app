@@ -10336,7 +10336,11 @@
     "Enter a valid WeChat ID": "Enter a valid WeChat ID",
     "Thanks! Your account manager will add you soon.": "Thanks! Your account manager will add you soon.",
     "Failed to save your WeChat ID": "Failed to save your WeChat ID",
-    "Channel cache": "Channel cache"
+    "Channel cache": "Channel cache",
+    "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.",
+    "{{count}} hours are on an older rollup and are left out.": "{{count}} hours are on an older rollup and are left out.",
+    "{{count}} channels": "{{count}} channels",
+    "{{name}} cache rate": "{{name}} cache rate"
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

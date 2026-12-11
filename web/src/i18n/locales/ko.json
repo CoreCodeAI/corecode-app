@@ -10336,7 +10336,11 @@
     "Enter a valid WeChat ID": "올바른 WeChat ID를 입력하세요",
     "Thanks! Your account manager will add you soon.": "감사합니다! 계정 매니저가 곧 추가해 드립니다.",
     "Failed to save your WeChat ID": "WeChat ID를 저장하지 못했습니다",
-    "Channel cache": "채널 캐시"
+    "Channel cache": "채널 캐시",
+    "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "전체 입력 중 캐시 읽기가 {{rate}}입니다. 그룹은 입력 토큰이 많은 순서입니다.",
+    "{{count}} hours are on an older rollup and are left out.": "{{count}}시간은 이전 집계 버전이라 제외되었습니다.",
+    "{{count}} channels": "채널 {{count}}개",
+    "{{name}} cache rate": "{{name}} 캐시율"
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

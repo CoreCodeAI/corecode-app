@@ -10336,7 +10336,11 @@
     "Enter a valid WeChat ID": "Nhập WeChat ID hợp lệ",
     "Thanks! Your account manager will add you soon.": "Cảm ơn! Quản lý tài khoản sẽ sớm thêm bạn.",
     "Failed to save your WeChat ID": "Không lưu được WeChat ID",
-    "Channel cache": "Bộ nhớ đệm kênh"
+    "Channel cache": "Bộ nhớ đệm kênh",
+    "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Đọc bộ nhớ đệm chiếm {{rate}} tổng đầu vào; các nhóm xếp theo đầu vào, nhiều trước.",
+    "{{count}} hours are on an older rollup and are left out.": "{{count}} giờ vẫn ở bản tổng hợp cũ và bị loại ra.",
+    "{{count}} channels": "{{count}} kênh",
+    "{{name}} cache rate": "Tỷ lệ bộ nhớ đệm của {{name}}"
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"
