@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relay/channel/openrouter"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
@@ -122,13 +124,27 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	var secondLastStreamData string // 保留倒数第二个stream data；部分兼容网关把完整usage放在倒数第二个事件
 	seenStreamToolCalls := make(map[string]struct{})
 	var streamFunctionCallNames []string
+	// Chunks wait in heldStreamData until one carries output or usage, so a
+	// stream that ends with neither has written nothing to the client and the
+	// request can still be retried on another channel.
+	var heldStreamData []string
+	carriesOutput := false
 
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
 		if lastStreamData != "" {
-			if err := HandleStreamFormat(c, info, lastStreamData, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
-				common.SysLog(common.LogText("error handling stream format: %s", err.Error()))
-				sr.Error(err)
+			heldStreamData = append(heldStreamData, lastStreamData)
+		}
+		if !carriesOutput && len(data) > 0 {
+			carriesOutput = streamChunkCarriesOutput(data)
+		}
+		if carriesOutput {
+			for _, held := range heldStreamData {
+				if err := HandleStreamFormat(c, info, held, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
+					common.SysLog(common.LogText("error handling stream format: %s", err.Error()))
+					sr.Error(err)
+				}
 			}
+			heldStreamData = heldStreamData[:0]
 		}
 		if len(data) > 0 {
 			if lastStreamData != "" {
@@ -145,6 +161,15 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	})
 
 	info.StreamStatus.RequireTerminal()
+
+	// A 200 stream with no text, reasoning, tool call or usage produced nothing
+	// to bill. Failing the attempt refunds the pre-consumed quota, and the
+	// relay loop may retry because nothing was written. A stream the client
+	// left first still settles: the upstream was cut off, not empty.
+	if !carriesOutput && info.StreamStatus.EndReason != relaycommon.StreamEndReasonClientGone {
+		logger.LogWarn(c, common.LogText("upstream stream ended without output or usage: %s, received=%d", info.StreamStatus.Summary(), info.ReceivedResponseCount))
+		return nil, types.NewOpenAIError(errors.New(i18n.T(c, i18n.MsgRelayUpstreamEmptyStream)), types.ErrorCodeEmptyResponse, http.StatusBadGateway)
+	}
 
 	// 处理最后的响应
 	shouldSendLastResp := true

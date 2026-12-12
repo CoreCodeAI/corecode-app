@@ -1,6 +1,8 @@
 package openai
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"strings"
 
@@ -135,6 +137,48 @@ func ProcessStreamResponse(streamResponse dto.ChatCompletionsStreamResponse, res
 		}
 	}
 	return nil
+}
+
+// streamChunkCarriesOutput reports whether one Chat Completions stream chunk
+// carries something the request is billed for: upstream usage, Completions
+// text, or a delta field other than role with a non-empty value. The last
+// covers text, reasoning and tool calls, and also fields this gateway does not
+// model, such as images or a legacy function_call, so an unfamiliar shape is
+// forwarded and billed. A chunk that does not parse counts as output for the
+// same reason.
+func streamChunkCarriesOutput(data string) bool {
+	var chunk struct {
+		Choices []struct {
+			Delta   map[string]json.RawMessage `json:"delta"`
+			Message map[string]json.RawMessage `json:"message"`
+			Text    string                     `json:"text"`
+		} `json:"choices"`
+		Usage *dto.Usage `json:"usage"`
+	}
+	if err := common.UnmarshalJsonStr(data, &chunk); err != nil {
+		return true
+	}
+	if service.ValidUsage(chunk.Usage) {
+		return true
+	}
+	for _, choice := range chunk.Choices {
+		if choice.Text != "" {
+			return true
+		}
+		for _, fields := range []map[string]json.RawMessage{choice.Delta, choice.Message} {
+			for key, value := range fields {
+				if key == "role" {
+					continue
+				}
+				switch string(bytes.TrimSpace(value)) {
+				case "", "null", `""`, "[]", "{}":
+					continue
+				}
+				return true
+			}
+		}
+	}
+	return false
 }
 
 func processTokenData(info *relaycommon.RelayInfo, data string, responseTextBuilder *strings.Builder, toolCount *int) error {
