@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 )
 
 // userPaidCacheTTL bounds how stale the concurrency tier of a user who just
@@ -50,4 +51,24 @@ func RefreshUserPaidMoney(userID int) (float64, error) {
 	userPaidCache.entries[userID] = userPaidEntry{paid: paid, fetchedAt: time.Now()}
 	userPaidCache.Unlock()
 	return paid, nil
+}
+
+// CachedUserLevel returns the user level a user's paid total reaches, with the
+// total read as CachedUserPaidMoney reads it. Without a configured ladder it
+// reads nothing and reports no level.
+func CachedUserLevel(userID int) (operation_setting.UserLevel, bool) {
+	if userID <= 0 || !operation_setting.UserLevelsEnabled() {
+		return operation_setting.UserLevel{}, false
+	}
+	return operation_setting.UserLevelFor(CachedUserPaidMoney(userID))
+}
+
+// UserLevelRatio is the multiplier a user's level puts on the group ratio:
+// the level's ratio, or 1 below the first level.
+func UserLevelRatio(userID int) (float64, string) {
+	level, ok := CachedUserLevel(userID)
+	if !ok {
+		return 1, ""
+	}
+	return level.Ratio, level.Name
 }

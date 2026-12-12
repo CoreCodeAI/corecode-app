@@ -44,6 +44,8 @@ func GetPricing(c *gin.Context) {
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
 	groupRatio := ratio_setting.GetGroupRatioCopy()
+	// CoreCode: a signed-in customer sees the ratios their user level bills.
+	levelRatio, _ := model.UserLevelRatio(c.GetInt("id"))
 	for group := range groupRatio {
 		if _, ok := usableGroup[group]; !ok {
 			delete(groupRatio, group)
@@ -54,6 +56,7 @@ func GetPricing(c *gin.Context) {
 				groupRatio[group] = ratio
 			}
 		}
+		groupRatio[group] *= levelRatio
 	}
 
 	c.JSON(200, gin.H{

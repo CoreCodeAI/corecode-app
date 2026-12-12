@@ -59,6 +59,16 @@ func HandleGroupRatio(ctx *gin.Context, relayInfo *relaycommon.RelayInfo) hostty
 		groupRatioInfo.GroupRatio = ratio_setting.GetGroupRatio(relayInfo.UsingGroup)
 	}
 
+	// CoreCode: a user level discounts every group, on top of its ratio.
+	if levelRatio, levelName := model.UserLevelRatio(relayInfo.UserId); levelRatio < 1 {
+		groupRatioInfo.GroupRatio *= levelRatio
+		if groupRatioInfo.HasSpecialRatio {
+			groupRatioInfo.GroupSpecialRatio *= levelRatio
+		}
+		groupRatioInfo.UserLevelRatio = levelRatio
+		groupRatioInfo.UserLevel = levelName
+	}
+
 	return groupRatioInfo
 }
 

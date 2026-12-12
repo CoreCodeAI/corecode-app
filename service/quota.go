@@ -121,6 +121,9 @@ func PreWssConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usag
 	if ok {
 		actualGroupRatio = userGroupRatio
 	}
+	// CoreCode: the user level discounts Realtime as HandleGroupRatio does.
+	levelRatio, _ := model.UserLevelRatio(relayInfo.UserId)
+	actualGroupRatio *= levelRatio
 
 	quotaInfo := QuotaInfo{
 		InputDetails: TokenDetails{

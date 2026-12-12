@@ -8,6 +8,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -18,9 +19,12 @@ import (
 	"github.com/QuantumNous/new-api/setting/model_setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
+	hosttypes "github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
+	"github.com/glebarez/sqlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 )
 
 func TestModelPriceHelperTieredUsesPreloadedRequestInput(t *testing.T) {
@@ -802,3 +806,83 @@ func (s *priceTestReservation) GetPreConsumedQuota() int { return s.held }
 func (s *priceTestReservation) Reserve(quota int) error  { s.held = max(s.held, quota); return nil }
 
 func (s *priceTestReservation) ReserveBeforeSubmit(quota int) error { return s.Reserve(quota) }
+
+// A user level multiplies whatever group ratio applies, from the paid total
+// the concurrency tiers read: successful gateway and offline orders count,
+// refunded orders and purchases paid from the wallet do not.
+func TestHandleGroupRatioAppliesUserLevel(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousDB := model.DB
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}))
+	model.DB = db
+	t.Cleanup(func() { model.DB = previousDB })
+
+	saved := map[string]string{}
+	require.NoError(t, config.GlobalConfig.SaveToDB(func(key, value string) error {
+		saved[key] = value
+		return nil
+	}))
+	previousRatios := ratio_setting.GroupRatio2JSONString()
+	previousGroupRatios := ratio_setting.GroupGroupRatio2JSONString()
+	t.Cleanup(func() {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(saved))
+		require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previousRatios))
+		require.NoError(t, ratio_setting.UpdateGroupGroupRatioByJSONString(previousGroupRatios))
+	})
+	require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"claude":1.5,"gpt":1}`))
+	require.NoError(t, ratio_setting.UpdateGroupGroupRatioByJSONString(`{"partner":{"gpt":0.8}}`))
+
+	const (
+		levelOneUser = 91001 // 6,000 paid: V1
+		topUser      = 91002 // 1,200,000 paid offline: V6
+		refundedUser = 91003 // only refunded and wallet-paid orders: no level
+	)
+	topUps := []model.TopUp{
+		{UserId: levelOneUser, Money: 6000, PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusSuccess},
+		{UserId: topUser, Money: 1200000, PaymentProvider: model.PaymentProviderOffline, Status: common.TopUpStatusSuccess},
+		{UserId: refundedUser, Money: 30000, PaymentProvider: model.PaymentProviderStripe, Status: common.TopUpStatusRefunded},
+		{UserId: refundedUser, Money: 30000, PaymentProvider: model.PaymentProviderBalance, Status: common.TopUpStatusSuccess},
+	}
+	for i := range topUps {
+		topUps[i].TradeNo = fmt.Sprintf("user-level-%d", i)
+		require.NoError(t, db.Create(&topUps[i]).Error)
+	}
+
+	resolve := func(userID int, userGroup, usingGroup string) hosttypes.GroupRatioInfo {
+		ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+		return HandleGroupRatio(ctx, &relaycommon.RelayInfo{UserId: userID, UserGroup: userGroup, UsingGroup: usingGroup})
+	}
+
+	// Without a ladder nobody is discounted, whatever they paid.
+	off := resolve(topUser, "default", "claude")
+	assert.Equal(t, 1.5, off.GroupRatio)
+	assert.False(t, off.HasUserLevelDiscount())
+
+	require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{
+		"user_level_setting.levels": `[{"name":"V1","min_paid":5000,"ratio":0.99},{"name":"V6","min_paid":1000000,"ratio":0.95}]`,
+	}))
+
+	levelOne := resolve(levelOneUser, "default", "claude")
+	assert.InDelta(t, 1.485, levelOne.GroupRatio, 1e-9)
+	assert.Equal(t, "V1", levelOne.UserLevel)
+	assert.Equal(t, 0.99, levelOne.UserLevelRatio)
+
+	top := resolve(topUser, "default", "gpt")
+	assert.InDelta(t, 0.95, top.GroupRatio, 1e-9)
+	assert.Equal(t, "V6", top.UserLevel)
+
+	// A special ratio for the user's group is discounted as well.
+	special := resolve(topUser, "partner", "gpt")
+	assert.True(t, special.HasSpecialRatio)
+	assert.InDelta(t, 0.76, special.GroupRatio, 1e-9)
+	assert.InDelta(t, 0.76, special.GroupSpecialRatio, 1e-9)
+
+	refunded := resolve(refundedUser, "default", "claude")
+	assert.Equal(t, 1.5, refunded.GroupRatio)
+	assert.False(t, refunded.HasUserLevelDiscount())
+
+	// A request without a user, such as a channel test, is never discounted.
+	assert.Equal(t, 1.5, resolve(0, "default", "claude").GroupRatio)
+}

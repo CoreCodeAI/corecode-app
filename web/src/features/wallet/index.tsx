@@ -41,6 +41,7 @@ import { PaymentPendingBanner } from './components/payment-pending-banner'
 import { RecentCreditsCard } from './components/recent-credits-card'
 import { RechargeFormCard } from './components/recharge-form-card'
 import { SubscriptionPlansCard } from './components/subscription-plans-card'
+import { UserLevelCard } from './components/user-level-card'
 import { WalletStatsCard } from './components/wallet-stats-card'
 import { DEFAULT_DISCOUNT_RATE, PAYMENT_TYPES } from './constants'
 import {
@@ -367,6 +368,7 @@ export function Wallet(props: WalletProps) {
               onOpenBilling={() => setBillingDialogOpen(true)}
               onDismiss={paymentWait.dismiss}
             />
+            {!managed && <UserLevelCard info={topupInfo?.user_level} />}
             {!managed && <ConcurrencyTierCard info={topupInfo?.concurrency} />}
 
             {!managed && (

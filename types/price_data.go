@@ -19,6 +19,16 @@ type GroupRatioInfo struct {
 	GroupRatio        float64
 	GroupSpecialRatio float64
 	HasSpecialRatio   bool
+	// CoreCode: UserLevelRatio is the user level's multiplier, already
+	// included in GroupRatio and GroupSpecialRatio; 0 or 1 when the user has
+	// no level. UserLevel names the level for the log.
+	UserLevelRatio float64
+	UserLevel      string
+}
+
+// HasUserLevelDiscount reports whether a user level lowered the group ratio.
+func (g GroupRatioInfo) HasUserLevelDiscount() bool {
+	return g.UserLevelRatio > 0 && g.UserLevelRatio < 1
 }
 
 type PriceData struct {

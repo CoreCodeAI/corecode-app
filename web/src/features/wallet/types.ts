@@ -260,6 +260,18 @@ export interface TopupInfo {
   payment_compliance_terms_version?: string
   /** The customer's concurrency limit and the tiers that raise it */
   concurrency?: UserConcurrency
+  /** CoreCode: the customer's paid total and the user levels it reaches */
+  user_level?: UserLevelInfo
+}
+
+/**
+ * CoreCode: user levels. Paying at least `min_paid` in total (CNY) bills every
+ * request at `ratio` times the group ratio. `levels` is ascending and empty
+ * while no ladder is configured.
+ */
+export interface UserLevelInfo {
+  paid_total: number
+  levels: { name: string; min_paid: number; ratio: number }[]
 }
 
 /**
