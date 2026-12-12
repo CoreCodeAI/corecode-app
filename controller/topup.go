@@ -6,6 +6,7 @@ import (
 	"maps"
 	"net/http"
 	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -159,6 +160,8 @@ func GetTopUpInfo(c *gin.Context) {
 		}))
 	}
 
+	// userConcurrencyInfo reads the paid total afresh; the level reads it after.
+	concurrency := userConcurrencyInfo(c.GetInt("id"), c.GetString("group"))
 	data := gin.H{
 		"chain_deposit_available":          chainDepositAvailable,
 		"enable_online_topup":              isEpayTopUpEnabled(),
@@ -192,7 +195,8 @@ func GetTopUpInfo(c *gin.Context) {
 		"bonus":          topUpInfoBonusTiers(c.GetInt("id")),
 		"bonus_campaign": operation_setting.GetPaymentSetting().BonusCampaign,
 		"topup_link":     common.TopUpLink,
-		"concurrency":    userConcurrencyInfo(c.GetInt("id"), c.GetString("group")),
+		"concurrency":    concurrency,
+		"user_level":     userLevelInfo(concurrency.PaidTotal),
 	}
 	common.ApiSuccess(c, data)
 }
@@ -240,6 +244,20 @@ func userConcurrencyInfo(userID int, group string) UserConcurrency {
 		info.Tiers = operation_setting.GetTokenSetting().ConcurrencyTiers
 	}
 	return info
+}
+
+// UserLevelInfo tells a customer what they have paid in total and the user
+// levels that paying more reaches, for the wallet. Levels is empty while no
+// ladder is configured.
+type UserLevelInfo struct {
+	PaidTotal float64                       `json:"paid_total"`
+	Levels    []operation_setting.UserLevel `json:"levels"`
+}
+
+func userLevelInfo(paid float64) UserLevelInfo {
+	levels := append([]operation_setting.UserLevel{}, operation_setting.GetUserLevelSetting().Levels...)
+	sort.Slice(levels, func(i, j int) bool { return levels[i].MinPaid < levels[j].MinPaid })
+	return UserLevelInfo{PaidTotal: paid, Levels: levels}
 }
 
 type EpayRequest struct {
