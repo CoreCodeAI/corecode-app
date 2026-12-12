@@ -242,13 +242,7 @@ func abortWithClaudeModelNotFound(c *gin.Context, modelName, detail string) {
 	if detail != "" {
 		message += ". " + detail
 	}
-	c.JSON(http.StatusNotFound, gin.H{
-		"type": "error",
-		"error": gin.H{
-			"type":    "not_found_error",
-			"message": common.MessageWithRequestId(message, c.GetString(common.RequestIdKey)),
-		},
-	})
+	c.JSON(http.StatusNotFound, types.NewClaudeErrorResponse(types.ClaudeError{Type: "not_found_error", Message: message}, c.GetString(common.RequestIdKey)))
 	c.Abort()
 	if detail == "" {
 		logger.LogError(c.Request.Context(), common.LogText("user %d | model not listed: %s", c.GetInt("id"), modelName))

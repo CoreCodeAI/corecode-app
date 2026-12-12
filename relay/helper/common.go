@@ -211,6 +211,22 @@ func SetEventStreamHeaders(c *gin.Context) {
 	c.Writer = &streamResponseWriter{ResponseWriter: c.Writer}
 }
 
+// ClaudeErrorEvent sends an error on a Claude stream the way Anthropic does:
+// an error event whose data is the same body a non-streaming error has.
+func ClaudeErrorEvent(c *gin.Context, resp types.ClaudeErrorResponse) {
+	if requestContextDone(c) {
+		return
+	}
+	jsonData, err := common.Marshal(resp)
+	if err != nil {
+		common.SysError(common.LogText("error marshalling stream response: %s", err.Error()))
+		return
+	}
+	c.Render(-1, common.CustomEvent{Data: "event: error\n"})
+	c.Render(-1, common.CustomEvent{Data: "data: " + string(jsonData)})
+	_ = FlushWriter(c)
+}
+
 func ClaudeData(c *gin.Context, resp dto.ClaudeResponse) error {
 	if requestContextDone(c) {
 		return nil

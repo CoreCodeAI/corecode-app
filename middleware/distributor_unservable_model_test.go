@@ -169,6 +169,9 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }`, jsplugin.Opt
 					assert.Equal(t, "model_not_in_group", answer.Error.Code)
 				case tc.wantStatus == http.StatusNotFound:
 					assert.Equal(t, "model_not_found", answer.Error.Code)
+				case tc.path == "/v1/messages" && tc.wantStatus == http.StatusBadRequest:
+					// Anthropic's body has no code; the type says what failed.
+					assert.Equal(t, "invalid_request_error", answer.Error.Type)
 				case tc.wantStatus == http.StatusBadRequest:
 					assert.Equal(t, "model_wrong_endpoint", answer.Error.Code)
 				}

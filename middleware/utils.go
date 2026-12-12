@@ -23,13 +23,22 @@ func abortWithOpenAiMessage(c *gin.Context, statusCode int, message string, code
 		Message:    message,
 		StatusCode: statusCode,
 	}) {
-		c.JSON(statusCode, gin.H{
-			"error": gin.H{
-				"message": common.MessageWithRequestId(message, c.GetString(common.RequestIdKey)),
-				"type":    "new_api_error",
-				"code":    codeStr,
-			},
-		})
+		if isClaudeMessagesRequest(c) {
+			// An Anthropic client parses only Anthropic's error body; an
+			// OpenAI-shaped one reaches it as an unreadable error.
+			c.JSON(statusCode, types.NewClaudeErrorResponse(types.ClaudeError{
+				Type:    types.ClaudeErrorTypeForStatus(statusCode),
+				Message: message,
+			}, c.GetString(common.RequestIdKey)))
+		} else {
+			c.JSON(statusCode, gin.H{
+				"error": gin.H{
+					"message": common.MessageWithRequestId(message, c.GetString(common.RequestIdKey)),
+					"type":    "new_api_error",
+					"code":    codeStr,
+				},
+			})
+		}
 	}
 	c.Abort()
 	// A body that could not be read is logged with how far the upload got, so

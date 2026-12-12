@@ -19,7 +19,8 @@ is in corecode-infra's Agent Note `2026-10-30-auto-mode-classifier-model.md`.
 
 - **A model no channel lists gets 404 on `/v1/messages`**, in Anthropic's
   shape: `{"type":"error","error":{"type":"not_found_error","message":"model:
-  <name> (request id: …)"}}`.
+  <name>"},"request_id":"…"}` (the request ID field per
+  `../feature/2026-12-12-answer-the-messages-api-as-anthropic-does.md`).
 - **"Lists" counts disabled channels too** (`model.IsModelListed`, exact or
   routing-normalized name). A model whose channels are all disabled or
   auto-disabled still gets 503, because that outage is transient and a client

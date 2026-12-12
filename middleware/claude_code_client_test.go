@@ -185,7 +185,7 @@ func TestClaudeCodeOnlyGroupGate(t *testing.T) {
 			}
 			assert.Equal(t, http.StatusForbidden, recorder.Code)
 			assert.Contains(t, recorder.Body.String(), "Group cc only accepts requests from Claude Code")
-			assert.Contains(t, recorder.Body.String(), `"code":"access_denied"`)
+			assertAccessDenied(t, test.path, recorder.Body.String())
 		})
 	}
 }
@@ -459,4 +459,17 @@ func TestClipKeepsValidUTF8(t *testing.T) {
 	assert.Equal(t, "claude-cli/2.1.316", clip("claude-cli/2.1.316", 120))
 	assert.Equal(t, "ab…", clip("abcdef", 2))
 	assert.Equal(t, "a…", clip("a你", 2))
+}
+
+// assertAccessDenied checks a client-gate refusal in the shape of the path's
+// API: Anthropic's permission_error on /v1/messages, the access_denied code
+// elsewhere.
+func assertAccessDenied(t *testing.T, path, body string) {
+	t.Helper()
+	if strings.HasPrefix(path, "/v1/messages") {
+		assert.Contains(t, body, `"type":"permission_error"`)
+		assert.NotContains(t, body, "new_api_error")
+		return
+	}
+	assert.Contains(t, body, `"code":"access_denied"`)
 }

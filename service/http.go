@@ -28,7 +28,11 @@ func CloseResponseBodyGracefully(httpResponse *http.Response) {
 // its cookies, its browser reporting endpoints and its transport. A client must
 // see the relay's, so none of them is copied. Neither is any Access-Control-*
 // header (see isUpstreamHostHeader).
-var upstreamHostHeaders = []string{"Set-Cookie", "Alt-Svc", "NEL", "Report-To"}
+//
+// Anthropic-Organization-Id and Anthropic-Workspace-Id name the upstream
+// account that served the request. A client has no use for them, and with
+// them it could tell which pool account answered and link its requests to it.
+var upstreamHostHeaders = []string{"Set-Cookie", "Alt-Svc", "NEL", "Report-To", "Anthropic-Organization-Id", "Anthropic-Workspace-Id"}
 
 // isUpstreamHostHeader reports whether k belongs to the upstream's host rather
 // than to the response. CORS is the relay's own policy: an upstream that
@@ -36,8 +40,14 @@ var upstreamHostHeaders = []string{"Set-Cookie", "Alt-Svc", "NEL", "Report-To"}
 // relay's "*", and a browser app on any other origin could not read a response
 // the user was already charged for. Cf-* headers are the upstream CDN's
 // identifiers. Copying either would also name the upstream to every client.
+//
+// Anthropic-Ratelimit-* report the limits of the upstream account that served
+// the request, not the customer's: a client that backed off on them would wait
+// on an account the next request may not use, and reading them across requests
+// would map the pool's accounts. The customer's own limits answer with 429 and
+// Retry-After.
 func isUpstreamHostHeader(k string) bool {
-	for _, prefix := range []string{"Access-Control-", "Cf-"} {
+	for _, prefix := range []string{"Access-Control-", "Cf-", "Anthropic-Ratelimit-"} {
 		if len(k) >= len(prefix) && strings.EqualFold(k[:len(prefix)], prefix) {
 			return true
 		}
@@ -57,6 +67,15 @@ func ShouldCopyUpstreamHeader(c *gin.Context, k string, v []string) bool {
 	}
 	if strings.EqualFold(k, common.RequestIdKey) {
 		if c != nil && len(v) > 0 {
+			c.Set(common.UpstreamRequestIdKey, v[0])
+		}
+		return false
+	}
+	// The client gets the relay's Request-Id; an Anthropic upstream's names
+	// the request on the upstream account. It is logged when the upstream
+	// sent no X-Oneapi-Request-Id.
+	if strings.EqualFold(k, common.AnthropicRequestIdHeader) {
+		if c != nil && len(v) > 0 && c.GetString(common.UpstreamRequestIdKey) == "" {
 			c.Set(common.UpstreamRequestIdKey, v[0])
 		}
 		return false
