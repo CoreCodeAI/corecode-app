@@ -54,6 +54,7 @@ func TestCountClaudeTokensRejectsMissingMessages(t *testing.T) {
 		strings.NewReader(`{"model":"gemini-3.6-flash"}`),
 	)
 	ctx.Request.Header.Set("Content-Type", "application/json")
+	ctx.Set(common.RequestIdKey, "20261212000000000000000test")
 
 	CountClaudeTokens(ctx)
 
@@ -64,9 +65,13 @@ func TestCountClaudeTokensRejectsMissingMessages(t *testing.T) {
 			Type    string `json:"type"`
 			Message string `json:"message"`
 		} `json:"error"`
+		RequestID string `json:"request_id"`
 	}
 	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &response))
 	assert.Equal(t, "error", response.Type)
 	assert.Equal(t, "invalid_request_error", response.Error.Type)
 	assert.Contains(t, response.Error.Message, "messages")
+	// Anthropic's body: the ID in its own field, the message as written.
+	assert.Equal(t, "20261212000000000000000test", response.RequestID)
+	assert.NotContains(t, response.Error.Message, "request id")
 }

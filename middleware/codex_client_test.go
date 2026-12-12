@@ -100,7 +100,7 @@ func TestCodexOnlyGroupGate(t *testing.T) {
 				client := map[string]string{"codex": "Codex", "cc": "Claude Code"}[test.group]
 				assert.Contains(t, recorder.Body.String(), "Group "+test.group+" only accepts requests from "+client)
 			}
-			assert.Contains(t, recorder.Body.String(), `"code":"access_denied"`)
+			assertAccessDenied(t, test.path, recorder.Body.String())
 		})
 	}
 }

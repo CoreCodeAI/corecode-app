@@ -178,10 +178,14 @@ func TestRelayKeepAlivePreservesValidationErrors(t *testing.T) {
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(`{"model":"claude-sonnet-4-20250514","stream":true}`))
 	c.Request.Header.Set("Content-Type", "application/json")
+	c.Set(common.RequestIdKey, "20261212000000000000000test")
 	Relay(c, types.RelayFormatClaude)
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
 	require.Contains(t, recorder.Header().Get("Content-Type"), "application/json")
 	require.NotContains(t, recorder.Body.String(), ": PING")
+	// Anthropic's error body, in its field order, with the ID as a field.
+	require.Regexp(t, `^\{"type":"error","error":\{"type":"invalid_request_error","message":"[^"]*"\},"request_id":"20261212000000000000000test"\}$`, recorder.Body.String())
+	require.NotContains(t, recorder.Body.String(), "(request id:")
 }
 
 func TestStreamKeepAlivePreservesFastHTTPFailures(t *testing.T) {
@@ -278,6 +282,7 @@ func TestRelayStreamErrorAfterKeepAlive(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			c, _ := gin.CreateTestContext(recorder)
 			c.Request = httptest.NewRequest(http.MethodPost, "/stream", nil)
+			c.Set(common.RequestIdKey, "20261212000000000000000test")
 			helper.SetEventStreamHeaders(c)
 			require.NoError(t, helper.PingData(c))
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, "https://provider.example")
@@ -294,6 +299,7 @@ func TestRelayStreamErrorAfterKeepAlive(t *testing.T) {
 			require.Equal(t, http.StatusBadRequest, status.OutcomeSnapshot().ErrorStatus)
 			if format == types.RelayFormatClaude {
 				require.Contains(t, recorder.Body.String(), "event: error\n")
+				require.Contains(t, recorder.Body.String(), `"request_id":"20261212000000000000000test"`)
 			} else {
 				require.Contains(t, recorder.Body.String(), "data: [DONE]")
 			}

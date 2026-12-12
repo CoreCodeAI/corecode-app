@@ -24,7 +24,6 @@ import (
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relay/requestplugin"
-	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
@@ -104,7 +103,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if newAPIError != nil {
 			service.RecordRequestPolicyTermination(c, newAPIError)
 			logger.LogError(c, common.LogText("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
-			newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
+			// A Claude client reads the request ID from its own field; other
+			// formats carry it in the message.
+			if relayFormat != types.RelayFormatClaude {
+				newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
+			}
+			service.WriteUpstreamRetryAfter(c, newAPIError.StatusCode)
 			upstreamURLs := common.UpstreamAddresses(c)
 			if relayFormat != types.RelayFormatOpenAIRealtime && c.Writer.Written() &&
 				strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream") {
@@ -118,10 +122,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			case types.RelayFormatOpenAIRealtime:
 				helper.WssError(c, ws, newAPIError.ToOpenAIError(upstreamURLs...))
 			case types.RelayFormatClaude:
-				c.JSON(newAPIError.StatusCode, gin.H{
-					"type":  "error",
-					"error": newAPIError.ToClaudeError(upstreamURLs...),
-				})
+				c.JSON(newAPIError.StatusCode, types.NewClaudeErrorResponse(newAPIError.ToClaudeError(upstreamURLs...), requestId))
 			default:
 				c.JSON(newAPIError.StatusCode, gin.H{
 					"error": newAPIError.ToOpenAIError(upstreamURLs...),
@@ -327,7 +328,7 @@ func writeRelayStreamError(c *gin.Context, format types.RelayFormat, apiError *t
 	status.MarkFailed(string(apiError.GetErrorCode()), string(apiError.GetErrorType()), apiError.StatusCode)
 	upstreamURLs := common.UpstreamAddresses(c)
 	if format == types.RelayFormatClaude {
-		_ = helper.ClaudeData(c, dto.ClaudeResponse{Type: "error", Error: apiError.ToClaudeError(upstreamURLs...)})
+		helper.ClaudeErrorEvent(c, types.NewClaudeErrorResponse(apiError.ToClaudeError(upstreamURLs...), c.GetString(common.RequestIdKey)))
 		return
 	}
 	_ = helper.ObjectData(c, gin.H{"error": apiError.ToOpenAIError(upstreamURLs...)})
@@ -338,15 +339,10 @@ func writeRelayStreamError(c *gin.Context, format types.RelayFormat, apiError *t
 // It deliberately skips upstream generation and billing; callers use this
 // endpoint to size prompts before creating a Message.
 func CountClaudeTokens(c *gin.Context) {
+	requestID := c.GetString(common.RequestIdKey)
 	request, err := helper.GetAndValidateClaudeRequest(c)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{
-			"type": "error",
-			"error": gin.H{
-				"type":    "invalid_request_error",
-				"message": common.MessageWithRequestId(err.Error(), c.GetString(common.RequestIdKey)),
-			},
-		})
+		c.JSON(http.StatusBadRequest, types.NewClaudeErrorResponse(types.ClaudeError{Type: "invalid_request_error", Message: err.Error()}, requestID))
 		return
 	}
 
@@ -355,13 +351,7 @@ func CountClaudeTokens(c *gin.Context) {
 	info := relaycommon.GenRelayInfoClaude(c, request)
 	inputTokens, err := service.CountRequestToken(c, request.GetTokenCountMeta(), info)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"type": "error",
-			"error": gin.H{
-				"type":    "api_error",
-				"message": common.MessageWithRequestId(err.Error(), c.GetString(common.RequestIdKey)),
-			},
-		})
+		c.JSON(http.StatusInternalServerError, types.NewClaudeErrorResponse(types.ClaudeError{Type: "api_error", Message: err.Error()}, requestID))
 		return
 	}
 

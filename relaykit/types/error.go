@@ -24,6 +24,20 @@ type ClaudeError struct {
 	Details *ClaudeErrorDetails `json:"details,omitempty"`
 }
 
+// ClaudeErrorResponse is the body Anthropic sends with an error, in its field
+// order. The request ID is a field of its own: clients and support tooling
+// read it there, and a message with an ID appended no longer matches the
+// message the same error carries elsewhere.
+type ClaudeErrorResponse struct {
+	Type      string      `json:"type"`
+	Error     ClaudeError `json:"error"`
+	RequestID string      `json:"request_id,omitempty"`
+}
+
+func NewClaudeErrorResponse(claudeError ClaudeError, requestID string) ClaudeErrorResponse {
+	return ClaudeErrorResponse{Type: "error", Error: claudeError, RequestID: requestID}
+}
+
 // ClaudeErrorDetails carries Anthropic's error.details.error_code. Only a
 // message-thread code (thread_*) reaches the client: Claude Code replays
 // the whole conversation when it reads one, and shows a bare 404 as a
@@ -278,13 +292,15 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 	return result
 }
 
-// claudeErrorTypeForStatus names the error type a Claude client reads when the
+// ClaudeErrorTypeForStatus names the error type a Claude client reads when the
 // upstream named none. Anthropic uses its own names, not the OpenAI ones, and
 // reports overload as 529 rather than 503.
-func claudeErrorTypeForStatus(statusCode int) string {
+func ClaudeErrorTypeForStatus(statusCode int) string {
 	switch statusCode {
 	case http.StatusBadRequest:
 		return "invalid_request_error"
+	case http.StatusPaymentRequired:
+		return ClaudeBillingError
 	case http.StatusUnauthorized:
 		return "authentication_error"
 	case http.StatusForbidden:
@@ -304,12 +320,13 @@ func claudeErrorTypeForStatus(statusCode int) string {
 	return "invalid_request_error"
 }
 
-// claudeErrorType keeps the type an upstream sent. A missing type, or this
-// gateway's own upstream_error placeholder, becomes the type of the status:
+// claudeErrorType keeps the type an upstream sent. A missing type, or one of
+// this gateway's own (new_api_error, the upstream_error placeholder), becomes
+// the type of the status: a Claude client knows only Anthropic's types, and
 // formatting the absent code instead produced error.type "<nil>".
 func (e *NewAPIError) claudeErrorType(upstreamType string) string {
-	if upstreamType == "" || upstreamType == "upstream_error" {
-		return claudeErrorTypeForStatus(e.StatusCode)
+	if upstreamType == "" || upstreamType == "upstream_error" || upstreamType == string(ErrorTypeNewAPIError) {
+		return ClaudeErrorTypeForStatus(e.StatusCode)
 	}
 	return upstreamType
 }

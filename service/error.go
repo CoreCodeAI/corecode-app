@@ -85,8 +85,28 @@ func ClaudeErrorWrapperLocal(err error, code string, statusCode int) *dto.Claude
 	return claudeErr
 }
 
+// upstreamRetryAfterKey holds the Retry-After of the last upstream error.
+const upstreamRetryAfterKey = "upstream_retry_after"
+
+// WriteUpstreamRetryAfter repeats the last upstream error's Retry-After on a
+// rate-limit or overload answer, so a client backs off for as long as the
+// upstream asked rather than retrying at once. A Retry-After the relay set
+// itself, such as a local rate limit's, is kept.
+func WriteUpstreamRetryAfter(c *gin.Context, statusCode int) {
+	if statusCode != http.StatusTooManyRequests && statusCode != http.StatusServiceUnavailable && statusCode != 529 {
+		return
+	}
+	if c.Writer.Header().Get("Retry-After") != "" {
+		return
+	}
+	if value := c.GetString(upstreamRetryAfterKey); value != "" {
+		c.Header("Retry-After", value)
+	}
+}
+
 func RelayErrorHandler(c *gin.Context, resp *http.Response, showBodyWhenFail bool) (newApiErr *types.NewAPIError) {
 	newApiErr = types.InitOpenAIError(types.ErrorCodeBadResponseStatusCode, resp.StatusCode)
+	c.Set(upstreamRetryAfterKey, resp.Header.Get("Retry-After"))
 
 	responseBody, err := io.ReadAll(resp.Body)
 	if err != nil {

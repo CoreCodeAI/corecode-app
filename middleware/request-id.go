@@ -14,6 +14,8 @@ func RequestId() func(c *gin.Context) {
 		ctx := context.WithValue(c.Request.Context(), common.RequestIdKey, id)
 		c.Request = c.Request.WithContext(ctx)
 		c.Header(common.RequestIdKey, id)
+		// The header Anthropic's API and SDKs read the request ID from.
+		c.Header(common.AnthropicRequestIdHeader, id)
 		c.Next()
 	}
 }

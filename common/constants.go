@@ -202,8 +202,11 @@ var GeminiSafetySetting string
 var CohereSafetySetting string
 
 const (
-	RequestIdKey         = "X-Oneapi-Request-Id"
-	UpstreamRequestIdKey = "X-Upstream-Request-Id"
+	RequestIdKey = "X-Oneapi-Request-Id"
+	// AnthropicRequestIdHeader carries the same ID under the name Anthropic's
+	// API uses. X-Oneapi-Request-Id stays: the edge access log reads it.
+	AnthropicRequestIdHeader = "Request-Id"
+	UpstreamRequestIdKey     = "X-Upstream-Request-Id"
 
 	// GPTLoadRequestIdKey is the response header in which gpt-load reports its request ID.
 	GPTLoadRequestIdKey = "X-GPTLoad-Request-ID"

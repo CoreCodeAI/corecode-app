@@ -12,6 +12,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
@@ -168,4 +169,42 @@ func withDebugEnabled(t *testing.T, enabled bool) {
 	t.Cleanup(func() {
 		common.DebugEnabled = oldDebug
 	})
+}
+
+// A rate-limit or overload answer repeats the upstream's Retry-After, never
+// one from an error the request did not end with, and never over the relay's.
+func TestWriteUpstreamRetryAfter(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	upstream := func(status int, retryAfter string) *http.Response {
+		header := http.Header{}
+		if retryAfter != "" {
+			header.Set("Retry-After", retryAfter)
+		}
+		return &http.Response{StatusCode: status, Header: header, Body: io.NopCloser(strings.NewReader(`{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}`))}
+	}
+	for _, tc := range []struct {
+		name        string
+		upstream    *http.Response
+		finalStatus int
+		relaySet    string
+		want        string
+	}{
+		{"upstream 429", upstream(http.StatusTooManyRequests, "17"), http.StatusTooManyRequests, "", "17"},
+		{"upstream 529", upstream(529, "3"), 529, "", "3"},
+		{"final error is not a rate limit", upstream(http.StatusTooManyRequests, "17"), http.StatusBadRequest, "", ""},
+		{"relay's own value wins", upstream(http.StatusTooManyRequests, "17"), http.StatusTooManyRequests, "1", "1"},
+		{"upstream sent none", upstream(http.StatusTooManyRequests, ""), http.StatusTooManyRequests, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			recorder := httptest.NewRecorder()
+			c, _ := gin.CreateTestContext(recorder)
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+			if tc.relaySet != "" {
+				c.Header("Retry-After", tc.relaySet)
+			}
+			RelayErrorHandler(c, tc.upstream, false)
+			WriteUpstreamRetryAfter(c, tc.finalStatus)
+			assert.Equal(t, tc.want, recorder.Header().Get("Retry-After"))
+		})
+	}
 }

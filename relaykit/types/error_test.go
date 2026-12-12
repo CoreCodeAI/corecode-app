@@ -30,7 +30,8 @@ func TestBalanceRefusalErrorBodies(t *testing.T) {
 
 	gate := NewErrorWithStatusCode(errors.New("plan paused"), ErrorCodeInsufficientUserQuota, http.StatusForbidden)
 	assert.Equal(t, OpenAIError{Message: "plan paused", Type: "new_api_error", Code: ErrorCodeInsufficientUserQuota}, gate.ToOpenAIError())
-	assert.Equal(t, "new_api_error", gate.ToClaudeError().Type)
+	// A Claude client knows only Anthropic's types; a 403 is its permission_error.
+	assert.Equal(t, "permission_error", gate.ToClaudeError().Type)
 
 	keyLimit := NewErrorWithStatusCode(errors.New("token quota"), ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden)
 	assert.Equal(t, ErrorCodePreConsumeTokenQuotaFailed, keyLimit.ToOpenAIError().Code)

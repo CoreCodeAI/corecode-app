@@ -65,7 +65,7 @@ func TestDistributeAnswersUnlistedClaudeModelWithNotFound(t *testing.T) {
 			recorded bool
 		}{
 			{name: "unlisted model on messages", path: "/v1/messages", model: "claude-sonnet-5", wantStatus: http.StatusNotFound,
-				wantBody: `{"type":"error","error":{"type":"not_found_error","message":"model: claude-sonnet-5 (request id: %s)"}}`},
+				wantBody: `{"type":"error","error":{"type":"not_found_error","message":"model: claude-sonnet-5"},"request_id":%q}`},
 			{name: "listed model with every channel down", path: "/v1/messages", model: "claude-haiku-5-5", wantStatus: http.StatusServiceUnavailable, recorded: true},
 			{name: "unlisted model on chat completions", path: "/v1/chat/completions", model: "claude-sonnet-5", wantStatus: http.StatusNotFound},
 			{name: "served model", path: "/v1/messages", model: "claude-opus-5-5", wantStatus: http.StatusNoContent},
@@ -91,7 +91,10 @@ func TestDistributeAnswersUnlistedClaudeModelWithNotFound(t *testing.T) {
 				case tc.wantStatus == http.StatusNotFound:
 					assert.JSONEq(t, fmt.Sprintf(tc.wantBody, recorder.Header().Get(common.RequestIdKey)), recorder.Body.String())
 				case tc.wantStatus == http.StatusServiceUnavailable:
-					assert.Contains(t, recorder.Body.String(), `"code":"model_not_found"`)
+					// An outage on /v1/messages is Anthropic-shaped too, so a
+					// Claude client retries it as it would Anthropic's own.
+					assert.Contains(t, recorder.Body.String(), `"type":"api_error"`)
+					assert.Contains(t, recorder.Body.String(), `"request_id":"`+recorder.Header().Get(common.RequestIdKey)+`"`)
 				}
 
 				var logs []model.Log
