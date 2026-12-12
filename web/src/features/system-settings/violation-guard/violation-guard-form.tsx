@@ -288,7 +288,7 @@ export function ViolationGuardForm(props: ViolationGuardFormProps) {
                 </FormControl>
                 <FormDescription>
                   {t(
-                    'Refusal categories, separated by commas, whose refusals are first only warnings: the customer is not suspended and a warning does not count toward disabling. The customer can continue the refused conversation; it is blocked only when the upstream refuses it again.'
+                    'Refusal categories, separated by commas, whose refusals are first only warnings: the customer is not suspended and a warning does not count toward disabling. The customer can continue the refused conversation; it is blocked only when the upstream refuses it again. A refusal the upstream gives no category for is treated the same while this list is not empty.'
                   )}
                 </FormDescription>
                 <FormMessage />
