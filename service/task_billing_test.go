@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
+	"github.com/QuantumNous/new-api/setting/config"
 	"github.com/QuantumNous/new-api/setting/ratio_setting"
 	"github.com/QuantumNous/new-api/types"
 	"github.com/gin-gonic/gin"
@@ -1949,4 +1950,39 @@ func TestSettle_TokenRecalcFallsBackToCompletionTokens(t *testing.T) {
 			assert.Equal(t, testCase.wantQuota, task.Quota)
 		})
 	}
+}
+
+// Task recalculation by tokens resolves the group ratio itself, so it applies
+// the user level as HandleGroupRatio does: once, and only while a ladder is
+// configured.
+func TestUserLevelDiscountsTaskRecalculation(t *testing.T) {
+	truncate(t)
+	previousRatios := ratio_setting.ModelRatio2JSONString()
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"test-model":1}`))
+	t.Cleanup(func() {
+		require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(previousRatios))
+		require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"user_level_setting.levels": `[]`}))
+	})
+	setLadder := func(value string) {
+		require.NoError(t, config.GlobalConfig.LoadFromDB(map[string]string{"user_level_setting.levels": value}))
+	}
+
+	const userID, tokenID, channelID = 36, 36, 36
+	seedUser(t, userID, 10_000_000)
+	seedToken(t, tokenID, userID, "sk-user-level", 10_000_000)
+	seedChannel(t, channelID)
+	require.NoError(t, model.DB.Create(&model.TopUp{UserId: userID, Money: 6000, TradeNo: "user-level-recalc",
+		PaymentProvider: model.PaymentProviderEpay, Status: common.TopUpStatusSuccess}).Error)
+
+	recalc := func() int {
+		task := makeTask(userID, channelID, 500, tokenID, BillingSourceWallet, 0)
+		require.True(t, RecalculateTaskQuotaByTokens(context.Background(), task, 1000))
+		return task.Quota
+	}
+
+	setLadder(`[]`)
+	assert.Equal(t, 1000, recalc())
+
+	setLadder(`[{"name":"V1","min_paid":5000,"ratio":0.99},{"name":"V2","min_paid":20000,"ratio":0.98}]`)
+	assert.Equal(t, 990, recalc())
 }

@@ -38,8 +38,10 @@ set by hand.
   name or positive amount, a ratio outside (0, 1], a repeated name or amount, or a higher step
   that costs more than a lower one. `UserLevelFor` also skips any stored step that would bill
   above the group ratio.
-- **Customers see the level where it applies.** A consume log carries `user_level` and
-  `user_level_ratio` when a level discounted the request. The pricing page and the token
+- **Customers see the level where it applies.** A consume log's `other` carries
+  `user_level` and `user_level_ratio` when a level discounted the request; the console's log
+  view does not render them yet, but its `group_ratio` is already the discounted one. The
+  pricing page and the token
   group list show a signed-in customer's ratios with the level applied; anonymous readers,
   including `render-pricing.py`, see the plain ratios. The wallet's top-up info returns
   `user_level` (`paid_total`, `levels`), and the wallet shows the current level, every step
@@ -75,6 +77,11 @@ set by hand.
   user-group special ratio discounted too, and none for refunded or wallet-paid orders or a
   request without a user. Removing the multiplication fails it on the three discounted
   ratios.
+- `TestUserLevelDiscountsTaskRecalculation` (`service/task_billing_test.go`) recalculates a
+  task by tokens at full price without a ladder and at 1% off with one; removing that
+  multiplication fails it. The Realtime path (`PreWssConsumeQuota`) applies the same
+  multiplication but has no test: its token lookup needs `model.InitDB`'s column setup,
+  which the service tests do not run.
 - `TestValidateUserLevels` and `TestUserLevelForPicksTheHighestReached`
   (`setting/operation_setting/user_level_setting_test.go`).
 - `web/src/features/wallet/lib/user-level.test.ts` covers the current level, the next level,
