@@ -84,3 +84,25 @@ func TestAdminSetsUserConcurrencyLimitThroughUserEdit(t *testing.T) {
 	assert.Nil(t, data["concurrency_limit"])
 	assert.NotEqual(t, operation_setting.ConcurrencySourceUser, data["concurrency"].(map[string]any)["source"])
 }
+
+// The console draws the avatar's level badge from the signed-in user's data, so
+// it carries the level the paid total reaches, and nothing without a ladder.
+func TestSelfUserDataCarriesUserLevel(t *testing.T) {
+	_, _, target := setupAdminUserTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.TopUp{}))
+	require.NoError(t, model.DB.Create(&model.TopUp{UserId: target.Id, Money: 25500, TradeNo: "self-level",
+		PaymentProvider: model.PaymentProviderOffline, Status: common.TopUpStatusSuccess}).Error)
+	settings := operation_setting.GetUserLevelSetting()
+	previous := settings.Levels
+	t.Cleanup(func() { settings.Levels = previous })
+
+	settings.Levels = nil
+	assert.Nil(t, buildSelfUserData(target)["user_level"])
+
+	settings.Levels = []operation_setting.UserLevel{
+		{Name: "V1", MinPaid: 5000, Ratio: 0.99},
+		{Name: "V2", MinPaid: 20000, Ratio: 0.98},
+		{Name: "V3", MinPaid: 50000, Ratio: 0.97},
+	}
+	assert.Equal(t, map[string]any{"name": "V2", "ratio": 0.98}, buildSelfUserData(target)["user_level"])
+}

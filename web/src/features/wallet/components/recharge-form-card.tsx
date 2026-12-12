@@ -52,6 +52,7 @@ import {
   getMinTopupAmount,
   calculatePresetPricing,
   concurrencyAfterPaying,
+  userLevelAfterPaying,
 } from '../lib'
 import { paymentMethodHint, paymentMethodName } from '../lib/payment-names'
 import type {
@@ -330,6 +331,10 @@ export function RechargeFormCard({
                         topupInfo?.concurrency,
                         actualPrice
                       )
+                      const raisedLevel = userLevelAfterPaying(
+                        topupInfo?.user_level,
+                        actualPrice
+                      )
                       return (
                         <Button
                           key={preset.value}
@@ -408,6 +413,13 @@ export function RechargeFormCard({
                             <div className='text-primary mt-0.5 w-full text-xs font-medium'>
                               {t('Concurrency up to {{count}}', {
                                 count: raisedConcurrency,
+                              })}
+                            </div>
+                          )}
+                          {raisedLevel && (
+                            <div className='text-primary mt-0.5 w-full text-xs font-medium'>
+                              {t('Reaches {{level}}', {
+                                level: raisedLevel.name,
                               })}
                             </div>
                           )}

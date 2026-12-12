@@ -54,3 +54,47 @@ export function userLevelDiscount(ratio: number): string {
   const percent = Math.round((1 - ratio) * 1000) / 10
   return `${percent}%`
 }
+
+/**
+ * How far along the level track the paid total is, from 0 to 1. Each level
+ * owns an equal column with its mark at the column's centre, so a ladder from
+ * ¥5,000 to ¥1,000,000 still shows movement between the low levels; the top
+ * level fills the whole track.
+ */
+export function userLevelTrackProgress(
+  info: UserLevelInfo | undefined
+): number {
+  const levels = sortedUserLevels(info)
+  if (!info || levels.length === 0) return 0
+  const mark = (index: number) => (index + 0.5) / levels.length
+  let start = 0
+  for (const [index, level] of levels.entries()) {
+    if (info.paid_total < level.min_paid) {
+      const within = Math.max(
+        (info.paid_total - start) / (level.min_paid - start),
+        0
+      )
+      const from = index === 0 ? 0 : mark(index - 1)
+      return from + (mark(index) - from) * within
+    }
+    start = level.min_paid
+  }
+  return 1
+}
+
+/**
+ * The level a customer would reach by paying `amount` more, when it is above
+ * their current one; otherwise null.
+ */
+export function userLevelAfterPaying(
+  info: UserLevelInfo | undefined,
+  amount: number
+): UserLevel | null {
+  if (!info) return null
+  const now = currentUserLevel(info)
+  const after = currentUserLevel({
+    ...info,
+    paid_total: info.paid_total + amount,
+  })
+  return after && after.name !== now?.name ? after : null
+}
