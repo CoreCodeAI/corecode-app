@@ -421,13 +421,36 @@ func PreConsumeTokenQuota(relayInfo *relaycommon.RelayInfo, quota int) error {
 		return err
 	}
 	if !reserved {
-		remainQuota := 0
+		refusal := &TokenQuotaError{Need: quota}
 		if token, tokenErr := model.GetTokenByKey(relayInfo.TokenKey, false); tokenErr == nil && token != nil {
-			remainQuota = token.RemainQuota
+			refusal.Remain = token.RemainQuota
+			refusal.Name = token.Name
 		}
-		return fmt.Errorf("token quota is not enough, token remain quota: %s, need quota: %s", logger.FormatQuota(remainQuota), logger.FormatQuota(quota))
+		return refusal
 	}
 	return nil
+}
+
+// TokenQuotaError refuses a request because the API key's own spending limit,
+// set on the key and separate from the wallet, holds less than the request
+// reserves. Customers read it as a low balance unless the message says so.
+type TokenQuotaError struct {
+	Name   string
+	Remain int
+	Need   int
+}
+
+func (e *TokenQuotaError) Error() string {
+	return fmt.Sprintf("token quota is not enough, token remain quota: %s, need quota: %s", logger.FormatQuota(e.Remain), logger.FormatQuota(e.Need))
+}
+
+// Message is the refusal shown to the customer, in the request's language.
+func (e *TokenQuotaError) Message(lang string) string {
+	return i18n.TranslateBilingual(lang, i18n.MsgQuotaTokenInsufficient, map[string]any{
+		"Name":      e.Name,
+		"Remaining": logger.FormatQuotaBrief(e.Remain),
+		"Required":  logger.FormatQuotaBrief(e.Need),
+	})
 }
 
 type postConsumeQuotaResult struct {

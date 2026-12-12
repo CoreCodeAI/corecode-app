@@ -62,6 +62,8 @@ quota.subscription_insufficient: "额度不足：订阅额度已用完或没有�
 quota.subscription_insufficient_gloss: "Insufficient quota: subscription used up or none active"
 quota.subscription_and_wallet_insufficient: "额度不足：本次需预扣 {{.Required}}，订阅剩 {{.Subscription}}、钱包 {{.Wallet}}。请充值：https://corecode.live/wallet"
 quota.subscription_and_wallet_insufficient_gloss: "Insufficient quota: needs {{.Required}}, subscription {{.Subscription}}, wallet {{.Wallet}}"
+quota.token_insufficient: "{{if .Name}}API 密钥「{{.Name}}」{{else}}这个 API 密钥{{end}}自身的额度上限只剩 {{.Remaining}}，本次需预扣 {{.Required}}。这是密钥上设的限额，不是钱包余额：请到 https://corecode.live/keys 调高该密钥的额度或改为无限额度，或换用其他密钥"
+quota.token_insufficient_gloss: "API key limit reached: {{if .Name}}key \"{{.Name}}\" has{{else}}the key has{{end}} {{.Remaining}} left, needs {{.Required}}; this is the key's own limit, not the wallet balance"
 relay.model_price_not_configured: "模型 {{.Model}} 的价格尚未由管理员配置，暂时无法使用，请联系站点管理员开启该模型；Model {{.Model}} has not been priced by the administrator yet. Please contact the site administrator to enable this model."
 relay.model_price_not_configured_admin: "模型 {{.Model}} 的价格未配置。请前往「系统设置 → 运营设置」开启自用模式，或在「系统设置 → 分组与模型定价设置」中为该模型配置价格；Model {{.Model}} price not configured. Go to System Settings → Operation Settings to enable self-use mode, or configure the model price in System Settings → Group & Model Pricing."
 relay.task_usage_price_unsupported: "模型 {{.Model}} 使用了任务用量表达式；请为普通转发配置常规定价，并为插件单独配置计费表达式"
