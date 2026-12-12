@@ -24,8 +24,8 @@ const PLAN_TEXT_KEYS: Readonly<Record<string, string>> = {
   '¥9.9 得 $20 额度，7 天有效，每人限购 1 次':
     '¥9.9 for $20 of credit, valid 7 days, one per person',
   新人福利包: 'Newcomer welcome pack',
-  '¥29.9 得 $50 额度，7 天有效，每人限购 1 次':
-    '¥29.9 for $50 of credit, valid 7 days, one per person',
+  '¥29.9 得 $50 额度，永久有效，每人限购 1 次':
+    '¥29.9 for $50 of credit, never expires, one per person',
   渠道体验包: 'Channel trial pack',
   '$3 体验额度，7 天有效，仅限渠道邀请注册赠送':
     '$3 of trial credit, valid 7 days, given only on sign-up through a channel invitation',

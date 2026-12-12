@@ -73,8 +73,8 @@ describe('operator-written names read in the reader language', () => {
     expect(planText('新人体验包', ruT)).toBe(
       'Пробный пакет для новых пользователей'
     )
-    expect(planText('¥29.9 得 $50 额度，7 天有效，每人限购 1 次', ruT)).toBe(
-      '$50 баланса за ¥29.9, действует 7 дней, не больше одного на человека'
+    expect(planText('¥29.9 得 $50 额度，永久有效，每人限购 1 次', ruT)).toBe(
+      '$50 баланса за ¥29.9, бессрочно, не больше одного на человека'
     )
     expect(planText('新人福利包', zhT)).toBe('新人福利包')
     expect(planText('运营新建的套餐', ruT)).toBe('运营新建的套餐')
