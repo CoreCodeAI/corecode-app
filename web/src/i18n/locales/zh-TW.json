@@ -7898,7 +7898,7 @@
     "The last message the customer wrote in the request, up to 4 KB.": "客戶在該請求中寫的最後一則訊息，最多 4 KB。",
     "The last message the customer wrote in the refused request, up to 4 KB. The upstream judged the whole conversation, not only this message.": "被拒請求裡客戶寫的最後一則訊息，最多 4 KB。上游判斷的是整段對話，不只是這一則。",
     "Warn-first categories": "先警告的類別",
-    "Refusal categories, separated by commas, whose refusals are first only warnings: the customer is not suspended and a warning does not count toward disabling. The customer can continue the refused conversation; it is blocked only when the upstream refuses it again.": "拒絕類別，以逗號分隔。這些類別的拒絕先只記警告：不暫停客戶，警告也不計入停用帳號的次數。客戶可以繼續被拒的對話，上游再次拒絕此對話時才封鎖它。",
+    "Refusal categories, separated by commas, whose refusals are first only warnings: the customer is not suspended and a warning does not count toward disabling. The customer can continue the refused conversation; it is blocked only when the upstream refuses it again. A refusal the upstream gives no category for is treated the same while this list is not empty.": "拒絕類別，以逗號分隔。這些類別的拒絕先只記警告：不暫停客戶，警告也不計入停用帳號的次數。客戶可以繼續被拒的對話，上游再次拒絕此對話時才封鎖它。上游未提供類別的拒絕，只要此處不為空，也按先警告處理。",
     "Warnings per category per day": "每類每天可警告次數",
     "How many refusals of one warn-first category within 24 hours are only warnings; the next one counts as a violation. Refusals within ten minutes of each other count once. 0 counts the first refusal.": "同一個先警告類別在 24 小時內有幾次拒絕只記警告，再下一次計為違規。相隔不到十分鐘的拒絕只算一次。0 表示第一次拒絕就計為違規。",
     "Email code": "電子郵件驗證碼",

@@ -80,11 +80,19 @@ const LenientWarningWindowSeconds = 24 * 3600
 
 // LenientCategory reports whether a refusal of this category is warned about
 // before it counts as a strike.
+//
+// An empty category is a refusal whose upstream did not say why: some
+// Anthropic-compatible relays drop stop_details from the response. The guard
+// cannot tell it from a lenient category, which most categorized refusals
+// are, so it is lenient whenever any category is. Treating it as strict
+// suspended customers for their client's own checks and let three of them
+// disable an account.
 func (s ViolationGuardSetting) LenientCategory(category string) bool {
+	lenientCategories := strings.FieldsFunc(s.LenientCategories, violationGuardListSeparator)
 	if category == "" {
-		return false
+		return len(lenientCategories) > 0
 	}
-	for _, lenient := range strings.FieldsFunc(s.LenientCategories, violationGuardListSeparator) {
+	for _, lenient := range lenientCategories {
 		if strings.EqualFold(lenient, category) {
 			return true
 		}

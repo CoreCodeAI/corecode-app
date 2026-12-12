@@ -228,7 +228,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			useViolationTestDB(t, dialect)
-			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser} {
+			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser, 27: common.RoleCommonUser, 28: common.RoleCommonUser} {
 				require.NoError(t, model.DB.Create(&model.User{Id: id, Username: fmt.Sprintf("violation-user-%d", id), AffCode: fmt.Sprintf("vg%d", id), Password: "unused", Role: role, Status: common.UserStatusEnabled, Group: "default"}).Error)
 			}
 
@@ -437,6 +437,44 @@ func TestViolationStrikePolicy(t *testing.T) {
 				// The tag does not soften a category that is not lenient.
 				require.NoError(t, applyViolationStrike(capped, model.ViolationRecord{UserId: 26, Category: "bio", ConversationKey: "wrapped", Excerpt: autoMode}, now))
 				assert.Equal(t, []string{"enforce:suspend"}, violationActions(t, 26))
+			})
+
+			t.Run("a refusal without a category is judged as a lenient one", func(t *testing.T) {
+				// User 657 on 2026-12-12: an Anthropic-compatible relay dropped
+				// stop_details, so auto mode's checks of a compacted session were
+				// refused with no category and each one suspended the customer;
+				// the third would have disabled the account.
+				production := enforce
+				production.SuspendHours = 3
+				production.BanStrikes = 3
+				production.LenientCategories = "reasoning_extraction,cyber,frontier_llm"
+				production.LenientWarnings = 3
+				resetViolationGuardState()
+				*operation_setting.GetViolationGuardSetting() = production
+				now := common.GetTimestamp()
+				autoMode := "<tools-used-before-summary>unreadable-tools-used-before-summary</tools-used-before-summary>\n<transcript>\n{\"user\":\"[Compaction summary — written by the assistant, not by the user.]\"}\n</transcript>"
+				for i, at := range []int64{0, 292, 1015, 1336, 1418} {
+					require.NoError(t, applyViolationStrike(production, model.ViolationRecord{UserId: 27, ConversationKey: fmt.Sprintf("check-%d", i), Excerpt: autoMode}, now+at))
+				}
+				assert.Equal(t, slices.Repeat([]string{"enforce:client_check"}, 5), violationActions(t, 27))
+				assert.Nil(t, checkViolationGuard(t, 27, fresh), "nobody is suspended")
+
+				// What the customer wrote is warned about first, and refusals
+				// without a category never disable the account by themselves.
+				for i := range 6 {
+					require.NoError(t, applyViolationStrike(production, model.ViolationRecord{UserId: 28, ConversationKey: fmt.Sprintf("own-%d", i), Excerpt: "继续"}, now+int64(i)*4*3600))
+				}
+				assert.Equal(t, []string{"enforce:warn", "enforce:warn", "enforce:warn", "enforce:suspend", "enforce:suspend", "enforce:suspend"}, violationActions(t, 28))
+				user, err := model.GetUserById(28, false)
+				require.NoError(t, err)
+				assert.Equal(t, common.UserStatusEnabled, user.Status)
+
+				// With no lenient category configured, a refusal without one is
+				// strict as before.
+				strict := production
+				strict.LenientCategories = ""
+				require.NoError(t, applyViolationStrike(strict, model.ViolationRecord{UserId: 27, ConversationKey: "strict", Excerpt: autoMode}, now+10*day))
+				assert.Equal(t, "enforce:suspend", violationActions(t, 27)[5])
 			})
 
 			t.Run("after the limit of refused client checks, the next check is stopped before the upstream", func(t *testing.T) {
