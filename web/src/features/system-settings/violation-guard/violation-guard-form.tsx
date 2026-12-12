@@ -56,6 +56,7 @@ const violationGuardSchema = z.object({
   enabled: z.boolean(),
   mode: z.enum(['observe', 'enforce']),
   suspend_hours: z.number().int().min(0),
+  suspend_strikes: z.number().int().min(0),
   ban_strikes: z.number().int().min(0),
   strike_window_days: z.number().int().min(1),
   lenient_categories: z.string(),
@@ -71,6 +72,7 @@ export type ViolationGuardValues = {
   'violation_guard_setting.enabled': boolean
   'violation_guard_setting.mode': 'observe' | 'enforce'
   'violation_guard_setting.suspend_hours': number
+  'violation_guard_setting.suspend_strikes': number
   'violation_guard_setting.ban_strikes': number
   'violation_guard_setting.strike_window_days': number
   'violation_guard_setting.lenient_categories': string
@@ -90,6 +92,7 @@ const toFormValues = (
   enabled: defaults['violation_guard_setting.enabled'],
   mode: defaults['violation_guard_setting.mode'],
   suspend_hours: defaults['violation_guard_setting.suspend_hours'],
+  suspend_strikes: defaults['violation_guard_setting.suspend_strikes'],
   ban_strikes: defaults['violation_guard_setting.ban_strikes'],
   strike_window_days: defaults['violation_guard_setting.strike_window_days'],
   lenient_categories: defaults['violation_guard_setting.lenient_categories'],
@@ -105,6 +108,7 @@ const toOptionValues = (
   'violation_guard_setting.enabled': values.enabled,
   'violation_guard_setting.mode': values.mode,
   'violation_guard_setting.suspend_hours': values.suspend_hours,
+  'violation_guard_setting.suspend_strikes': values.suspend_strikes,
   'violation_guard_setting.ban_strikes': values.ban_strikes,
   'violation_guard_setting.strike_window_days': values.strike_window_days,
   'violation_guard_setting.lenient_categories':
@@ -147,6 +151,7 @@ export function ViolationGuardForm(props: ViolationGuardFormProps) {
   const numberField = (
     name:
       | 'suspend_hours'
+      | 'suspend_strikes'
       | 'ban_strikes'
       | 'strike_window_days'
       | 'lenient_warnings'
@@ -257,7 +262,15 @@ export function ViolationGuardForm(props: ViolationGuardFormProps) {
             'suspend_hours',
             t('Suspension hours'),
             t(
-              'How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.'
+              'How long a suspension lasts. 0 means no suspension; violations are still counted.'
+            ),
+            0
+          )}
+          {numberField(
+            'suspend_strikes',
+            t('Violations before suspending'),
+            t(
+              'Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.'
             ),
             0
           )}

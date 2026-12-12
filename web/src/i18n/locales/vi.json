@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "Tần suất hệ thống kiểm tra các kênh bị tự động vô hiệu hóa để khôi phục",
     "How it works": "Cách thức",
     "How It Works": "Cách hoạt động",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "Thời gian một vi phạm tạm ngừng quyền truy cập API của khách hàng. 0 nghĩa là không tạm ngừng; vi phạm vẫn được đếm.",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "Thời gian của mỗi lần tạm ngừng. 0 nghĩa là không tạm ngừng; vi phạm vẫn được đếm.",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "Số yêu cầu một người dùng được chạy cùng lúc trên tất cả token của mình, theo nhóm của người dùng. Yêu cầu vượt quá nhận mã 429 và Claude Code sẽ thử lại. Nhóm không có trong danh sách hoặc đặt 0 thì không giới hạn.",
     "How model mapping works": "Cách hoạt động của ánh xạ mô hình",
     "How much to charge for each US dollar of balance (Epay)": "Tính phí bao nhiêu cho mỗi đô la Mỹ số dư (Epay)",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "Đánh dấu vi phạm",
     "Violation records": "Bản ghi vi phạm",
     "Violations before disabling": "Số vi phạm trước khi vô hiệu hóa",
+    "Violations before suspending": "Số vi phạm trước khi tạm ngừng",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "Vi phạm cũ hơn không còn được tính vào việc vô hiệu hóa, và cuộc hội thoại bị từ chối vẫn bị chặn trong khoảng thời gian này.",
     "vip": "vip",
     "VIP group": "Nhóm VIP",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Đọc bộ nhớ đệm chiếm {{rate}} tổng đầu vào; các nhóm xếp theo đầu vào, nhiều trước.",
     "{{count}} hours are on an older rollup and are left out.": "{{count}} giờ vẫn ở bản tổng hợp cũ và bị loại ra.",
     "{{count}} channels": "{{count}} kênh",
-    "{{name}} cache rate": "Tỷ lệ bộ nhớ đệm của {{name}}"
+    "{{name}} cache rate": "Tỷ lệ bộ nhớ đệm của {{name}}",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "Tạm ngừng quyền truy cập API của khách hàng khi số vi phạm trong khoảng đếm đạt đến con số này; vi phạm trước đó chỉ chặn cuộc hội thoại của nó. 0 và 1 tạm ngừng ngay từ vi phạm đầu tiên."
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"

@@ -18,17 +18,23 @@ const (
 )
 
 // ViolationGuardSetting turns an upstream usage-policy refusal into a strike
-// against the customer who sent the request. The first strike suspends the
-// customer's relay access; BanStrikes strikes within StrikeWindowDays disable
-// the account. A refused conversation stays blocked for the strike window,
-// except as LenientCategories says.
+// against the customer who sent the request. The strikes before SuspendStrikes
+// only block their conversations; the one that reaches it suspends the
+// customer's relay access for SuspendHours. BanStrikes strikes within
+// StrikeWindowDays disable the account. A refused conversation stays blocked
+// for the strike window, except as LenientCategories says.
 type ViolationGuardSetting struct {
 	Enabled bool   `json:"enabled"`
 	Mode    string `json:"mode"`
-	// SuspendHours is how long one strike suspends relay access. Refusals
-	// inside this period, or within ten minutes when it is 0, belong to the
-	// same strike.
+	// SuspendHours is how long a suspending strike suspends relay access.
+	// Refusals inside this period belong to the same strike; after a strike
+	// that suspends no one, or when this is 0, only those within ten minutes
+	// do.
 	SuspendHours int `json:"suspend_hours"`
+	// SuspendStrikes is the strike within the window that suspends relay
+	// access; an earlier strike only blocks its conversation. 0 and 1 both
+	// suspend at the first strike.
+	SuspendStrikes int `json:"suspend_strikes"`
 	// BanStrikes disables the account when its strikes within the window
 	// reach this number; 0 never disables. Reaching it by a lenient category
 	// only suspends: the operators are told and decide on the ban.
@@ -100,6 +106,11 @@ func (s ViolationGuardSetting) LenientCategory(category string) bool {
 	return false
 }
 
+// SuspendStrikeLimit is SuspendStrikes, with 0 read as 1.
+func (s ViolationGuardSetting) SuspendStrikeLimit() int {
+	return max(s.SuspendStrikes, 1)
+}
+
 // UncountedModel reports whether the model's name starts with one of
 // UncountedModels.
 func (s ViolationGuardSetting) UncountedModel(modelName string) bool {
@@ -120,8 +131,11 @@ func violationGuardListSeparator(r rune) bool {
 }
 
 var violationGuardSetting = ViolationGuardSetting{
-	Mode:             ViolationGuardModeObserve,
-	SuspendHours:     24,
+	Mode:         ViolationGuardModeObserve,
+	SuspendHours: 24,
+	// One refused conversation is blocked; the customer keeps the rest of
+	// their sessions. A second strike within the window suspends.
+	SuspendStrikes:   2,
 	BanStrikes:       2,
 	StrikeWindowDays: 30,
 	// Anthropic's classifier refuses many ordinary agent sessions with this
@@ -157,7 +171,7 @@ func ValidateViolationGuardOption(field string, value string) error {
 		if value != ViolationGuardModeObserve && value != ViolationGuardModeEnforce {
 			return fmt.Errorf("Violation guard mode must be observe or enforce")
 		}
-	case "suspend_hours", "ban_strikes", "client_check_limit", "lenient_warnings", "model_refusal_limit":
+	case "suspend_hours", "suspend_strikes", "ban_strikes", "client_check_limit", "lenient_warnings", "model_refusal_limit":
 		if number, err := strconv.Atoi(value); err != nil || number < 0 {
 			return fmt.Errorf("Violation guard %s must be a non-negative whole number", field)
 		}

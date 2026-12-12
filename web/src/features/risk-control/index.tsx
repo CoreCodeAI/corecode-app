@@ -49,6 +49,7 @@ const defaultViolationGuard: ViolationGuardValues = {
   'violation_guard_setting.enabled': false,
   'violation_guard_setting.mode': 'observe',
   'violation_guard_setting.suspend_hours': 24,
+  'violation_guard_setting.suspend_strikes': 2,
   'violation_guard_setting.ban_strikes': 2,
   'violation_guard_setting.strike_window_days': 30,
   'violation_guard_setting.lenient_categories': 'reasoning_extraction',

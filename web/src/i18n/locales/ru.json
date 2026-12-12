@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "Как часто система проверяет автоматически отключенные каналы для восстановления",
     "How it works": "Как это работает",
     "How It Works": "Как это работает",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "На сколько одно нарушение приостанавливает доступ клиента к API. 0 - без приостановки; нарушения всё равно учитываются.",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "Длительность одной приостановки. 0 - без приостановки; нарушения всё равно учитываются.",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "Сколько запросов один пользователь может выполнять одновременно по всем своим токенам, по его группе. Лишний запрос получает 429, и Claude Code повторяет его. Группа без значения или с 0 не ограничена.",
     "How model mapping works": "Как работает сопоставление моделей",
     "How much to charge for each US dollar of balance (Epay)": "Сколько взимать за каждый доллар США баланса (Epay)",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "Маркер нарушения",
     "Violation records": "Записи о нарушениях",
     "Violations before disabling": "Нарушений до отключения",
+    "Violations before suspending": "Нарушений до приостановки",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "Более старые нарушения не учитываются при отключении, а отклонённый диалог остаётся заблокированным на это время.",
     "vip": "vip",
     "VIP group": "VIP-группа",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Чтения из кэша — {{rate}} всего ввода; группы идут по вводу, от большего к меньшему.",
     "{{count}} hours are on an older rollup and are left out.": "{{count}} ч. остались на старой сводке и не учтены.",
     "{{count}} channels": "Каналов: {{count}}",
-    "{{name}} cache rate": "Кэш-рейт {{name}}"
+    "{{name}} cache rate": "Кэш-рейт {{name}}",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "Доступ клиента к API приостанавливается, когда число нарушений в окне подсчёта достигает этого значения; более раннее нарушение блокирует только свой диалог. 0 и 1 приостанавливают при первом нарушении."
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

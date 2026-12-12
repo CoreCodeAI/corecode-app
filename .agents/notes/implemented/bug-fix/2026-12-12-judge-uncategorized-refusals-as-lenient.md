@@ -52,6 +52,9 @@ empty categories this month too.
   suspending. `client_check_limit` still stops a customer's checks after that many
   refusals, and the conversation stays held.
 - Records keep the empty category; the console shows them as before.
+- The aarrp hosts run cc-bridge, whose 0.11.1 dropped `stop_details`; 0.11.2 passes them on
+  ([joe-alphafox/cc-bridge#16](https://github.com/joe-alphafox/cc-bridge/pull/16)). Once it
+  serves, those refusals carry their category again.
 
 ## Verification
 

@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "How frequently the system checks auto-disabled channels for recovery",
     "How it works": "How it works",
     "How It Works": "How It Works",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "How long a suspension lasts. 0 means no suspension; violations are still counted.",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.",
     "How model mapping works": "How model mapping works",
     "How much to charge for each US dollar of balance (Epay)": "How much to charge for each US dollar of balance (Epay)",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "Violation Marker",
     "Violation records": "Violation records",
     "Violations before disabling": "Violations before disabling",
+    "Violations before suspending": "Violations before suspending",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.",
     "vip": "vip",
     "VIP group": "VIP group",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.",
     "{{count}} hours are on an older rollup and are left out.": "{{count}} hours are on an older rollup and are left out.",
     "{{count}} channels": "{{count}} channels",
-    "{{name}} cache rate": "{{name}} cache rate"
+    "{{name}} cache rate": "{{name}} cache rate",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation."
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

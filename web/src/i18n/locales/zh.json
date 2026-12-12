@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "系统检查自动禁用渠道是否可恢复的频率",
     "How it works": "流程",
     "How It Works": "工作流程",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "一次违规暂停该客户 API 访问的时长。0 表示不暂停，仍会计入违规次数。",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "每次暂停的时长。0 表示不暂停，仍会计入违规次数。",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "按用户分组，限制一个用户所有令牌合计同时进行的请求数。超出的请求会收到 429，Claude Code 会自动重试。未列出或设为 0 的分组不限制。",
     "How model mapping works": "模型映射如何工作",
     "How much to charge for each US dollar of balance (Epay)": "每美元余额（Epay）的收费金额",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "违规标记",
     "Violation records": "违规记录",
     "Violations before disabling": "封禁前的违规次数",
+    "Violations before suspending": "暂停前的违规次数",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "超过该时间的违规不再计入封禁判定；被拒绝的会话在此期间内也保持被拦截。",
     "vip": "vip",
     "VIP group": "VIP 分组",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "缓存读取占全部输入的 {{rate}}；分组按输入 token 从多到少排列。",
     "{{count}} hours are on an older rollup and are left out.": "{{count}} 个小时仍是旧版汇总，未计入。",
     "{{count}} channels": "{{count}} 个渠道",
-    "{{name}} cache rate": "{{name}} 缓存率"
+    "{{name}} cache rate": "{{name}} 缓存率",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "计数窗口内的违规达到这个次数时，暂停该客户的 API 访问；在此之前的违规只封锁对应的会话。0 和 1 都在第一次违规时暂停。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"
