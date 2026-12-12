@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "自動無効化されたチャネルの復旧を確認する頻度",
     "How it works": "ご利用の流れ",
     "How It Works": "仕組み",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "1 回の違反で顧客の API アクセスを停止する時間。0 は停止なし（違反は引き続きカウントされます）。",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "1 回の停止の長さ。0 は停止なし（違反は引き続きカウントされます）。",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "ユーザーのグループごとに、1 人のユーザーがすべてのトークン合計で同時に処理できるリクエスト数を制限します。超えたリクエストには 429 を返し、Claude Code が再試行します。未設定または 0 のグループは無制限です。",
     "How model mapping works": "モデルマッピングの仕組み",
     "How much to charge for each US dollar of balance (Epay)": "残高の 1 米ドルあたりに請求する金額 (Epay)",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "違反マーカー",
     "Violation records": "違反記録",
     "Violations before disabling": "無効化までの違反回数",
+    "Violations before suspending": "停止までの違反回数",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "これより古い違反は無効化の判定にカウントされず、拒否された会話もこの期間ブロックされ続けます。",
     "vip": "vip",
     "VIP group": "VIP グループ",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "入力全体のうちキャッシュ読み取りは {{rate}}。グループは入力トークンの多い順です。",
     "{{count}} hours are on an older rollup and are left out.": "{{count}} 時間分は古い集計のままで、含まれていません。",
     "{{count}} channels": "{{count}} チャネル",
-    "{{name}} cache rate": "{{name}} のキャッシュ率"
+    "{{name}} cache rate": "{{name}} のキャッシュ率",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "集計期間内の違反がこの回数に達すると、顧客の API アクセスを停止します。それより前の違反は、その会話だけをブロックします。0 と 1 は最初の違反で停止します。"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

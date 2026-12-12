@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "Fréquence à laquelle le système vérifie la récupération des canaux désactivés automatiquement",
     "How it works": "Comment ça marche",
     "How It Works": "Comment ça marche",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "Durée pendant laquelle une violation suspend l'accès API du client. 0 signifie aucune suspension ; les violations sont tout de même comptées.",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "Durée d'une suspension. 0 signifie aucune suspension ; les violations sont tout de même comptées.",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "Nombre de requêtes qu’un utilisateur peut avoir en cours en même temps, tous jetons confondus, selon son groupe. Une requête de plus reçoit un 429 et Claude Code la relance. Un groupe absent ou à 0 n’est pas limité.",
     "How model mapping works": "Fonctionnement du mappage des modèles",
     "How much to charge for each US dollar of balance (Epay)": "Montant à facturer pour chaque dollar US de solde (Epay)",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "Marqueur de violation",
     "Violation records": "Enregistrements de violations",
     "Violations before disabling": "Violations avant désactivation",
+    "Violations before suspending": "Violations avant suspension",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "Les violations plus anciennes ne comptent plus pour la désactivation, et une conversation refusée reste bloquée pendant cette durée.",
     "vip": "vip",
     "VIP group": "Groupe VIP",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "Les lectures de cache représentent {{rate}} de l’entrée ; les groupes sont classés par entrée, du plus gros au plus petit.",
     "{{count}} hours are on an older rollup and are left out.": "{{count}} heures sont encore sur un ancien agrégat et sont exclues.",
     "{{count}} channels": "{{count}} canaux",
-    "{{name}} cache rate": "Taux de cache de {{name}}"
+    "{{name}} cache rate": "Taux de cache de {{name}}",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "Suspend l'accès API du client lorsque les violations dans la période de décompte atteignent ce nombre ; une violation antérieure bloque seulement sa conversation. 0 et 1 suspendent dès la première violation."
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

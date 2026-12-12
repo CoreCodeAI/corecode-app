@@ -3009,7 +3009,7 @@
     "How frequently the system checks auto-disabled channels for recovery": "자동으로 비활성화된 채널의 복구 여부를 시스템이 확인하는 주기",
     "How it works": "작동 방식",
     "How It Works": "작동 방식",
-    "How long one violation suspends the customer API access. 0 means no suspension; violations are still counted.": "한 번의 위반으로 고객 API 접근을 정지하는 기간입니다. 0은 정지하지 않음을 뜻하며, 위반은 계속 집계됩니다.",
+    "How long a suspension lasts. 0 means no suspension; violations are still counted.": "한 번 일시 중단될 때의 기간입니다. 0은 정지하지 않음을 뜻하며, 위반은 계속 집계됩니다.",
     "How many requests one user may have in progress at once across all of their tokens, by the user's group. A further request gets a 429 and Claude Code retries it. A group that is missing or set to 0 is not limited.": "사용자 그룹별로, 한 사용자가 모든 토큰에 걸쳐 동시에 진행할 수 있는 요청 수입니다. 초과 요청은 429를 받고 Claude Code가 재시도합니다. 그룹이 없거나 0이면 제한하지 않습니다.",
     "How model mapping works": "모델 매핑 작동 방식",
     "How much to charge for each US dollar of balance (Epay)": "미화 1달러 잔액당 청구할 금액(Epay)",
@@ -6836,6 +6836,7 @@
     "Violation Marker": "위반 표시",
     "Violation records": "위반 기록",
     "Violations before disabling": "비활성화 전 위반 횟수",
+    "Violations before suspending": "일시 중단 전 위반 횟수",
     "Violations older than this no longer count toward disabling, and a refused conversation stays blocked for this long.": "이 기간보다 오래된 위반은 비활성화 횟수에 포함되지 않으며, 거부된 대화는 이 기간 동안 차단된 상태로 유지됩니다.",
     "vip": "vip",
     "VIP group": "VIP 그룹",
@@ -10340,7 +10341,8 @@
     "Cache reads are {{rate}} of all input; groups are listed by input, busiest first.": "전체 입력 중 캐시 읽기가 {{rate}}입니다. 그룹은 입력 토큰이 많은 순서입니다.",
     "{{count}} hours are on an older rollup and are left out.": "{{count}}시간은 이전 집계 버전이라 제외되었습니다.",
     "{{count}} channels": "채널 {{count}}개",
-    "{{name}} cache rate": "{{name}} 캐시율"
+    "{{name}} cache rate": "{{name}} 캐시율",
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "집계 기간 내 위반이 이 횟수에 이르면 고객 API 접근을 일시 중단합니다. 그 전의 위반은 해당 대화만 차단합니다. 0과 1은 첫 위반에서 일시 중단합니다."
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

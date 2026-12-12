@@ -53,54 +53,86 @@ const minViolationMergeSeconds = 10 * 60
 // upstream refuses.
 const warningMergeSeconds = 2 * 60
 
+// violationGuardReloadSeconds is how long the loaded state serves the relay
+// before it is read again from the database. During a blue/green release the
+// other color records strikes and lifts in the database only; this bounds how
+// long this one misses them.
+const violationGuardReloadSeconds = 10 * 60
+
 // violationGuardState is what the relay checks on every request: suspended
 // users, the refused conversations of each user, when each user's client
 // checks were refused within ClientCheckWindowSeconds, and when each user's
 // requests to the uncounted models were refused within
-// ModelRefusalWindowSeconds, oldest first. It lives
-// in process memory because one new-api instance serves the relay. It loads from the database on first use, and every strike or lift
-// writes the database first and then this copy.
+// ModelRefusalWindowSeconds, oldest first. It lives in process memory because
+// one new-api instance serves the relay. It loads from the database on first
+// use and again every violationGuardReloadSeconds, and every strike or lift
+// writes the database first and then this copy, counting a generation.
 var violationGuardState = struct {
 	sync.RWMutex
 	loaded         bool
+	loadedAt       int64
+	generation     uint64
 	suspendedUntil map[int]int64
 	conversations  map[int]map[string]model.RefusedConversation
 	clientChecks   map[int][]int64
 	modelRefusals  map[int][]int64
 }{}
 
+// violationGuardSnapshot is the guard state as read from the database.
+type violationGuardSnapshot struct {
+	suspendedUntil map[int]int64
+	conversations  map[int]map[string]model.RefusedConversation
+	clientChecks   map[int][]int64
+	modelRefusals  map[int][]int64
+}
+
 func loadViolationGuardState(setting *operation_setting.ViolationGuardSetting, now, windowStart int64) bool {
 	violationGuardState.RLock()
 	loaded := violationGuardState.loaded
+	fresh := loaded && now-violationGuardState.loadedAt < violationGuardReloadSeconds
+	generation := violationGuardState.generation
 	violationGuardState.RUnlock()
-	if loaded {
+	if fresh {
 		return true
 	}
-	suspended, err := model.GetActiveViolationSuspensions(now)
-	var conversations map[int]map[string]model.RefusedConversation
+	var snapshot violationGuardSnapshot
+	var err error
+	snapshot.suspendedUntil, err = model.GetActiveViolationSuspensions(now)
 	if err == nil {
-		conversations, err = model.GetRefusedViolationConversations(windowStart, setting.LenientCategory)
-	}
-	var clientChecks, modelRefusals map[int][]int64
-	if err == nil {
-		clientChecks, err = model.GetRecentUncountedRefusals(model.ViolationActionClientCheck, now-operation_setting.ClientCheckWindowSeconds)
+		snapshot.conversations, err = model.GetRefusedViolationConversations(windowStart, setting.LenientCategory)
 	}
 	if err == nil {
-		modelRefusals, err = model.GetRecentUncountedRefusals(model.ViolationActionModelRefusal, now-operation_setting.ModelRefusalWindowSeconds)
+		snapshot.clientChecks, err = model.GetRecentUncountedRefusals(model.ViolationActionClientCheck, now-operation_setting.ClientCheckWindowSeconds)
+	}
+	if err == nil {
+		snapshot.modelRefusals, err = model.GetRecentUncountedRefusals(model.ViolationActionModelRefusal, now-operation_setting.ModelRefusalWindowSeconds)
 	}
 	if err != nil {
 		common.SysError(common.LogText("violation guard: failed to load suspensions, refused conversations and uncounted refusals: %s", err.Error()))
-		return false
+		// A failed reload keeps serving what was loaded before.
+		return loaded
 	}
+	installViolationGuardState(snapshot, generation, now)
+	return true
+}
+
+// installViolationGuardState replaces the loaded state with a snapshot read
+// at generation. It keeps the loaded state instead when a strike or a lift
+// changed it after that, since the read may predate the change; the state
+// stays due for a reload, so the next request reads again. It reports whether
+// the snapshot was installed.
+func installViolationGuardState(snapshot violationGuardSnapshot, generation uint64, now int64) bool {
 	violationGuardState.Lock()
 	defer violationGuardState.Unlock()
-	if !violationGuardState.loaded {
-		violationGuardState.suspendedUntil = suspended
-		violationGuardState.conversations = conversations
-		violationGuardState.clientChecks = clientChecks
-		violationGuardState.modelRefusals = modelRefusals
-		violationGuardState.loaded = true
+	if violationGuardState.loaded && violationGuardState.generation != generation {
+		return false
 	}
+	violationGuardState.suspendedUntil = snapshot.suspendedUntil
+	violationGuardState.conversations = snapshot.conversations
+	violationGuardState.clientChecks = snapshot.clientChecks
+	violationGuardState.modelRefusals = snapshot.modelRefusals
+	violationGuardState.loaded = true
+	violationGuardState.loadedAt = now
 	return true
 }
 
@@ -144,6 +176,8 @@ func CheckViolationGuard(c *gin.Context, info *relaycommon.RelayInfo) *types.New
 // violationGuardVerdict is CheckViolationGuard that also reports what it
 // found, violationVerdictSuspended, violationVerdictClientCheck,
 // violationVerdictModelRefusal, violationVerdictConversation or violationVerdictResend, in either mode.
+// A rejection is a 400: Claude Code reads a 403 as a rejected API key and
+// shows "Credentials rejected" instead of the message.
 func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string, *types.NewAPIError) {
 	setting := operation_setting.GetViolationGuardSetting()
 	if !setting.Enabled || info == nil {
@@ -165,7 +199,7 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 		if enforce {
 			until := time.Unix(suspendedUntil, 0).UTC().Format("2006-01-02 15:04 UTC")
 			return violationVerdictSuspended, types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgViolationSuspended, map[string]any{"Until": until})),
-				types.ErrorCodeViolationSuspended, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+				types.ErrorCodeViolationSuspended, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
 		logger.LogInfo(c, common.LogText("violation guard (observe): user %d is suspended; enforce mode would reject this request", info.UserId))
 		return violationVerdictSuspended, nil
@@ -178,7 +212,7 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 			}
 			RequestPolicy(c).AddEvent(PolicyEvent{ErrorCode: string(types.ErrorCodeViolationModelRefusalBlocked), ErrorSource: "local", Decision: PolicyDecision{Action: "stop", Reason: "local_rejection", Source: "global"}, Health: "unchanged"})
 			return violationVerdictModelRefusal, types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgViolationModelRefusalBlocked, map[string]any{"Count": refused, "Model": info.OriginModelName})),
-				types.ErrorCodeViolationModelRefusalBlocked, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+				types.ErrorCodeViolationModelRefusalBlocked, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
 	}
 	if limit := setting.ClientCheckLimit; limit > 0 && clientCheckRequest(info.Request) {
@@ -189,7 +223,7 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 			}
 			RequestPolicy(c).AddEvent(PolicyEvent{ErrorCode: string(types.ErrorCodeViolationClientCheckBlocked), ErrorSource: "local", Decision: PolicyDecision{Action: "stop", Reason: "local_rejection", Source: "global"}, Health: "unchanged"})
 			return violationVerdictClientCheck, types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgViolationClientCheckBlocked, map[string]any{"Count": refused})),
-				types.ErrorCodeViolationClientCheckBlocked, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+				types.ErrorCodeViolationClientCheckBlocked, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 		}
 	}
 	if !hasRefusedConversations {
@@ -222,7 +256,7 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 		}
 		RequestPolicy(c).AddEvent(PolicyEvent{ErrorCode: string(types.ErrorCodeViolationConversationBlocked), ErrorSource: "local", Decision: PolicyDecision{Action: "stop", Reason: "local_rejection", Source: "global"}, Health: "unchanged"})
 		return violationVerdictResend, types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgViolationResendBlocked)),
-			types.ErrorCodeViolationConversationBlocked, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+			types.ErrorCodeViolationConversationBlocked, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 	}
 	if blocked == nil {
 		return "", nil
@@ -237,7 +271,7 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 		message = i18n.T(c, i18n.MsgViolationConversationBlockedQuoted, map[string]any{"Message": preview})
 	}
 	return violationVerdictConversation, types.NewErrorWithStatusCode(errors.New(message),
-		types.ErrorCodeViolationConversationBlocked, http.StatusForbidden, types.ErrOptionWithSkipRetry())
+		types.ErrorCodeViolationConversationBlocked, http.StatusBadRequest, types.ErrOptionWithSkipRetry())
 }
 
 // RecordUpstreamRefusal turns an upstream usage-policy refusal of this request
@@ -369,9 +403,11 @@ func violationExempt(role int) bool {
 // Each category has its own warnings. A lenient refusal only holds its
 // conversation, so the customer can continue it; a second refusal of a held
 // conversation merges into the first and blocks it. A refusal of any other
-// category blocks its conversation at once. Reaching BanStrikes by a lenient
-// category suspends instead of disabling the account, and the operators are
-// told to decide. Administrators are not recorded.
+// category blocks its conversation at once. A strike suspends once the user's
+// strikes in the window reach SuspendStrikes; an earlier one only blocks or
+// holds its conversation. Reaching BanStrikes by a lenient category suspends
+// instead of disabling the account, and the operators are told to decide.
+// Administrators are not recorded.
 func applyViolationStrike(setting operation_setting.ViolationGuardSetting, record model.ViolationRecord, now int64) error {
 	user, err := model.GetUserCache(record.UserId)
 	if err != nil {
@@ -434,12 +470,13 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 				return err
 			}
 			banDue := setting.BanStrikes > 0 && strikes+1 >= int64(setting.BanStrikes)
+			suspendDue := strikes+1 >= int64(setting.SuspendStrikeLimit())
 			switch {
 			case warn:
 				record.Action = model.ViolationActionWarn
 			case banDue && !lenient:
 				record.Action = model.ViolationActionBan
-			case setting.SuspendHours > 0:
+			case setting.SuspendHours > 0 && (suspendDue || banDue):
 				record.Action = model.ViolationActionSuspend
 			default:
 				record.Action = model.ViolationActionStrike
@@ -453,11 +490,19 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 	if err := model.CreateViolationRecord(&record); err != nil {
 		return err
 	}
-	if record.Action == model.ViolationActionWarn {
+	switch record.Action {
+	case model.ViolationActionWarn:
 		// A warning suspends no one, so only the refusals of its own incident,
 		// within warningMergeSeconds, merge into it; a later refusal is judged
 		// anew.
 		if err := model.ShortenViolationMerge(record.UserId, now, now-mergeSeconds+warningMergeSeconds); err != nil {
+			return err
+		}
+	case model.ViolationActionStrike:
+		// A strike that suspends no one leaves the customer sending, so only
+		// the refusals within minViolationMergeSeconds, the retries of its
+		// own incident, merge into it; a later refusal is the next strike.
+		if err := model.ShortenViolationMerge(record.UserId, now, now-mergeSeconds+minViolationMergeSeconds); err != nil {
 			return err
 		}
 	}
@@ -468,6 +513,7 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 	common.SysLog(common.LogText("violation guard: upstream refused a request of user %d (category %q); action %s in %s mode", record.UserId, record.Category, record.Action, record.Mode))
 
 	violationGuardState.Lock()
+	violationGuardState.generation++
 	if violationGuardState.loaded && record.ConversationKey != "" {
 		if violationGuardState.conversations[record.UserId] == nil {
 			violationGuardState.conversations[record.UserId] = map[string]model.RefusedConversation{}
@@ -502,6 +548,7 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 			return err
 		}
 		violationGuardState.Lock()
+		violationGuardState.generation++
 		if violationGuardState.loaded {
 			violationGuardState.suspendedUntil[record.UserId] = until
 		}
@@ -515,7 +562,7 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 			common.SysError(common.LogText("violation guard: failed to invalidate tokens cache for user %d: %s", record.UserId, err.Error()))
 		}
 	}
-	if record.Action == model.ViolationActionSuspend || record.Action == model.ViolationActionBan || banReview {
+	if record.Action == model.ViolationActionSuspend || record.Action == model.ViolationActionBan || record.Action == model.ViolationActionStrike && setting.SuspendHours > 0 || banReview {
 		notifyViolationGuard(setting, user, record, banReview)
 	}
 	return nil
@@ -531,6 +578,7 @@ func ForgiveViolations(userId int) error {
 	releaseRiskGateHolds(userId)
 	violationGuardState.Lock()
 	defer violationGuardState.Unlock()
+	violationGuardState.generation++
 	delete(violationGuardState.suspendedUntil, userId)
 	delete(violationGuardState.conversations, userId)
 	delete(violationGuardState.clientChecks, userId)

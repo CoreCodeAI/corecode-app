@@ -180,6 +180,7 @@ func resetViolationGuardState() {
 	violationGuardState.Lock()
 	defer violationGuardState.Unlock()
 	violationGuardState.loaded = false
+	violationGuardState.loadedAt = 0
 	violationGuardState.suspendedUntil = nil
 	violationGuardState.conversations = nil
 }
@@ -228,7 +229,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			useViolationTestDB(t, dialect)
-			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser, 27: common.RoleCommonUser, 28: common.RoleCommonUser} {
+			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser, 27: common.RoleCommonUser, 28: common.RoleCommonUser, 29: common.RoleCommonUser, 30: common.RoleCommonUser, 31: common.RoleCommonUser} {
 				require.NoError(t, model.DB.Create(&model.User{Id: id, Username: fmt.Sprintf("violation-user-%d", id), AffCode: fmt.Sprintf("vg%d", id), Password: "unused", Role: role, Status: common.UserStatusEnabled, Group: "default"}).Error)
 			}
 
@@ -249,7 +250,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 
 				apiErr := checkViolationGuard(t, 1, fresh)
 				require.NotNil(t, apiErr)
-				assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
+				assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 				assert.Equal(t, types.ErrorCodeViolationSuspended, apiErr.GetErrorCode())
 
 				// After the suspension, resending the refused conversation is the same strike.
@@ -477,6 +478,95 @@ func TestViolationStrikePolicy(t *testing.T) {
 				assert.Equal(t, "enforce:suspend", violationActions(t, 27)[5])
 			})
 
+			t.Run("the first strike blocks only its conversation, and the second suspends", func(t *testing.T) {
+				// User 657 on 2026-12-12: one refusal suspended every session of
+				// the customer for three hours. With suspend_strikes 2 it blocks
+				// the refused conversation only.
+				production := enforce
+				production.SuspendHours = 3
+				production.SuspendStrikes = 2
+				production.BanStrikes = 3
+				production.FeishuWebhook = "https://open.feishu.cn/open-apis/bot/v2/hook/test"
+				resetViolationGuardState()
+				*operation_setting.GetViolationGuardSetting() = production
+				var alerts []string
+				previousSend := sendViolationGuardFeishu
+				sendViolationGuardFeishu = func(_, _, text string) error {
+					alerts = append(alerts, text)
+					return nil
+				}
+				t.Cleanup(func() { sendViolationGuardFeishu = previousSend })
+				now := common.GetTimestamp()
+
+				require.NoError(t, applyViolationStrike(production, model.ViolationRecord{UserId: 29, ConversationKey: refusedKey}, now))
+				assert.Equal(t, []string{"enforce:strike"}, violationActions(t, 29))
+				assert.Nil(t, checkViolationGuard(t, 29, fresh), "the customer's other sessions keep working")
+				apiErr := checkViolationGuard(t, 29, resent)
+				require.NotNil(t, apiErr)
+				assert.Equal(t, types.ErrorCodeViolationConversationBlocked, apiErr.GetErrorCode())
+				assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+				require.Len(t, alerts, 1)
+				assert.Contains(t, alerts[0], "未暂停（第 2 次起暂停）")
+				assert.Contains(t, alerts[0], "类别：（未分类）")
+
+				// A retry within ten minutes is the same incident; a refusal after
+				// that is the second strike and suspends, and the third disables.
+				require.NoError(t, applyViolationStrike(production, model.ViolationRecord{UserId: 29, ConversationKey: "retry"}, now+5*60))
+				require.NoError(t, applyViolationStrike(production, model.ViolationRecord{UserId: 29, ConversationKey: "second"}, now+15*60))
+				assert.Equal(t, []string{"enforce:strike", "enforce:merged", "enforce:suspend"}, violationActions(t, 29))
+				apiErr = checkViolationGuard(t, 29, fresh)
+				require.NotNil(t, apiErr)
+				assert.Equal(t, types.ErrorCodeViolationSuspended, apiErr.GetErrorCode())
+				assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
+				require.Len(t, alerts, 2)
+				assert.Contains(t, alerts[1], "已暂停 3 小时")
+
+				require.NoError(t, applyViolationStrike(production, model.ViolationRecord{UserId: 29, ConversationKey: "third"}, now+day))
+				assert.Equal(t, "enforce:ban", violationActions(t, 29)[3])
+			})
+
+			t.Run("suspend_strikes 0 suspends at the first strike, as before", func(t *testing.T) {
+				resetViolationGuardState()
+				*operation_setting.GetViolationGuardSetting() = enforce
+				require.NoError(t, applyViolationStrike(enforce, model.ViolationRecord{UserId: 30, ConversationKey: refusedKey}, common.GetTimestamp()))
+				assert.Equal(t, []string{"enforce:suspend"}, violationActions(t, 30))
+			})
+
+			t.Run("the state is read again from the database after the reload interval", func(t *testing.T) {
+				// During a blue/green release the other color suspends and lifts in
+				// the database only.
+				resetViolationGuardState()
+				*operation_setting.GetViolationGuardSetting() = enforce
+				now := common.GetTimestamp()
+				assert.Nil(t, checkViolationGuard(t, 31, fresh))
+				require.NoError(t, model.SuspendUserForViolation(31, now+3600))
+				assert.Nil(t, checkViolationGuard(t, 31, fresh), "within the interval the loaded state serves")
+
+				violationGuardState.Lock()
+				violationGuardState.loadedAt = now - violationGuardReloadSeconds
+				violationGuardState.Unlock()
+				apiErr := checkViolationGuard(t, 31, fresh)
+				require.NotNil(t, apiErr)
+				assert.Equal(t, types.ErrorCodeViolationSuspended, apiErr.GetErrorCode())
+
+				// A read that a strike or a lift overlapped is not installed: the
+				// copy the change wrote is newer than what the read returned.
+				violationGuardState.RLock()
+				generation := violationGuardState.generation
+				violationGuardState.RUnlock()
+				stale := violationGuardSnapshot{suspendedUntil: map[int]int64{}}
+				require.NoError(t, applyViolationStrike(enforce, model.ViolationRecord{UserId: 30, ConversationKey: "mid-read"}, now))
+				assert.False(t, installViolationGuardState(stale, generation, now))
+				violationGuardState.RLock()
+				suspendedUntil := violationGuardState.suspendedUntil[31]
+				violationGuardState.RUnlock()
+				assert.Equal(t, now+3600, suspendedUntil)
+				violationGuardState.RLock()
+				generation = violationGuardState.generation
+				violationGuardState.RUnlock()
+				assert.True(t, installViolationGuardState(stale, generation, now))
+			})
+
 			t.Run("after the limit of refused client checks, the next check is stopped before the upstream", func(t *testing.T) {
 				capped := lenient
 				capped.ClientCheckLimit = 3
@@ -501,7 +591,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 				refuseChecks(11, now-30, 1)
 				apiErr := checkViolationGuard(t, 11, next)
 				require.NotNil(t, apiErr)
-				assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
+				assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 				assert.Equal(t, types.ErrorCodeViolationClientCheckBlocked, apiErr.GetErrorCode())
 				assert.Nil(t, checkViolationGuard(t, 11, fresh), "the customer's own requests still pass")
 				assert.Equal(t, slices.Repeat([]string{"enforce:client_check"}, 3), violationActions(t, 11), "nothing counts against the customer")
@@ -571,7 +661,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 				for _, name := range []string{"claude-fable-5-2", "Claude-Fable-5-1"} {
 					apiErr := checkViolationGuardModel(t, 18, name, fresh)
 					require.NotNil(t, apiErr, name)
-					assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
+					assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 					assert.Equal(t, types.ErrorCodeViolationModelRefusalBlocked, apiErr.GetErrorCode())
 				}
 				assert.Nil(t, checkViolationGuardModel(t, 18, "claude-opus-5-5", fresh), "other models still pass")
@@ -643,7 +733,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 				// and the conversation stays held.
 				apiErr := checkViolationGuard(t, 14, refused)
 				require.NotNil(t, apiErr, "an unchanged resend is not forwarded")
-				assert.Equal(t, http.StatusForbidden, apiErr.StatusCode)
+				assert.Equal(t, http.StatusBadRequest, apiErr.StatusCode)
 				assert.Equal(t, types.ErrorCodeViolationConversationBlocked, apiErr.GetErrorCode())
 				assert.Contains(t, apiErr.Error(), "unchanged")
 				assert.Nil(t, checkViolationGuard(t, 14, resent), "the stopped resend does not block the conversation")
