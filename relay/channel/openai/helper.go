@@ -182,15 +182,19 @@ func streamChunkCarriesOutput(data string) bool {
 }
 
 func processTokenData(info *relaycommon.RelayInfo, data string, responseTextBuilder *strings.Builder, toolCount *int) error {
-	switch info.RelayMode {
-	case relayconstant.RelayModeChatCompletions:
+	// The relay mode names the client's endpoint, not the upstream's chunk
+	// shape: a Messages or Gemini request relayed to an OpenAI-type channel
+	// receives Chat Completions chunks too, converted only on the way out.
+	switch {
+	case info.RelayMode == relayconstant.RelayModeChatCompletions ||
+		info.RelayFormat == types.RelayFormatClaude || info.RelayFormat == types.RelayFormatGemini:
 		var streamResponse dto.ChatCompletionsStreamResponse
 		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
 			return err
 		}
 		info.ObserveResponseModel(streamResponse.Model)
 		return ProcessStreamResponse(streamResponse, responseTextBuilder, toolCount)
-	case relayconstant.RelayModeCompletions:
+	case info.RelayMode == relayconstant.RelayModeCompletions:
 		var streamResponse dto.CompletionsStreamResponse
 		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
 			return err
