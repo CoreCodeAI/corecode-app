@@ -39,6 +39,9 @@ import { ROLE } from '@/lib/roles'
 import { useAuthStore } from '@/stores/auth-store'
 
 const avatarFallbackClassName = 'font-semibold text-white'
+// CoreCode: the user level badge, on the avatar and in the menu.
+const levelBadgeClassName =
+  'bg-primary text-primary-foreground rounded-full px-1 text-[10px] leading-4 font-semibold whitespace-nowrap'
 
 export function ProfileDropdown() {
   const { t } = useTranslation()
@@ -55,12 +58,21 @@ export function ProfileDropdown() {
     () => getUserAvatarStyle(avatarName),
     [avatarName]
   )
+  const level = user?.user_level
 
   return (
     <>
       <DropdownMenu modal={false}>
         <DropdownMenuTrigger
-          render={<Button variant='ghost' className='relative size-6 p-0' />}
+          render={
+            <Button
+              variant='ghost'
+              className='relative size-6 p-0'
+              aria-label={
+                level ? `${displayName} · ${level.name}` : displayName
+              }
+            />
+          }
         >
           <Avatar className='size-6'>
             <AvatarFallback
@@ -70,6 +82,14 @@ export function ProfileDropdown() {
               {avatarFallback}
             </AvatarFallback>
           </Avatar>
+          {level && (
+            <span
+              aria-hidden
+              className={`${levelBadgeClassName} ring-background pointer-events-none absolute -right-2 -bottom-px ring-2`}
+            >
+              {level.name}
+            </span>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end' sideOffset={8} className='w-56'>
           <div className='flex items-center gap-2 px-1.5 py-1.5'>
@@ -100,6 +120,19 @@ export function ProfileDropdown() {
               </div>
             </div>
           </div>
+
+          {level && isWalletVisible && (
+            <DropdownMenuItem onClick={() => navigate({ to: '/wallet' })}>
+              <span className={levelBadgeClassName}>{level.name}</span>
+              <span className='truncate text-xs'>
+                {t('{{percent}}% OFF', {
+                  // userLevelDiscount, inlined so the wallet's level module
+                  // stays out of the chunk every page loads.
+                  percent: Math.round((1 - level.ratio) * 1000) / 10,
+                })}
+              </span>
+            </DropdownMenuItem>
+          )}
 
           <DropdownMenuSeparator />
 

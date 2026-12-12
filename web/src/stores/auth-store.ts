@@ -61,6 +61,8 @@ export interface AuthUser {
   permissions?: UserPermissions
   /** The inviter manages this account's funds: no way to pay or invite */
   managed_wallet?: boolean
+  /** CoreCode: the user level the paid total reaches; null below the first */
+  user_level?: { name: string; ratio: number } | null
 }
 
 export interface LoginSession {

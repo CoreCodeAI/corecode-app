@@ -17,13 +17,15 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 /**
- * CoreCode: the customer's user level, the discount it gives on every model,
- * and how much more paid in total reaches the next one. Shown on the wallet
- * so the levels are seen where customers top up.
+ * CoreCode: the customer's user level as the wallet's second headline: the
+ * level and its discount, a track through every level filled to the paid
+ * total, and what is left to pay for the next one.
  */
 import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
+import { Button } from '@/components/ui/button'
+import { formatCompactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 import {
@@ -32,101 +34,135 @@ import {
   nextUserLevel,
   sortedUserLevels,
   userLevelDiscount,
+  userLevelTrackProgress,
 } from '../lib'
 import type { UserLevelInfo } from '../types'
 
-export function UserLevelCard(props: { info: UserLevelInfo | undefined }) {
+export function UserLevelCard(props: {
+  info: UserLevelInfo | undefined
+  /** Scrolls to the top-up form; absent when the customer cannot pay */
+  onTopUp?: () => void
+}) {
   const { t } = useTranslation()
   const info = props.info
   const levels = sortedUserLevels(info)
   if (!info || levels.length === 0) return null
   const current = currentUserLevel(info)
   const next = nextUserLevel(info)
-  const progress = next ? Math.min(info.paid_total / next.min_paid, 1) : 1
+  const progress = userLevelTrackProgress(info)
+  const summary = next
+    ? t(
+        'Paid {{paid}} in total. Top up {{remaining}} more to reach {{level}} and get {{discount}} off every model.',
+        {
+          paid: formatPaymentMoney(info.paid_total),
+          remaining: formatPaymentMoney(next.remaining),
+          level: next.name,
+          discount: userLevelDiscount(next.ratio),
+        }
+      )
+    : t('Paid {{paid}} in total. You are on the highest level.', {
+        paid: formatPaymentMoney(info.paid_total),
+      })
 
   return (
     <section
       aria-labelledby='wallet-user-level-title'
-      className='bg-card grid gap-4 rounded-2xl border p-4 shadow-xs sm:p-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] md:items-center'
+      className='bg-card grid gap-5 rounded-2xl border p-4 shadow-xs sm:p-5'
     >
-      <div className='flex min-w-0 flex-col gap-1.5'>
-        <h2
-          id='wallet-user-level-title'
-          className='text-muted-foreground font-sans text-sm font-medium tracking-normal'
-        >
-          {t('Member level')}
-        </h2>
-        <p className='text-[2.25rem] leading-none font-semibold tracking-tight'>
-          {current ? current.name : t('No level yet')}
-        </p>
-        <p className='text-muted-foreground text-xs'>
-          {current
-            ? t('{{discount}} off every model', {
-                discount: userLevelDiscount(current.ratio),
-              })
-            : t('Levels are unlocked by your total top-ups')}
-        </p>
+      <div className='flex flex-wrap items-center justify-between gap-4'>
+        <div className='flex min-w-0 items-center gap-4'>
+          <div
+            className={cn(
+              'grid size-14 shrink-0 place-items-center rounded-2xl text-xl font-bold tracking-tight',
+              current
+                ? 'bg-primary text-primary-foreground'
+                : 'bg-muted text-muted-foreground'
+            )}
+            aria-hidden
+          >
+            {current ? current.name : levels[0].name}
+          </div>
+          <div className='flex min-w-0 flex-col gap-1'>
+            <h2
+              id='wallet-user-level-title'
+              className='text-muted-foreground font-sans text-sm font-medium tracking-normal'
+            >
+              {t('Member level')}
+            </h2>
+            <p className='text-lg leading-tight font-semibold'>
+              {current
+                ? `${current.name} · ${t('{{discount}} off every model', {
+                    discount: userLevelDiscount(current.ratio),
+                  })}`
+                : t('No level yet')}
+            </p>
+            <p className='text-muted-foreground text-xs'>{summary}</p>
+          </div>
+        </div>
+        {next && props.onTopUp && (
+          <Button onClick={props.onTopUp}>{t('Top up to level up')}</Button>
+        )}
       </div>
 
-      <div className='grid gap-3'>
-        <ol className='grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-2'>
+      <div className='grid gap-2'>
+        <div
+          className='relative h-4'
+          role='progressbar'
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress * 100)}
+          aria-valuetext={summary}
+          aria-label={t('Paid toward the next level')}
+        >
+          <div className='bg-muted absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full' />
+          <div
+            className='bg-primary absolute top-1/2 left-0 h-2 -translate-y-1/2 rounded-full'
+            style={{ width: `${progress * 100}%` }}
+          />
+          {levels.map((level, index) => {
+            const reached = info.paid_total >= level.min_paid
+            let nodeClassName = 'border-input bg-card border-2'
+            if (reached) {
+              nodeClassName = 'bg-primary text-primary-foreground'
+            } else if (level.name === next?.name) {
+              nodeClassName = 'border-primary bg-card border-2'
+            }
+            return (
+              <span
+                key={level.name}
+                className={cn(
+                  'ring-background absolute top-1/2 grid size-4 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full ring-2',
+                  nodeClassName
+                )}
+                style={{ left: `${((index + 0.5) / levels.length) * 100}%` }}
+              >
+                {reached && <Check className='size-3' aria-hidden />}
+              </span>
+            )
+          })}
+        </div>
+        <ol
+          className='grid text-center'
+          style={{
+            gridTemplateColumns: `repeat(${levels.length}, minmax(0, 1fr))`,
+          }}
+        >
           {levels.map((level) => (
             <li
               key={level.name}
               className={cn(
-                'flex flex-col gap-0.5 rounded-lg border px-3 py-2',
+                'flex flex-col text-xs tabular-nums',
                 level.name === current?.name
-                  ? 'border-foreground bg-foreground/5'
-                  : 'border-muted'
+                  ? 'text-foreground'
+                  : 'text-muted-foreground'
               )}
             >
-              <span className='text-muted-foreground flex items-center gap-1 text-xs'>
-                {info.paid_total >= level.min_paid && (
-                  <Check className='size-3 shrink-0' aria-hidden />
-                )}
-                {level.name}
-              </span>
-              <span className='text-base font-semibold tabular-nums'>
-                {t('{{discount}} off', {
-                  discount: userLevelDiscount(level.ratio),
-                })}
-              </span>
-              <span className='text-muted-foreground text-xs tabular-nums'>
-                {formatPaymentMoney(level.min_paid)}
-              </span>
+              <span className='font-semibold'>{level.name}</span>
+              <span>{userLevelDiscount(level.ratio)}</span>
+              <span>¥{formatCompactNumber(level.min_paid)}</span>
             </li>
           ))}
         </ol>
-        <div className='grid gap-1.5'>
-          <div
-            className='bg-muted h-1.5 overflow-hidden rounded-full'
-            role='progressbar'
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress * 100)}
-            aria-label={t('Paid toward the next level')}
-          >
-            <div
-              className='bg-primary h-full rounded-full'
-              style={{ width: `${progress * 100}%` }}
-            />
-          </div>
-          <p className='text-muted-foreground text-xs'>
-            {next
-              ? t(
-                  'Paid {{paid}} in total. Top up {{remaining}} more to reach {{level}} and get {{discount}} off every model.',
-                  {
-                    paid: formatPaymentMoney(info.paid_total),
-                    remaining: formatPaymentMoney(next.remaining),
-                    level: next.name,
-                    discount: userLevelDiscount(next.ratio),
-                  }
-                )
-              : t('Paid {{paid}} in total. You are on the highest level.', {
-                  paid: formatPaymentMoney(info.paid_total),
-                })}
-          </p>
-        </div>
       </div>
     </section>
   )

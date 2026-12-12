@@ -368,7 +368,21 @@ export function Wallet(props: WalletProps) {
               onOpenBilling={() => setBillingDialogOpen(true)}
               onDismiss={paymentWait.dismiss}
             />
-            {!managed && <UserLevelCard info={topupInfo?.user_level} />}
+            {!managed && (
+              <UserLevelCard
+                info={topupInfo?.user_level}
+                onTopUp={() =>
+                  document.querySelector('#wallet-add-funds')?.scrollIntoView({
+                    behavior: window.matchMedia(
+                      '(prefers-reduced-motion: reduce)'
+                    ).matches
+                      ? 'auto'
+                      : 'smooth',
+                    block: 'start',
+                  })
+                }
+              />
+            )}
             {!managed && <ConcurrencyTierCard info={topupInfo?.concurrency} />}
 
             {!managed && (

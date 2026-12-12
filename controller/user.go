@@ -633,7 +633,18 @@ func buildSelfUserData(user *model.User) map[string]any {
 		"sidebar_modules":   userSetting.SidebarModules, // 正确提取sidebar_modules字段
 		"permissions":       permissions,
 		"managed_wallet":    operation_setting.GetAffiliateSetting().ManagesWalletOf(user.InviterId), // the wallet shows no way to pay or invite
+		"user_level":        selfUserLevel(user.Id),
 	}
+}
+
+// selfUserLevel is the user level the console shows beside the avatar: the
+// level's name and ratio, or nil below the first level or with no ladder.
+func selfUserLevel(userID int) map[string]any {
+	level, ok := model.CachedUserLevel(userID)
+	if !ok {
+		return nil
+	}
+	return map[string]any{"name": level.Name, "ratio": level.Ratio}
 }
 
 // 计算用户权限的辅助函数

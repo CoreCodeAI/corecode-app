@@ -22,7 +22,9 @@ import type { UserLevelInfo } from '../types'
 import {
   currentUserLevel,
   nextUserLevel,
+  userLevelAfterPaying,
   userLevelDiscount,
+  userLevelTrackProgress,
 } from './user-level'
 
 const ladder: UserLevelInfo['levels'] = [
@@ -60,5 +62,32 @@ describe('user levels', () => {
     expect(userLevelDiscount(0.99)).toBe('1%')
     expect(userLevelDiscount(0.955)).toBe('4.5%')
     expect(userLevelDiscount(0.95)).toBe('5%')
+  })
+
+  test('the track puts each level at the centre of an equal column', () => {
+    expect(userLevelTrackProgress({ paid_total: 0, levels: ladder })).toBe(0)
+    // Halfway to V1, whose mark is at 1/6 of three columns.
+    expect(
+      userLevelTrackProgress({ paid_total: 2500, levels: ladder })
+    ).toBeCloseTo(1 / 12)
+    // Exactly at V2: the centre of the second column.
+    expect(
+      userLevelTrackProgress({ paid_total: 20000, levels: ladder })
+    ).toBeCloseTo(1 / 2)
+    // Halfway from V1 to V2.
+    expect(
+      userLevelTrackProgress({ paid_total: 12500, levels: ladder })
+    ).toBeCloseTo(1 / 3)
+    expect(userLevelTrackProgress({ paid_total: 2e6, levels: ladder })).toBe(1)
+  })
+
+  test('a payment that crosses a level names the level it reaches', () => {
+    const info = { paid_total: 4000, levels: ladder }
+    expect(userLevelAfterPaying(info, 999)).toBeNull()
+    expect(userLevelAfterPaying(info, 1000)?.name).toBe('V1')
+    expect(userLevelAfterPaying(info, 16000)?.name).toBe('V2')
+    expect(
+      userLevelAfterPaying({ paid_total: 6000, levels: ladder }, 100)
+    ).toBeNull()
   })
 })
