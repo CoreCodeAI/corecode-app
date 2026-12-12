@@ -68,6 +68,7 @@ const (
 	MsgQuotaShortfallAboveCap                 = "quota.shortfall_above_cap"
 	MsgQuotaSubscriptionInsufficient          = "quota.subscription_insufficient"
 	MsgQuotaSubscriptionAndWalletInsufficient = "quota.subscription_and_wallet_insufficient"
+	MsgQuotaTokenInsufficient                 = "quota.token_insufficient"
 
 	// English one-line summaries of the quota refusals, appended in brackets
 	// to the Chinese text for a reader who stated no language
@@ -77,6 +78,7 @@ const (
 	MsgQuotaShortfallAboveCapGloss                 = "quota.shortfall_above_cap_gloss"
 	MsgQuotaSubscriptionInsufficientGloss          = "quota.subscription_insufficient_gloss"
 	MsgQuotaSubscriptionAndWalletInsufficientGloss = "quota.subscription_and_wallet_insufficient_gloss"
+	MsgQuotaTokenInsufficientGloss                 = "quota.token_insufficient_gloss"
 	MsgRelayModelPriceNotConfigured                = "relay.model_price_not_configured"
 	MsgRelayModelPriceNotConfiguredAdmin           = "relay.model_price_not_configured_admin"
 	MsgRelayTaskUsagePriceUnsupported              = "relay.task_usage_price_unsupported"

@@ -61,6 +61,8 @@ quota.subscription_insufficient: "Insufficient quota: the subscription is used u
 quota.subscription_insufficient_gloss: "Insufficient quota: subscription used up or none active"
 quota.subscription_and_wallet_insufficient: "Insufficient quota: this request needs {{.Required}} reserved; subscription {{.Subscription}}, wallet {{.Wallet}}. Top up: https://corecode.live/wallet"
 quota.subscription_and_wallet_insufficient_gloss: "Insufficient quota: needs {{.Required}}, subscription {{.Subscription}}, wallet {{.Wallet}}"
+quota.token_insufficient: "{{if .Name}}API key \"{{.Name}}\"{{else}}This API key{{end}} has {{.Remaining}} left of its own spending limit, and this request needs {{.Required}} reserved. The limit is set on the key and is separate from the wallet balance: raise it or make it unlimited at https://corecode.live/keys, or use another key"
+quota.token_insufficient_gloss: "API key limit reached: {{if .Name}}key \"{{.Name}}\" has{{else}}the key has{{end}} {{.Remaining}} left, needs {{.Required}}; this is the key's own limit, not the wallet balance"
 relay.model_price_not_configured: "Model {{.Model}} has not been priced by the administrator yet. Please contact the site administrator to enable this model."
 relay.model_price_not_configured_admin: "Model {{.Model}} price not configured. Go to System Settings → Operation Settings to enable self-use mode, or configure the model price in System Settings → Group & Model Pricing."
 relay.task_usage_price_unsupported: "Model {{.Model}} uses a task usage expression; configure ordinary relay pricing and separate plugin billing expressions"

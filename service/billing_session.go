@@ -400,7 +400,7 @@ func (s *BillingSession) preConsume(c *gin.Context, quota int) *types.NewAPIErro
 	if held > 0 {
 		if err := PreConsumeTokenQuota(s.relayInfo, held); err != nil {
 			s.releaseFunding()
-			return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+			return s.tokenQuotaError(err)
 		}
 		s.tokenConsumed = held
 	}
@@ -570,9 +570,19 @@ func (s *BillingSession) reserveToken(delta int) error {
 		return nil
 	}
 	if err := PreConsumeTokenQuota(s.relayInfo, delta); err != nil {
-		return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
+		return s.tokenQuotaError(err)
 	}
 	return nil
+}
+
+// tokenQuotaError says, for a key-limit refusal, that the limit is the key's
+// and not the wallet's; the error code and status stay those clients match on.
+func (s *BillingSession) tokenQuotaError(err error) *types.NewAPIError {
+	var refusal *TokenQuotaError
+	if errors.As(err, &refusal) {
+		err = &quotaMessage{text: refusal.Message(s.lang), cause: err}
+	}
+	return types.NewErrorWithStatusCode(err, types.ErrorCodePreConsumeTokenQuotaFailed, http.StatusForbidden, types.ErrOptionWithSkipRetry(), types.ErrOptionWithNoRecordErrorLog())
 }
 
 // shouldTrust 统一信任额度检查，适用于钱包和订阅。
