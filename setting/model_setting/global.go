@@ -51,6 +51,11 @@ type GlobalSettings struct {
 	// requests get a per-conversation prompt_cache_key when the client sent
 	// none. Empty by default: nothing is added.
 	DerivedPromptCacheKeyChannelIDs []int `json:"derived_prompt_cache_key_channel_ids"`
+	// ChatVideoAsImageURLChannelIDs lists the OpenAI Chat channels that read
+	// a video from an image_url part. A Gemini request's video converted for
+	// one of them goes up as image_url; on any other channel it is omitted,
+	// since Chat Completions has no video part. Empty by default.
+	ChatVideoAsImageURLChannelIDs []int `json:"chat_video_as_image_url_channel_ids"`
 }
 
 // 默认配置

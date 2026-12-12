@@ -94,7 +94,7 @@ func GeminiGenerateContentRequestToOpenAIChat(ctx context.Context, geminiRequest
 				}
 				mediaContents = append(mediaContents, mediaContent)
 			} else if part.InlineData != nil || part.FileData != nil {
-				mediaContent, reason := geminiMediaToChatContent(part.InlineData, part.FileData)
+				mediaContent, reason := geminiMediaToChatContent(part.InlineData, part.FileData, opts.ChatVideoAsImageURL)
 				if reason != "" {
 					kind := "inlineData"
 					if part.InlineData == nil {
@@ -218,13 +218,21 @@ var chatImageMediaTypes = map[string]struct{}{
 // geminiMediaToChatContent maps Gemini inlineData or fileData onto the Chat
 // content part for its MIME type: PNG, JPEG, WebP, or GIF images inline or by
 // URL, PDF as an inline file, text files as text, and WAV or MP3 as inline
+// audio. With videoAsImageURL, a video inline or by URL becomes image_url too,
+// for upstreams that read a video from it (convmeta.Options.ChatVideoAsImageURL).
 // audio. Whether the model accepts the part is left to the upstream. A
 // non-empty reason means the media has no Chat content part.
-func geminiMediaToChatContent(inlineData *dto.GeminiInlineData, fileData *dto.GeminiFileData) (dto.MediaContent, string) {
+func geminiMediaToChatContent(inlineData *dto.GeminiInlineData, fileData *dto.GeminiFileData, videoAsImageURL bool) (dto.MediaContent, string) {
 	if inlineData == nil {
 		mimeType := strings.ToLower(strings.TrimSpace(fileData.MimeType))
 		if mimeType == "image/jpg" {
 			mimeType = "image/jpeg"
+		}
+		if videoAsImageURL && strings.HasPrefix(mimeType, "video/") {
+			return dto.MediaContent{
+				Type:     dto.ContentTypeImageURL,
+				ImageUrl: &dto.MessageImageUrl{Url: fileData.FileUri, MimeType: mimeType},
+			}, ""
 		}
 		if _, supported := chatImageMediaTypes[mimeType]; mimeType != "" && !supported {
 			return dto.MediaContent{}, fmt.Sprintf("Chat Completions content cannot reference a Gemini file of MIME type %q", fileData.MimeType)
@@ -262,6 +270,11 @@ func geminiMediaToChatContent(inlineData *dto.GeminiInlineData, fileData *dto.Ge
 		return dto.MediaContent{
 			Type:       dto.ContentTypeInputAudio,
 			InputAudio: &dto.MessageInputAudio{Data: inlineData.Data, Format: "wav"},
+		}, ""
+	case videoAsImageURL && strings.HasPrefix(mimeType, "video/"):
+		return dto.MediaContent{
+			Type:     dto.ContentTypeImageURL,
+			ImageUrl: &dto.MessageImageUrl{Url: fmt.Sprintf("data:%s;base64,%s", mimeType, inlineData.Data), MimeType: mimeType},
 		}, ""
 	case mimeType == "audio/mp3" || mimeType == "audio/mpeg":
 		return dto.MediaContent{

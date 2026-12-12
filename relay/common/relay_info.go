@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -1010,6 +1011,7 @@ func (info *RelayInfo) ConvOptions() *convmeta.Options {
 	if info != nil {
 		if info.ChannelMeta != nil {
 			options.ToolLossPolicy = types.ConversionLossPolicy(info.ChannelOtherSettings.ToolLossPolicy)
+			options.ChatVideoAsImageURL = slices.Contains(model_setting.GetGlobalSettings().ChatVideoAsImageURLChannelIDs, info.ChannelId)
 		}
 		info.convOptions = options
 	}

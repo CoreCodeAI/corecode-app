@@ -23,6 +23,13 @@ type Options struct {
 	// it from the channel type.
 	OpenRouterDialect bool
 
+	// ChatVideoAsImageURL sends a video in a source request (Gemini
+	// inlineData or fileData of a video/* MIME type) to an OpenAI Chat
+	// upstream as an image_url part. Chat Completions has no video part, so
+	// by default the part is omitted with a diagnostic; some upstreams read a
+	// video from image_url. The host sets it per channel.
+	ChatVideoAsImageURL bool
+
 	// WebSearch encodes hosted web search for the upstream dialect. Nil, or a
 	// nil result, keeps the default: web_search_options on Chat and the native
 	// hosted tool on Responses, Claude, and Gemini. The host sets it from the
