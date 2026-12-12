@@ -92,6 +92,7 @@ const (
 	MsgRelayRequestRejected                        = "relay.request_rejected"
 	MsgRelayRequestPluginFailed                    = "relay.request_plugin_failed"
 	MsgRelayResponseRejected                       = "relay.response_rejected"
+	MsgRelayUpstreamEmptyStream                    = "relay.upstream_empty_stream"
 
 	// The hint appended to Anthropic's 400 for a thinking signature it cannot
 	// verify, and its English form for a reader who stated no language
