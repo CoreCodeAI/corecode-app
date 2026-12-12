@@ -75,3 +75,19 @@ func TestRemoveGeminiDisabledFieldsDropsFunctionResponseIDs(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, `{"contents":[{"role":"user","parts":[{"inlineData":{"mimeType":"image/png","data":"iVBO<&>"}}]},{"role":"user","parts":[{"text":"x"},{"functionResponse":{"name":"f","response":{"n":1.50}}},{"function_response":{"name":"g"}}]}],"generationConfig":{"temperature":0.0}}`, string(out))
 }
+
+// TestRelayInfoConvOptionsChatVideoAsImageURL covers which channels receive a
+// Gemini video as an image_url part: only those listed in
+// global.chat_video_as_image_url_channel_ids, and never without channel meta.
+func TestRelayInfoConvOptionsChatVideoAsImageURL(t *testing.T) {
+	settings := model_setting.GetGlobalSettings()
+	original := settings.ChatVideoAsImageURLChannelIDs
+	t.Cleanup(func() {
+		settings.ChatVideoAsImageURLChannelIDs = original
+	})
+	settings.ChatVideoAsImageURLChannelIDs = []int{21}
+
+	assert.True(t, (&RelayInfo{ChannelMeta: &ChannelMeta{ChannelId: 21}}).ConvOptions().ChatVideoAsImageURL)
+	assert.False(t, (&RelayInfo{ChannelMeta: &ChannelMeta{ChannelId: 7}}).ConvOptions().ChatVideoAsImageURL)
+	assert.False(t, (&RelayInfo{}).ConvOptions().ChatVideoAsImageURL)
+}

@@ -1160,3 +1160,48 @@ func TestGeminiToOpenAIChatPreservesTextAlongsideToolCalls(t *testing.T) {
 		})
 	}
 }
+
+func TestGeminiToOpenAIChatSendsVideoAsImageURLOnlyWhenEnabled(t *testing.T) {
+	const data = "AAAAIGZ0eXBpc29t"
+	const uri = "https://example.com/clip.mp4"
+	parts := []dto.GeminiPart{
+		{Text: "What colors does this video show?"},
+		{InlineData: &dto.GeminiInlineData{MimeType: "video/mp4", Data: data}},
+		{FileData: &dto.GeminiFileData{MimeType: "Video/MP4", FileUri: uri}},
+	}
+	for _, tt := range []struct {
+		name    string
+		enabled bool
+		want    []string
+	}{
+		{name: "omitted by default", want: nil},
+		{name: "image_url when enabled", enabled: true, want: []string{"data:video/mp4;base64," + data, uri}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			request := &dto.GeminiChatRequest{Contents: []dto.GeminiChatContent{{Role: "user", Parts: parts}}}
+			result, err := ConvertRequest(context.Background(), &convmeta.Values{
+				UpstreamModelName: "gemini-4-neon", ChannelMetaAttached: true,
+				Options: &convmeta.Options{ChatVideoAsImageURL: tt.enabled},
+			}, types.RelayFormatOpenAI, request)
+			require.NoError(t, err)
+			converted, ok := result.Value.(*dto.GeneralOpenAIRequest)
+			require.True(t, ok)
+			body, err := kitutil.Marshal(converted)
+			require.NoError(t, err)
+			var wire dto.GeneralOpenAIRequest
+			require.NoError(t, kitutil.Unmarshal(body, &wire))
+			require.Len(t, wire.Messages, 1)
+			var urls []string
+			for _, part := range wire.Messages[0].ParseContent() {
+				if part.Type == dto.ContentTypeImageURL {
+					urls = append(urls, part.GetImageMedia().Url)
+				}
+			}
+			assert.Equal(t, tt.want, urls)
+			if !tt.enabled {
+				assert.NotContains(t, string(body), "video/mp4")
+				assert.NotEmpty(t, result.Diagnostics)
+			}
+		})
+	}
+}
