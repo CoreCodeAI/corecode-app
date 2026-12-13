@@ -55,6 +55,10 @@ type ViolationRecord struct {
 	Excerpt string `json:"excerpt" gorm:"type:text"`
 	Action  string `json:"action" gorm:"type:varchar(16);not null"`
 	Mode    string `json:"mode" gorm:"type:varchar(16);not null"`
+	// HeldConversationKey is the earlier refused conversation that a lenient
+	// refusal recorded under its own key continues. The strike policy merges
+	// the refusal into that conversation's incident. It is not stored.
+	HeldConversationKey string `json:"-" gorm:"-"`
 }
 
 // UserViolationState is the per-user row that serializes strikes and holds

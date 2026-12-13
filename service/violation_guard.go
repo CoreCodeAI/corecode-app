@@ -47,6 +47,15 @@ func refusedMessagePreview(message string) string {
 // off, so the parallel requests of one incident still count once.
 const minViolationMergeSeconds = 10 * 60
 
+// lenientBlockSeconds is how soon after a lenient refusal of a conversation
+// a further refusal of it blocks the conversation. A customer who rewords the
+// refused ask at once is refused again within it. Anthropic's classifier
+// over-refuses the lenient categories, and a misfire later in a long session
+// only holds the conversation again (production, 2026-12-13: user 13's video
+// work in Claude Code was refused 15 to 36 minutes apart, and each second
+// refusal blocked the whole session).
+const lenientBlockSeconds = 10 * 60
+
 // warningMergeSeconds is how long after a warning other refusals still merge
 // into it. It covers the parallel requests of one incident, which arrive
 // within seconds, but not a customer who keeps opening new conversations the
@@ -294,16 +303,28 @@ func RecordUpstreamRefusal(c *gin.Context, info *relaycommon.RelayInfo) {
 	if messages := humanMessages(info.Request); len(messages) > 0 {
 		keys := violationConversationKeys(messages)
 		record.ConversationKey = keys[len(keys)-1]
-		// A lenient refusal of a conversation the upstream already refused is
-		// recorded under that conversation, so it merges into the first
-		// refusal and blocks the conversation.
+		// A lenient refusal of a conversation the upstream already refused
+		// merges into the earlier refusal. Within lenientBlockSeconds of that
+		// refusal it is recorded under the earlier conversation, which blocks
+		// the conversation. Later it is recorded under its own key, which only
+		// holds the conversation again: the refused request is not resent, and
+		// the customer can continue.
 		if setting.LenientCategory(record.Category) {
-			windowStart := common.GetTimestamp() - int64(setting.StrikeWindowDays)*86400
+			now := common.GetTimestamp()
+			windowStart := now - int64(setting.StrikeWindowDays)*86400
 			violationGuardState.RLock()
 			for _, key := range keys {
-				if conversation, ok := violationGuardState.conversations[info.UserId][key]; ok && conversation.RefusedAt > windowStart {
+				conversation, ok := violationGuardState.conversations[info.UserId][key]
+				if !ok || conversation.RefusedAt <= windowStart {
+					continue
+				}
+				if conversation.RefusedAt > now-lenientBlockSeconds {
 					record.ConversationKey = key
+					record.HeldConversationKey = ""
 					break
+				}
+				if record.HeldConversationKey == "" {
+					record.HeldConversationKey = key
 				}
 			}
 			violationGuardState.RUnlock()
@@ -401,8 +422,9 @@ func violationExempt(role int) bool {
 // restricts nothing and does not count, while the user's incidents of that
 // category within LenientWarningWindowSeconds are fewer than LenientWarnings.
 // Each category has its own warnings. A lenient refusal only holds its
-// conversation, so the customer can continue it; a second refusal of a held
-// conversation merges into the first and blocks it. A refusal of any other
+// conversation, so the customer can continue it; a further refusal of a held
+// conversation merges into the first, and blocks the conversation when it
+// comes within lenientBlockSeconds of the last one. A refusal of any other
 // category blocks its conversation at once. A strike suspends once the user's
 // strikes in the window reach SuspendStrikes; an earlier one only blocks or
 // holds its conversation. Reaching BanStrikes by a lenient category suspends
@@ -437,7 +459,11 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 		lenient := setting.LenientCategory(record.Category)
 		repeated := false
 		if lenient && record.ConversationKey != "" {
-			if repeated, err = model.HasViolationInConversation(record.UserId, record.ConversationKey, windowStart); err != nil {
+			conversationKey := record.ConversationKey
+			if record.HeldConversationKey != "" {
+				conversationKey = record.HeldConversationKey
+			}
+			if repeated, err = model.HasViolationInConversation(record.UserId, conversationKey, windowStart); err != nil {
 				return err
 			}
 		}
