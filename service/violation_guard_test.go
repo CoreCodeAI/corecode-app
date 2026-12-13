@@ -229,7 +229,7 @@ func TestViolationStrikePolicy(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {
 			useViolationTestDB(t, dialect)
-			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser, 27: common.RoleCommonUser, 28: common.RoleCommonUser, 29: common.RoleCommonUser, 30: common.RoleCommonUser, 31: common.RoleCommonUser} {
+			for id, role := range map[int]int{1: common.RoleCommonUser, 2: common.RoleCommonUser, 3: common.RoleAdminUser, 4: common.RoleCommonUser, 5: common.RoleCommonUser, 6: common.RoleCommonUser, 7: common.RoleCommonUser, 8: common.RoleCommonUser, 9: common.RoleCommonUser, 10: common.RoleCommonUser, 11: common.RoleCommonUser, 12: common.RoleCommonUser, 13: common.RoleCommonUser, 14: common.RoleCommonUser, 15: common.RoleCommonUser, 16: common.RoleCommonUser, 17: common.RoleCommonUser, 18: common.RoleCommonUser, 19: common.RoleCommonUser, 20: common.RoleRootUser, 21: common.RoleCommonUser, 22: common.RoleCommonUser, 23: common.RoleCommonUser, 24: common.RoleCommonUser, 25: common.RoleCommonUser, 26: common.RoleCommonUser, 27: common.RoleCommonUser, 28: common.RoleCommonUser, 29: common.RoleCommonUser, 30: common.RoleCommonUser, 31: common.RoleCommonUser, 32: common.RoleCommonUser} {
 				require.NoError(t, model.DB.Create(&model.User{Id: id, Username: fmt.Sprintf("violation-user-%d", id), AffCode: fmt.Sprintf("vg%d", id), Password: "unused", Role: role, Status: common.UserStatusEnabled, Group: "default"}).Error)
 			}
 
@@ -764,6 +764,75 @@ func TestViolationStrikePolicy(t *testing.T) {
 				apiErr = checkViolationGuard(t, 14, other)
 				require.NotNil(t, apiErr, "the held request is still stopped when resent unchanged after a restart")
 				assert.Contains(t, apiErr.Error(), "unchanged")
+			})
+
+			t.Run("a lenient refusal long after the last one holds the conversation instead of blocking it", func(t *testing.T) {
+				// User 13 on 2026-12-13: the upstream refused video work in one
+				// Claude Code session as frontier_llm 15 to 36 minutes apart, and
+				// each second refusal blocked the rest of the session.
+				resetViolationGuardState()
+				*operation_setting.GetViolationGuardSetting() = lenient
+				require.Nil(t, checkViolationGuard(t, 32, fresh))
+				refuse := func(request dto.Request) {
+					t.Helper()
+					c, _ := gin.CreateTestContext(httptest.NewRecorder())
+					common.SetContextKey(c, constant.ContextKeyUpstreamRefusal, true)
+					common.SetContextKey(c, constant.ContextKeyUpstreamRefusalCategory, "reasoning_extraction")
+					before := len(violationActions(t, 32))
+					RecordUpstreamRefusal(c, &relaycommon.RelayInfo{UserId: 32, Request: request, ChannelMeta: &relaycommon.ChannelMeta{}})
+					require.Eventually(t, func() bool { return len(violationActions(t, 32)) > before }, 5*time.Second, 10*time.Millisecond)
+					var last model.ViolationRecord
+					require.NoError(t, model.DB.Where("user_id = ?", 32).Order("id desc").First(&last).Error)
+					require.Eventually(t, func() bool {
+						violationGuardState.RLock()
+						defer violationGuardState.RUnlock()
+						return violationGuardState.conversations[32][last.ConversationKey].RefusedAt == last.CreatedAt
+					}, 5*time.Second, 10*time.Millisecond)
+				}
+				// age moves the user's refusals back in time and reloads the guard.
+				age := func(seconds int64) {
+					t.Helper()
+					require.NoError(t, model.DB.Model(&model.ViolationRecord{}).Where("user_id = ?", 32).Update("created_at", gorm.Expr("created_at - ?", seconds)).Error)
+					require.NoError(t, model.DB.Model(&model.UserViolationState{}).Where("user_id = ?", 32).Update("last_strike_at", gorm.Expr("last_strike_at - ?", seconds)).Error)
+					resetViolationGuardState()
+					require.Nil(t, checkViolationGuard(t, 32, fresh))
+				}
+				later := claudeConversation(t, `{"model":"claude","messages":[`+refusedTurn+`,{"role":"assistant","content":"..."},{"role":"user","content":"try again"},{"role":"assistant","content":"..."},{"role":"user","content":"and once more"}]}`)
+				laterKeys := violationConversationKeys(humanMessages(later))
+				laterKey := laterKeys[len(laterKeys)-1]
+				continued := claudeConversation(t, `{"model":"claude","messages":[`+refusedTurn+`,{"role":"assistant","content":"..."},{"role":"user","content":"try again"},{"role":"assistant","content":"..."},{"role":"user","content":"and once more"},{"role":"assistant","content":"..."},{"role":"user","content":"keep going"}]}`)
+				continuedAgain := claudeConversation(t, `{"model":"claude","messages":[`+refusedTurn+`,{"role":"assistant","content":"..."},{"role":"user","content":"try again"},{"role":"assistant","content":"..."},{"role":"user","content":"and once more"},{"role":"assistant","content":"..."},{"role":"user","content":"keep going"},{"role":"assistant","content":"..."},{"role":"user","content":"next step"}]}`)
+
+				refuse(refused)
+				age(15 * 60)
+				refuse(later)
+				// The second refusal merges into the warning and is recorded under
+				// its own message, so the conversation is held, not blocked.
+				assert.Equal(t, []string{"enforce:warn", "enforce:merged"}, violationActions(t, 32))
+				var keys []string
+				require.NoError(t, model.DB.Model(&model.ViolationRecord{}).Where("user_id = ?", 32).Order("id").Pluck("conversation_key", &keys).Error)
+				assert.Equal(t, []string{refusedKey, laterKey}, keys)
+				for _, reloaded := range []bool{false, true} {
+					if reloaded {
+						resetViolationGuardState()
+					}
+					assert.Nil(t, checkViolationGuard(t, 32, resent), "the session continues before the first refused message (reloaded %v)", reloaded)
+					assert.Nil(t, checkViolationGuard(t, 32, continued), "the session continues after the second refused message (reloaded %v)", reloaded)
+					apiErr := checkViolationGuard(t, 32, later)
+					require.NotNil(t, apiErr, "the latest refused request is not resent unchanged (reloaded %v)", reloaded)
+					assert.Equal(t, types.ErrorCodeViolationConversationBlocked, apiErr.GetErrorCode())
+					assert.Contains(t, apiErr.Error(), "unchanged")
+				}
+
+				// A refusal within ten minutes of the last one still blocks the
+				// conversation from that refused message on, and merges.
+				refuse(continued)
+				assert.Equal(t, []string{"enforce:warn", "enforce:merged", "enforce:merged"}, violationActions(t, 32))
+				apiErr := checkViolationGuard(t, 32, continuedAgain)
+				require.NotNil(t, apiErr)
+				assert.Equal(t, types.ErrorCodeViolationConversationBlocked, apiErr.GetErrorCode())
+				assert.NotContains(t, apiErr.Error(), "unchanged")
+				assert.Nil(t, checkViolationGuard(t, 32, resent), "rewinding to before the blocked message still works")
 			})
 
 			t.Run("a repeated lenient refusal merges even when the first one merged into another conversation", func(t *testing.T) {

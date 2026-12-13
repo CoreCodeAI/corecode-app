@@ -43,7 +43,8 @@ type ViolationGuardSetting struct {
 	// LenientCategories lists upstream refusal categories, separated by commas
 	// or whitespace, whose refusals are first only warnings that restrict
 	// nothing; see LenientWarnings. A refusal of these categories only holds
-	// its conversation; the conversation is blocked when it is refused again.
+	// its conversation; the conversation is blocked when it is refused again
+	// within ten minutes.
 	LenientCategories string `json:"lenient_categories"`
 	// LenientWarnings is how many incidents of one lenient category a customer
 	// is only warned about within LenientWarningWindowSeconds; the next
