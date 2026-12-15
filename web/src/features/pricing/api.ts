@@ -16,7 +16,12 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { queryOptions, type QueryClient } from '@tanstack/react-query'
+
 import { api } from '@/lib/api'
+import type { bootstrapAuthentication } from '@/lib/auth-session'
+import { getModuleAccessForGuard } from '@/lib/nav-modules'
+import { requireServerSuccess } from '@/lib/server-error-message'
 
 import type { PricingData } from './types'
 
@@ -28,4 +33,27 @@ import type { PricingData } from './types'
 export async function getPricing(): Promise<PricingData> {
   const res = await api.get('/api/pricing')
   return res.data
+}
+
+export const pricingQueryOptions = queryOptions({
+  queryKey: ['pricing'],
+  queryFn: async () => requireServerSuccess(await getPricing()),
+  staleTime: 5 * 60 * 1000,
+})
+
+// Prices depend on the current user's group. Resolve identity and access
+// before fetching while the locale downloads.
+export async function prefetchPricing(
+  client: QueryClient,
+  bootAuth: ReturnType<typeof bootstrapAuthentication>
+) {
+  const [auth, access] = await Promise.all([
+    bootAuth,
+    getModuleAccessForGuard(client, 'pricing'),
+  ])
+  if (!access.enabled) return
+  const publicVisit = auth.kind === 'anonymous' && !access.requireAuth
+  if (auth.kind === 'authenticated' || publicVisit) {
+    await client.prefetchQuery(pricingQueryOptions)
+  }
 }
