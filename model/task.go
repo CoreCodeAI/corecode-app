@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/json"
+	"errors"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -13,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	commonRelay "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"gorm.io/gorm"
 )
 
 type TaskStatus string
@@ -609,6 +611,36 @@ func (Task *Task) Update() error {
 
 func (t *Task) UpdateQuota() error {
 	return DB.Model(t).Update("quota", t.Quota).Error
+}
+
+// RefundTaskFunding releases the task's charge and credits its funding source
+// in the same transaction. A stale poller cannot spend the same marker twice.
+func RefundTaskFunding(task *Task, subscriptionID int) error {
+	if task.ID <= 0 || task.Quota <= 0 || subscriptionID < 0 {
+		return errors.New("invalid task refund")
+	}
+	if err := common.ValidateWalletQuota(task.Quota); err != nil {
+		return err
+	}
+	err := DB.Transaction(func(tx *gorm.DB) error {
+		result := tx.Model(&Task{}).
+			Where("id = ? AND user_id = ? AND status = ? AND quota = ?", task.ID, task.UserId, task.Status, task.Quota).
+			Update("quota", 0)
+		if result.Error != nil {
+			return result.Error
+		}
+		if result.RowsAffected != 1 {
+			return errors.New("task refund marker changed or missing")
+		}
+		if subscriptionID > 0 {
+			return postConsumeUserSubscriptionDeltaTx(tx, subscriptionID, -int64(task.Quota))
+		}
+		return increaseUserQuotaTx(tx, task.UserId, task.Quota)
+	})
+	if err == nil && subscriptionID == 0 {
+		syncCreditUserQuotaCache(task.UserId, task.Quota, "task refund")
+	}
+	return err
 }
 
 // UpdateWithStatus performs a conditional UPDATE guarded by fromStatus (CAS).

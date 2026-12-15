@@ -305,15 +305,19 @@ func perCallTaskQuota(bc *model.TaskBillingContext) (int, *common.QuotaClamp) {
 
 // RefundTaskQuota 统一的任务失败退款逻辑。
 // 当异步任务失败时，退还资金与令牌额度，并回减用户和渠道用量。
-// 返回资金来源是否已成功退还；失败时保留 quota，供显式重试或人工对账。
+// 只有资金和任务额度标记一并提交后才更新其余用量。提交结果不明时需核对数据库。
 func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool {
 	quota := task.Quota
 	if quota == 0 {
 		return true
 	}
 
-	// 1. 退还资金来源（钱包或订阅）
-	if err := taskAdjustFunding(task, -quota); err != nil {
+	// 1. 退还资金来源（钱包或订阅），同时清除任务额度标记。
+	subscriptionID := 0
+	if taskIsSubscription(task) {
+		subscriptionID = task.PrivateData.SubscriptionId
+	}
+	if err := model.RefundTaskFunding(task, subscriptionID); err != nil {
 		logger.LogWarn(ctx, common.LogText("failed to refund the funding source, task %s: %s", task.TaskID, err.Error()))
 		return false
 	}
@@ -340,12 +344,7 @@ func RefundTaskQuota(ctx context.Context, task *model.Task, reason string) bool 
 		Other:     other,
 	})
 
-	// 5. 资金退款完成后再清除持久化标记。
-	// 回写失败必须显式告警，避免漏掉潜在的重复退款风险。
 	task.Quota = 0
-	if err := task.UpdateQuota(); err != nil {
-		logger.LogError(ctx, common.LogText("refund succeeded but clearing the task quota failed, task %s: %s", task.TaskID, err.Error()))
-	}
 	return true
 }
 
