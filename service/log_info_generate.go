@@ -79,6 +79,9 @@ func AppendRelayLogAdminInfo(ctx *gin.Context, relayInfo *relaycommon.RelayInfo,
 	if waited, ok := ctx.Get(common.KeyRequestBodyQueueMs); ok {
 		other.SetAdmin("request_body_queue_ms", waited)
 	}
+	if timing, ok := ctx.Get(upstreamHTTPKey); ok {
+		other.SetAdmin(upstreamHTTPKey, timing)
+	}
 	if timing := preChannelMilliseconds(ctx); timing != nil {
 		other.SetAdmin("pre_channel_ms", timing)
 	}

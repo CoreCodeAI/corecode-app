@@ -591,7 +591,7 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 	}
 
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
-	resp, err := relayClient.Do(req)
+	resp, err := service.DoUpstreamHTTP(c, &relayClient, req)
 	if err == nil && resp != nil {
 		service.RecordUpstreamSticky(c, resp.Header.Get("X-Sticky-Status"), resp.Header.Get("X-Sticky-Account"))
 	}
