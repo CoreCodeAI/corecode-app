@@ -16,16 +16,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-/**
- * CoreCode fork: step 3 of the onboarding wizard, waiting for the first
- * request. It reads `/api/user/self` every few seconds and turns green when
- * the account's request count rises above what it was when the wizard opened.
- * It stops after ten minutes, and when the wizard closes, which unmounts it.
- *
- * The payload is read directly rather than through `useSelf`: that merges into
- * the auth store, and a store that stops looking like a first run would unmount
- * the overview's wizard host before the customer saw the green state.
- */
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, BookOpen, Check, Copy, Loader2 } from 'lucide-react'
@@ -34,9 +24,12 @@ import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { buildVerifyCommand } from '@/features/keys/lib/client-setup'
+import type { ApiKey } from '@/features/keys/types'
+import { getUserLogs } from '@/features/usage-logs/api'
+import { LOG_TYPE_ENUM } from '@/features/usage-logs/constants'
+import { parseLogOther } from '@/features/usage-logs/lib/format'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useStatus } from '@/hooks/use-status'
-import { getSelf } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { isClaudeCodeClient, type OnboardingClient } from '../lib/onboarding'
@@ -47,8 +40,8 @@ export const ONBOARDING_POLL_TIMEOUT_MS = 10 * 60 * 1000
 
 export function OnboardingWaitStep(props: {
   client: OnboardingClient
-  /** The account's request count when the wizard opened. */
-  baselineRequests: number
+  selected: Pick<ApiKey, 'id' | 'name'>
+  startedAt: number
 }) {
   const { t } = useTranslation()
   const { status } = useStatus()
@@ -68,12 +61,52 @@ export function OnboardingWaitStep(props: {
 
   const [received, setReceived] = useState(false)
   const poll = useQuery({
-    queryKey: ['onboarding', 'request-count', round],
+    queryKey: [
+      'onboarding',
+      'first-request',
+      props.selected.id,
+      props.selected.name,
+      props.startedAt,
+      round,
+    ],
     queryFn: async () => {
-      const user = requireServerSuccess(await getSelf()).data as {
-        request_count?: number
-      }
-      return Number(user?.request_count ?? 0)
+      // The API filters by name. Several keys can have the same name.
+      const logs =
+        requireServerSuccess(
+          await getUserLogs({
+            type: LOG_TYPE_ENUM.CONSUME,
+            token_name: props.selected.name,
+            start_timestamp: props.startedAt,
+          })
+        ).data?.items ?? []
+      return logs.some((log) => {
+        if (
+          !('token_id' in log) ||
+          log.token_id !== props.selected.id ||
+          log.created_at < props.startedAt ||
+          log.type !== LOG_TYPE_ENUM.CONSUME
+        ) {
+          return false
+        }
+        const other = parseLogOther(log.other ?? '')
+        if (
+          other?.violation_fee ||
+          (other?.is_task && 'pre_consumed_quota' in other)
+        ) {
+          return false
+        }
+        const reason = other?.stream_status?.end_reason
+        return (
+          !reason ||
+          ![
+            'timeout',
+            'scanner_error',
+            'panic',
+            'ping_fail',
+            'client_gone',
+          ].includes(reason)
+        )
+      })
     },
     refetchInterval: received || expired ? false : ONBOARDING_POLL_MS,
     // The customer is in a terminal while this tab is in the background.
@@ -83,8 +116,7 @@ export function OnboardingWaitStep(props: {
     retry: false,
     meta: { errorToast: false },
   })
-  const count = poll.data ?? props.baselineRequests
-  const done = received || count > props.baselineRequests
+  const done = received || poll.data === true
   useEffect(() => {
     if (done) setReceived(true)
   }, [done])

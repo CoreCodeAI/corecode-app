@@ -37,7 +37,6 @@ import {
 } from '@/components/ui/dialog'
 import type { ApiKey } from '@/features/keys/types'
 import { cn } from '@/lib/utils'
-import { useAuthStore } from '@/stores/auth-store'
 
 import { ONBOARDING_CLIENTS, type OnboardingClient } from '../lib/onboarding'
 import { OnboardingKeyStep } from './onboarding-key-step'
@@ -59,10 +58,10 @@ export function OnboardingWizard(props: { onClose: () => void }) {
   const [step, setStep] = useState<Step>('client')
   const [client, setClient] = useState<OnboardingClient>('claude-code')
   const [createdKeys, setCreatedKeys] = useState<ApiKey[]>([])
-  // Fixed when the wizard opens, so the first request is the one after it.
-  const [baselineRequests] = useState(() =>
-    Number(useAuthStore.getState().auth.user?.request_count ?? 0)
+  const [selected, setSelected] = useState<Pick<ApiKey, 'id' | 'name'> | null>(
+    null
   )
+  const [startedAt] = useState(() => Math.floor(Date.now() / 1000))
 
   const clientCopy: Record<OnboardingClient, { title: string; hint: string }> =
     {
@@ -152,13 +151,15 @@ export function OnboardingWizard(props: { onClose: () => void }) {
           <OnboardingKeyStep
             client={client}
             createdKeys={createdKeys}
+            onSelected={setSelected}
             onCreated={(key) => setCreatedKeys((keys) => [...keys, key])}
           />
         )}
-        {step === 'wait' && (
+        {step === 'wait' && selected && (
           <OnboardingWaitStep
             client={client}
-            baselineRequests={baselineRequests}
+            selected={selected}
+            startedAt={startedAt}
           />
         )}
 
@@ -170,14 +171,17 @@ export function OnboardingWizard(props: { onClose: () => void }) {
           ) : (
             <Button
               variant='ghost'
-              onClick={() => setStep(STEPS[stepIndex - 1])}
+              onClick={() => {
+                setSelected(null)
+                setStep(STEPS[stepIndex - 1])
+              }}
             >
               <ChevronLeft data-icon='inline-start' />
               {t('Back')}
             </Button>
           )}
           {step === 'key' && (
-            <Button onClick={() => setStep('wait')}>
+            <Button disabled={!selected} onClick={() => setStep('wait')}>
               {t("I've pasted it — next")}
             </Button>
           )}
