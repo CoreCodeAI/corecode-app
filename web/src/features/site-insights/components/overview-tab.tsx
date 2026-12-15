@@ -150,7 +150,12 @@ export function OverviewTab(props: {
     })),
   })
   const earlier = useQueries({
-    queries: EARLIER_VIEWS.map((view) => props.previous(view)),
+    // Each comparison follows its own current result. A slow or failed
+    // source cannot hold up the other views or trigger two cold reads.
+    queries: EARLIER_VIEWS.map((view) => ({
+      ...props.previous(view),
+      enabled: !current[OVERVIEW_VIEWS.indexOf(view)].isPending,
+    })),
   })
   const now = <T,>(view: (typeof OVERVIEW_VIEWS)[number]) =>
     (current[OVERVIEW_VIEWS.indexOf(view)].data ?? undefined) as T | undefined
