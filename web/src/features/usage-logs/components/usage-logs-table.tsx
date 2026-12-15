@@ -185,10 +185,9 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     'logs',
     logCategory,
     viewAccess,
-    page,
-    pagination.pageSize,
+    // The first click writes the implicit page size to the URL.
+    { ...searchParams, page, pageSize: pagination.pageSize },
     columnFilters,
-    { ...searchParams, page: undefined },
     t,
   ]
   const { data, isLoading, isFetching, isError, refetch } = useQuery({

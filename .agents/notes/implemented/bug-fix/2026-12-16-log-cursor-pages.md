@@ -20,4 +20,4 @@ A direct jump without cached context still counts rows. The original count can a
 
 ## Verification
 
-Test equal timestamps, a new arrival between pages, invalid cursors, filters and the last page on three database engines. Verify that the table skips speculative offset requests on deep admin pages.
+Test equal timestamps, a new arrival between pages, invalid cursors, filters and the last page on three database engines. Verify that the table skips speculative offset requests on deep admin pages. Click Next on a URL without a page size and check that the request sends the cursor when navigation writes the default size into the URL.
