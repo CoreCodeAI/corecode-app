@@ -187,7 +187,9 @@ func TestUpstreamAddressesMaskOnlyConfiguredAddresses(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("HTTPS_PROXY", tc.proxyEnv)
+			t.Setenv("https_proxy", tc.proxyEnv)
 			t.Setenv("HTTP_PROXY", "")
+			t.Setenv("http_proxy", "")
 			c, _ := gin.CreateTestContext(httptest.NewRecorder())
 			common.SetContextKey(c, constant.ContextKeyChannelType, tc.channelType)
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, tc.baseURL)
