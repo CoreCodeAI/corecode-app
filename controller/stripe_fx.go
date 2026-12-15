@@ -103,10 +103,13 @@ func stripeHKDPerCNY(ctx context.Context) (decimal.Decimal, error) {
 	hkdPerCNY.Lock()
 	defer hkdPerCNY.Unlock()
 	now := time.Now()
-	if now.Before(hkdPerCNY.nextFetch) && !hkdPerCNY.rate.IsZero() {
-		return hkdPerCNY.rate, nil
+	usable := func() bool {
+		return !hkdPerCNY.rate.IsZero() && time.Since(hkdPerCNY.fetchedAt) <= hkdPerCNYMaxAge
 	}
 	if now.Before(hkdPerCNY.nextFetch) {
+		if usable() {
+			return hkdPerCNY.rate, nil
+		}
 		return decimal.Zero, errNoHKDRate
 	}
 
@@ -117,7 +120,7 @@ func stripeHKDPerCNY(ctx context.Context) (decimal.Decimal, error) {
 		return rate, nil
 	}
 	hkdPerCNY.nextFetch = now.Add(time.Minute)
-	if !hkdPerCNY.rate.IsZero() && now.Sub(hkdPerCNY.fetchedAt) <= hkdPerCNYMaxAge {
+	if usable() {
 		logger.LogWarn(ctx, common.LogText("Stripe FX rate refresh failed, using the rate fetched at %s error=%q", hkdPerCNY.fetchedAt.Format(time.RFC3339), err.Error()))
 		return hkdPerCNY.rate, nil
 	}

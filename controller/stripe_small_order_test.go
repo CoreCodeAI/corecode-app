@@ -101,6 +101,11 @@ func TestStripeHKDPerCNYFallsBackAndCaches(t *testing.T) {
 	hkdPerCNY.nextFetch = time.Time{}
 	_, err = stripeHKDPerCNY(ctx)
 	assert.ErrorIs(t, err, errNoHKDRate)
+	hits = secondaryHits.Load()
+	rate, err = stripeHKDPerCNY(ctx)
+	assert.ErrorIs(t, err, errNoHKDRate, "backoff must not revive an expired rate")
+	assert.True(t, rate.IsZero())
+	assert.Equal(t, hits, secondaryHits.Load(), "backoff still suppresses another fetch")
 }
 
 func TestEpayTypeForSendsSmallStripeOrdersToEpay(t *testing.T) {
