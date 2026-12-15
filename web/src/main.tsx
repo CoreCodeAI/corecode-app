@@ -23,7 +23,6 @@ import ReactDOM from 'react-dom/client'
 
 import { prefetchSetupStatus } from '@/features/setup/api'
 import { bootstrapAuthentication } from '@/lib/auth-session'
-import { installBuildMetadata } from '@/lib/build-metadata'
 import { setSiteTitle } from '@/lib/document-title'
 import { applyFaviconToDom } from '@/lib/dom-utils'
 import { trackFirstNavigation } from '@/lib/first-navigation'
@@ -49,7 +48,6 @@ import './styles/index.css'
 // Ensure VChart theme is initialized before any chart mounts (prevents white default theme flash)
 // VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.
 initializeFrontendCache()
-installBuildMetadata()
 
 const queryClient = createAppQueryClient()
 
@@ -73,7 +71,7 @@ declare module '@tanstack/react-router' {
 // only once the router renders after the locale loads. Start both now so they
 // overlap the locale download; the guard picks up the same requests.
 // preloadCurrentRouteCode below does the same for the route's code.
-void bootstrapAuthentication()
+const bootAuth = bootstrapAuthentication()
 if (!window.location.pathname.startsWith('/setup')) {
   prefetchSetupStatus()
 }
@@ -133,6 +131,13 @@ function matchCurrentRoutes() {
 }
 
 const currentRoutes = matchCurrentRoutes()
+const routeId = currentRoutes?.at(-1)?.id
+
+if (routeId?.startsWith('/pricing/')) {
+  void import('./features/pricing/api')
+    .then((pricing) => pricing.prefetchPricing(queryClient, bootAuth))
+    .catch(() => undefined)
+}
 
 // The router fetches a route's code only once it mounts, and mounting waits
 // for the locale below. Fetch the code of the routes this URL renders now, in
@@ -147,8 +152,7 @@ function preloadCurrentRouteCode() {
 // The parts of the locale beyond boot this page renders from (core-routes.ts).
 // A protected page without a session redirects to sign-in, a boot page. The
 // others load once the browser is idle after the first render.
-const renderLocaleParts =
-  currentRoutes === null ? [] : localePartsFor(currentRoutes.at(-1)?.id)
+const renderLocaleParts = currentRoutes === null ? [] : localePartsFor(routeId)
 
 if (!rootElement.innerHTML) {
   // index.html preloads the locale, and i18next requests it from a zero-delay
@@ -175,6 +179,12 @@ if (!rootElement.innerHTML) {
       )
       const idle =
         window.requestIdleCallback ?? ((run) => window.setTimeout(run, 1))
-      idle(() => void loadLocaleParts(['core', 'rest']))
+      idle(() => {
+        void loadLocaleParts(['core', 'rest'])
+        // Build diagnostics are only read by support tools after the app opens.
+        void import('@/lib/build-metadata')
+          .then(({ installBuildMetadata }) => installBuildMetadata())
+          .catch(() => undefined)
+      })
     })
 }
