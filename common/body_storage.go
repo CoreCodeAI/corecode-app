@@ -330,6 +330,31 @@ func CreateBodyStorage(data []byte) (BodyStorage, error) {
 	return newMemoryStorage(data), nil
 }
 
+// readMemoryBody uses Content-Length only as a sizing hint. Wait for a prefix
+// before reserving space for large uploads. The reader still enforces the
+// actual byte limit, including for compressed and chunked requests.
+func readMemoryBody(reader io.Reader, contentLength, maxBytes int64) ([]byte, error) {
+	limited := io.LimitReader(reader, maxBytes+1)
+	const maxReservation = 32 << 20
+	if contentLength < 64<<10 || contentLength > maxBytes || contentLength > maxReservation {
+		return io.ReadAll(limited)
+	}
+	const prefix = 64 << 10
+	var body bytes.Buffer
+	body.Grow(prefix + bytes.MinRead)
+	if _, err := body.ReadFrom(io.LimitReader(limited, prefix)); err != nil {
+		return nil, err
+	}
+	if body.Len() == prefix {
+		// ReadFrom needs MinRead bytes free even for the final EOF probe.
+		body.Grow(int(contentLength) - prefix + bytes.MinRead)
+		if _, err := body.ReadFrom(limited); err != nil {
+			return nil, err
+		}
+	}
+	return body.Bytes(), nil
+}
+
 // CreateBodyStorageFromReader 从 Reader 创建存储（用于大请求的流式处理）
 func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes int64) (BodyStorage, error) {
 	threshold := GetDiskCacheThresholdBytes()
@@ -353,7 +378,7 @@ func CreateBodyStorageFromReader(reader io.Reader, contentLength int64, maxBytes
 	}
 
 	// 使用内存读取
-	data, err := io.ReadAll(io.LimitReader(reader, maxBytes+1))
+	data, err := readMemoryBody(reader, contentLength, maxBytes)
 	if err != nil {
 		return nil, err
 	}

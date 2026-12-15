@@ -332,3 +332,30 @@ func TestGetRequestBodyRecordsHowTheBodyWasRead(t *testing.T) {
 		})
 	}
 }
+
+func TestMemoryBodyLengthHint(t *testing.T) {
+	previous := GetDiskCacheConfig()
+	t.Cleanup(func() { SetDiskCacheConfig(previous) })
+	SetDiskCacheConfig(DiskCacheConfig{})
+	const limit = 256 << 10
+	payload := bytes.Repeat([]byte("a"), limit)
+	for _, hint := range []int64{-1, 0, 64 << 10, 200 << 10, limit, limit + 1} {
+		body, err := CreateBodyStorageFromReader(bytes.NewReader(payload), hint, limit)
+		require.NoError(t, err)
+		data, err := body.Bytes()
+		require.NoError(t, err)
+		assert.Equal(t, payload, data)
+		require.NoError(t, body.Close())
+		_, err = CreateBodyStorageFromReader(io.MultiReader(bytes.NewReader(payload), strings.NewReader("x")), hint, limit)
+		assert.ErrorIs(t, err, ErrRequestBodyTooLarge)
+	}
+	short, err := readMemoryBody(strings.NewReader("short"), 32<<20, 32<<20)
+	require.NoError(t, err)
+	assert.Equal(t, "short", string(short))
+	assert.Less(t, cap(short), 1<<20)
+	for _, size := range []int{1, 64 << 10, limit} {
+		truncated := io.MultiReader(bytes.NewReader(payload[:size]), iotest.ErrReader(io.ErrUnexpectedEOF))
+		_, err := CreateBodyStorageFromReader(truncated, limit, limit)
+		assert.ErrorIs(t, err, io.ErrUnexpectedEOF)
+	}
+}
