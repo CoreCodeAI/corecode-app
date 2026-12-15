@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -205,8 +206,10 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 				nullTasks = append(nullTasks, task)
 				continue
 			}
-			taskM[upstreamID] = task
-			taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], upstreamID)
+			// 不同渠道或提交账号可能返回同一个上游任务号。分批前用本地行号区分任务。
+			key := strconv.FormatInt(task.ID, 10)
+			taskM[key] = task
+			taskChannelM[task.ChannelId] = append(taskChannelM[task.ChannelId], key)
 		}
 		if len(nullTaskIds) > 0 {
 			summary.NullTasksFailed += len(nullTaskIds)
@@ -234,7 +237,7 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 	return summary
 }
 
-// DispatchPlatformUpdate 按平台分发轮询更新
+// DispatchPlatformUpdate 按平台分发轮询更新。taskChannelM 中的键只用于查找 taskM 中的任务。
 func DispatchPlatformUpdate(ctx context.Context, platform constant.TaskPlatform, taskChannelM map[int][]string, taskM map[string]*model.Task) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -304,8 +307,8 @@ func updateBatchTasks(ctx context.Context, adaptor BatchTaskPollingAdaptor, chan
 		baseURL = constant.GetChannelBaseURL(ch.Type)
 	}
 	tasks := make([]*model.Task, 0, len(taskIds))
-	for _, upstreamID := range taskIds {
-		if task := taskM[upstreamID]; task != nil {
+	for _, key := range taskIds {
+		if task := taskM[key]; task != nil {
 			tasks = append(tasks, task)
 		}
 	}

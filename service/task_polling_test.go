@@ -1227,3 +1227,34 @@ func TestTaskReportsOnceAtTheFinalState(t *testing.T) {
 	sweepTimedOutTasks(context.Background())
 	assert.Equal(t, []string{"report_once:SUCCESS", "fails:FAILURE", "times_out:FAILURE"}, reported)
 }
+
+func TestRunTaskPollingOnceSeparatesReusedUpstreamIDs(t *testing.T) {
+	previousLimit := constant.TaskQueryLimit
+	constant.TaskQueryLimit = 100
+	t.Cleanup(func() { constant.TaskQueryLimit = previousLimit })
+	truncate(t)
+	seedTaskPollingChannel(t, 910, true)
+	seedTaskPollingChannel(t, 911, true)
+	first := seedPollingTask(t, 910, "local-a", "remote-1")
+	second := seedPollingTask(t, 911, "local-b", "remote-1")
+	third := seedPollingTask(t, 911, "local-c", "remote-1")
+	third.PrivateData.CredentialAccount = "other-account"
+	require.NoError(t, third.Update())
+	adaptor := &batchPollingAdaptor{results: map[string]*BatchTaskResult{
+		"remote-1": {TaskInfo: relaycommon.TaskInfo{TaskID: "remote-1", Status: model.TaskStatusSuccess}},
+	}}
+	previous, timeout := GetTaskAdaptorFunc, constant.TaskTimeoutMinutes
+	GetTaskAdaptorFunc = func(constant.TaskPlatform) TaskPollingAdaptor { return adaptor }
+	constant.TaskTimeoutMinutes = 0
+	t.Cleanup(func() { GetTaskAdaptorFunc, constant.TaskTimeoutMinutes = previous, timeout })
+
+	RunTaskPollingOnce(context.Background(), nil)
+	assert.Equal(t, 3, adaptor.batchCalls)
+	for _, original := range []*model.Task{first, second, third} {
+		var stored model.Task
+		require.NoError(t, model.DB.First(&stored, original.ID).Error)
+		assert.EqualValues(t, model.TaskStatusSuccess, stored.Status, original.TaskID)
+		assert.Equal(t, original.ChannelId, stored.ChannelId)
+		assert.Equal(t, original.PrivateData.CredentialAccount, stored.PrivateData.CredentialAccount)
+	}
+}
