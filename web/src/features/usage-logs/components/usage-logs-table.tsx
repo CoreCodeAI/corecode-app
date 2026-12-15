@@ -52,7 +52,7 @@ import { useColumnsByCategory } from '../lib/columns'
 import { parseLogOther } from '../lib/format'
 import { selectedLogTypes } from '../lib/log-type-columns'
 import { fetchLogsByCategory } from '../lib/utils'
-import type { LogCategory } from '../types'
+import type { GetLogsResponse, LogCategory } from '../types'
 import { CommonLogsFilterBar } from './common-logs-filter-bar'
 import { TaskLogsFilterBar } from './task-logs-filter-bar'
 import { UsageLogsMobileList } from './usage-logs-mobile-card'
@@ -181,19 +181,27 @@ export function UsageLogsTable({ logCategory }: UsageLogsTableProps) {
     ],
   })
 
+  const pageKey = (page: number) => [
+    'logs',
+    logCategory,
+    viewAccess,
+    page,
+    pagination.pageSize,
+    columnFilters,
+    { ...searchParams, page: undefined },
+    t,
+  ]
   const { data, isLoading, isFetching, isError, refetch } = useQuery({
-    queryKey: [
-      'logs',
-      logCategory,
-      viewAccess,
-      pagination.pageIndex + 1,
-      pagination.pageSize,
-      columnFilters,
-      searchParams,
-      t,
-    ],
-    queryFn: async () => {
+    queryKey: pageKey(pagination.pageIndex + 1),
+    queryFn: async ({ client }) => {
+      const previousPage =
+        isAdmin && logCategory === 'common' && pagination.pageIndex > 0
+          ? client.getQueryData<GetLogsResponse['data']>(
+              pageKey(pagination.pageIndex)
+            )
+          : undefined
       const result = await fetchLogsByCategory({
+        previousPage,
         logCategory,
         isAdmin,
         page: pagination.pageIndex + 1,

@@ -522,6 +522,7 @@ export interface TaskArtifactsResponse {
 // ============================================================================
 
 export interface GetLogsParams {
+  before?: string
   p?: number
   page_size?: number
   type?: number
@@ -541,6 +542,7 @@ export interface GetLogsResponse {
   success: boolean
   message?: string
   data?: {
+    next_cursor?: string
     items: UsageLog[] | MidjourneyLog[] | TaskLog[]
     total: number
     page: number
@@ -602,6 +604,7 @@ export interface GetTaskLogsParams {
  * Configuration for fetching logs by category
  */
 export interface FetchLogsConfig {
+  previousPage?: GetLogsResponse['data']
   logCategory: LogCategory
   isAdmin: boolean
   page: number

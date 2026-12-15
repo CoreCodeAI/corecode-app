@@ -1,8 +1,10 @@
 package controller
 
 import (
+	"fmt"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/i18n"
@@ -57,7 +59,26 @@ func limitLogTimeRange(startTimestamp int64, endTimestamp int64) (int64, error) 
 
 func GetAllLogs(c *gin.Context) {
 	pageInfo := common.GetPageQuery(c)
-	logs, total, err := model.GetAllLogs(logFilterFromQuery(c, true), pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+	filter := logFilterFromQuery(c, true)
+	var logs []*model.Log
+	var total int64
+	var more bool
+	var err error
+	canSeek := !common.UsingLogDatabase(common.DatabaseTypeClickHouse)
+	if cursor := c.Query("before"); cursor != "" && canSeek {
+		timestamp, key, _ := strings.Cut(cursor, ":")
+		createdAt, timeErr := strconv.ParseInt(timestamp, 10, 64)
+		id, idErr := strconv.Atoi(key)
+		if timeErr != nil || idErr != nil || id <= 0 || pageInfo.PageSize <= 0 {
+			common.ApiErrorT(c, "Invalid parameters")
+			return
+		}
+		logs, more, err = model.GetAllLogsBefore(filter, createdAt, id, pageInfo.PageSize)
+		total = -1 // Cursor clients keep the total from the numbered page.
+	} else {
+		logs, total, err = model.GetAllLogs(filter, pageInfo.GetStartIdx(), pageInfo.GetPageSize())
+		more = int64(pageInfo.GetEndIdx()) < total
+	}
 	if err != nil {
 		common.ApiError(c, err)
 		return
@@ -69,6 +90,14 @@ func GetAllLogs(c *gin.Context) {
 	}
 	pageInfo.SetTotal(int(total))
 	pageInfo.SetItems(logs)
+	if canSeek && more && len(logs) > 0 {
+		last := logs[len(logs)-1]
+		common.ApiSuccess(c, struct {
+			*common.PageInfo
+			NextCursor string `json:"next_cursor"`
+		}{pageInfo, fmt.Sprintf("%d:%d", last.CreatedAt, last.Id)})
+		return
+	}
 	common.ApiSuccess(c, pageInfo)
 	return
 }
