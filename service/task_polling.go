@@ -151,6 +151,7 @@ func sweepTimedOutTasks(ctx context.Context) {
 // TaskPollSummary is the result recorded on an async_task_poll system task row,
 // summarizing one polling pass.
 type TaskPollSummary struct {
+	model.TaskPollCursor
 	UnfinishedTasks  int `json:"unfinished_tasks"`
 	PlatformsScanned int `json:"platforms_scanned"`
 	NullTasksFailed  int `json:"null_tasks_failed"`
@@ -161,10 +162,10 @@ type TaskPollSummary struct {
 // when the lease is lost) and, when report is non-nil, reports progress as
 // (processedPlatforms, totalPlatforms). It returns immediately if the task
 // adaptor factory has not been wired yet, to avoid a nil call during startup.
-func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) TaskPollSummary {
+func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) (TaskPollSummary, error) {
 	summary := TaskPollSummary{}
 	if GetTaskAdaptorFunc == nil {
-		return summary
+		return summary, nil
 	}
 	if ctx == nil {
 		ctx = context.Background()
@@ -172,7 +173,11 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 
 	common.SysLog(common.LogText("task progress polling started"))
 	sweepTimedOutTasks(ctx)
-	allTasks := model.GetAllUnFinishSyncTasks(constant.TaskQueryLimit)
+	allTasks, cursor, err := model.GetUnfinishedTaskPage(ctx, constant.TaskQueryLimit)
+	if err != nil {
+		return summary, err
+	}
+	summary.TaskPollCursor = cursor
 	summary.UnfinishedTasks = len(allTasks)
 	platformTask := make(map[constant.TaskPlatform][]*model.Task)
 	for _, t := range allTasks {
@@ -231,7 +236,7 @@ func RunTaskPollingOnce(ctx context.Context, report func(processed, total int)) 
 		report(totalPlatforms, totalPlatforms)
 	}
 	common.SysLog(common.LogText("task progress polling finished"))
-	return summary
+	return summary, ctx.Err()
 }
 
 // DispatchPlatformUpdate 按平台分发轮询更新

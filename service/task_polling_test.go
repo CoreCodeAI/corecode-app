@@ -740,7 +740,8 @@ func TestRunTaskPollingOnceDoesNotRefundHistoricalFailedTask(t *testing.T) {
 	}
 	t.Cleanup(func() { GetTaskAdaptorFunc = previousFactory })
 
-	summary := RunTaskPollingOnce(context.Background(), nil)
+	summary, err := RunTaskPollingOnce(context.Background(), nil)
+	require.NoError(t, err)
 
 	assert.Zero(t, summary.UnfinishedTasks)
 	assert.Equal(t, initialQuota, getUserQuota(t, userID))
@@ -773,7 +774,9 @@ func TestRunTaskPollingOnceContinuesAtFullProgress(t *testing.T) {
 					GetTaskAdaptorFunc = func(constant.TaskPlatform) TaskPollingAdaptor { return adaptor }
 					t.Cleanup(func() { GetTaskAdaptorFunc = previousFactory })
 
-					assert.Equal(t, 1, RunTaskPollingOnce(context.Background(), nil).UnfinishedTasks)
+					summary, err := RunTaskPollingOnce(context.Background(), nil)
+					require.NoError(t, err)
+					assert.Equal(t, 1, summary.UnfinishedTasks)
 					var persisted model.Task
 					require.NoError(t, model.DB.First(&persisted, task.ID).Error)
 					assert.EqualValues(t, model.TaskStatusInProgress, persisted.Status)
@@ -787,7 +790,9 @@ func TestRunTaskPollingOnceContinuesAtFullProgress(t *testing.T) {
 					if terminal == model.TaskStatusFailure {
 						adaptor.parse.Reason = "upstream finalization failed"
 					}
-					assert.Equal(t, 1, RunTaskPollingOnce(context.Background(), nil).UnfinishedTasks)
+					summary, err = RunTaskPollingOnce(context.Background(), nil)
+					require.NoError(t, err)
+					assert.Equal(t, 1, summary.UnfinishedTasks)
 					require.NoError(t, model.DB.First(&persisted, task.ID).Error)
 					assert.EqualValues(t, terminal, persisted.Status)
 					assert.NotZero(t, persisted.FinishTime)
@@ -802,7 +807,9 @@ func TestRunTaskPollingOnceContinuesAtFullProgress(t *testing.T) {
 					}
 					quota, logs := getUserQuota(t, userID), countLogs(t)
 					assert.False(t, model.HasUnfinishedSyncTasks())
-					assert.Zero(t, RunTaskPollingOnce(context.Background(), nil).UnfinishedTasks)
+					summary, err = RunTaskPollingOnce(context.Background(), nil)
+					require.NoError(t, err)
+					assert.Zero(t, summary.UnfinishedTasks)
 					assert.Equal(t, quota, getUserQuota(t, userID))
 					assert.Equal(t, logs, countLogs(t), "terminal tasks must not be settled or refunded again")
 				})
