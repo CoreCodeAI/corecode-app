@@ -421,6 +421,11 @@ func migrateDB() error {
 	if err != nil {
 		return err
 	}
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		if err := ensureOpenTaskIndexes(DB); err != nil {
+			return err
+		}
+	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}
@@ -443,6 +448,30 @@ func migrateDB() error {
 	} else {
 		if err := DB.AutoMigrate(&SubscriptionPlan{}); err != nil {
 			return err
+		}
+	}
+	return nil
+}
+
+// PostgreSQL can skip completed tasks in both polling orders. Build outside
+// a transaction so the serving instance can keep writing during an upgrade.
+func ensureOpenTaskIndexes(db *gorm.DB) error {
+	for _, column := range []string{"id", "submit_time"} {
+		name := "idx_tasks_open_" + column
+		ddl := fmt.Sprintf(`CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON tasks (%s)
+            WHERE status NOT IN ('%s', '%s')`, name, column, TaskStatusFailure, TaskStatusSuccess)
+		if err := db.Exec(ddl).Error; err != nil {
+			return fmt.Errorf("create %s: %w", name, err)
+		}
+		// IF NOT EXISTS also skips a failed concurrent build. Surface it so
+		// the operator can inspect and rebuild the index before retrying.
+		var valid bool
+		if err := db.Raw(`SELECT indisvalid FROM pg_index
+            WHERE indrelid = 'tasks'::regclass AND indexrelid = to_regclass(?)`, name).Scan(&valid).Error; err != nil {
+			return err
+		}
+		if !valid {
+			return fmt.Errorf("invalid task index %s: inspect and rebuild it before retrying", name)
 		}
 	}
 	return nil
