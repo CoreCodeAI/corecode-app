@@ -73,6 +73,24 @@ func TestTaskSubmissionWithoutAnyChannelStillSaysSo(t *testing.T) {
 	assert.Equal(t, "get_channel_failed", taskErr.Code)
 }
 
+func TestTaskSubmissionStopsAtRequestAttemptLimit(t *testing.T) {
+	previous, limit := common.RetryTimes, common.RelayMaxAttempts
+	common.RetryTimes, common.RelayMaxAttempts = 4, 2
+	t.Cleanup(func() { common.RetryTimes, common.RelayMaxAttempts = previous, limit })
+	events := []string{}
+	setupTaskSubmissionDatabase(t, false, &events)
+	info := taskSubmissionRelayInfo(&taskSubmissionTestBilling{events: &events})
+	c := taskSubmissionTestContext()
+	attempts := 0
+	_, taskErr := executeTaskSubmissionWith(c, info, func(_ *gin.Context, _ *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *dto.TaskError) {
+		attempts++
+		return nil, service.TaskErrorWrapper(errors.New("upstream unavailable"), "upstream", http.StatusServiceUnavailable)
+	})
+	require.NotNil(t, taskErr)
+	assert.Equal(t, 2, attempts)
+	assert.Equal(t, "upstream", taskErr.Code)
+}
+
 func TestSubmissionErrorExplainsAnUpstreamOutage(t *testing.T) {
 	require.NoError(t, i18n.Init())
 	respond := func(taskErr *dto.TaskError) (int, dto.TaskError) {
