@@ -17,7 +17,6 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Check, Moon, Sun } from 'lucide-react'
-import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -32,14 +31,7 @@ import { cn } from '@/lib/utils'
 
 export function ThemeSwitch() {
   const { t } = useTranslation()
-  const { theme, resolvedTheme, setTheme } = useTheme()
-
-  /* Match the browser chrome to the canvas (corecode-brand.css). */
-  useEffect(() => {
-    const themeColor = resolvedTheme === 'dark' ? '#262624' : '#faf9f5'
-    const metaThemeColor = document.querySelector("meta[name='theme-color']")
-    if (metaThemeColor) metaThemeColor.setAttribute('content', themeColor)
-  }, [resolvedTheme])
+  const { theme, setTheme } = useTheme()
 
   return (
     <DropdownMenu modal={false}>

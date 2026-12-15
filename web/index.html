@@ -19,6 +19,16 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 
     <meta name="theme-color" content="#faf9f5" />
+    <style>
+      html.light {
+        background: #faf9f5;
+        color-scheme: light;
+      }
+      html.dark {
+        background: #262624;
+        color-scheme: dark;
+      }
+    </style>
     <!-- Resolve the theme before first paint so the page never flashes light
          and one-shot detectors (e.g. Dark Reader) see the real theme.
          Keep in sync with ThemeProvider and THEME_STORAGE_KEYS.mode. -->
@@ -34,6 +44,8 @@
             : 'light'
         }
         document.documentElement.classList.add(theme)
+        var color = document.querySelector('meta[name="theme-color"]')
+        if (color && theme === 'dark') color.content = '#262624'
       })()
     </script>
     <!-- Send the page load's first API requests while the bundle downloads,

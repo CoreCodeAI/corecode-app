@@ -45,11 +45,17 @@ function mockSystemDarkMode(dark: boolean) {
   )
 }
 
+const color = document.createElement('meta')
+color.name = 'theme-color'
+
 beforeEach(() => {
+  color.content = '#faf9f5'
+  document.head.appendChild(color)
   localStorage.clear()
 })
 
 afterEach(() => {
+  color.remove()
   vi.restoreAllMocks()
   localStorage.clear()
   document.documentElement.classList.remove('light', 'dark')
@@ -63,6 +69,7 @@ describe('index.html theme boot script', () => {
     runBootScript()
 
     expect(document.documentElement).toHaveClass('dark')
+    expect(color.content).toBe('#262624')
     expect(document.documentElement).not.toHaveClass('light')
   })
 
@@ -73,6 +80,7 @@ describe('index.html theme boot script', () => {
     runBootScript()
 
     expect(document.documentElement).toHaveClass('light')
+    expect(color.content).toBe('#faf9f5')
     expect(document.documentElement).not.toHaveClass('dark')
   })
 
@@ -82,6 +90,7 @@ describe('index.html theme boot script', () => {
     runBootScript()
 
     expect(document.documentElement).toHaveClass('dark')
+    expect(color.content).toBe('#262624')
   })
 
   it('follows the system light mode when the saved value is invalid', () => {
@@ -91,5 +100,6 @@ describe('index.html theme boot script', () => {
     runBootScript()
 
     expect(document.documentElement).toHaveClass('light')
+    expect(color.content).toBe('#faf9f5')
   })
 })
