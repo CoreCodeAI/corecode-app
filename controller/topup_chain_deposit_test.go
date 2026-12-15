@@ -18,6 +18,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/model"
@@ -965,6 +966,11 @@ func chainDepositStagesOf(t *testing.T, user *model.User) []map[string]any {
 }
 
 func TestChainDepositActivityFollowsATransferToItsCredit(t *testing.T) {
+	// A previous run may have spent the activity pass for this two-second window.
+	previous := chainDepositActivityPassLast
+	chainDepositActivityPassLast = time.Time{}
+	t.Cleanup(func() { chainDepositActivityPassLast = previous })
+
 	stub, _, db := setupChainDeposit(t)
 	user := chainDepositTestUser(t, db, "chain_activity", common.RoleAdminUser)
 	first := "0x" + strings.Repeat("ab", 32)
