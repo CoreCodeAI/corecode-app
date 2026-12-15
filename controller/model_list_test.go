@@ -262,6 +262,8 @@ func TestModelSquareGroupVisibility(t *testing.T) {
 }
 
 func TestModelSquareOrderFollowsSavedSetting(t *testing.T) {
+	// GetPricing also reads the display quote. Keep this ordering test off the live FX feeds.
+	setHKDPerCNYForTest(t, "1.1")
 	originalGroups := setting.UserUsableGroups2JSONString()
 	originalOrder := *operation_setting.GetModelSquareSetting()
 	originalDataExport := common.DataExportEnabled
