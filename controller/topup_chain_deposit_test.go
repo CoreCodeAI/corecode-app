@@ -544,6 +544,46 @@ func chainDepositItemFor(userId int, network string, token string, decimals int,
 	return &chainDepositTotalItem{UserID: userId, Network: network, Token: token, Decimals: decimals, Received: received}
 }
 
+func TestChainDepositPageKeepsUnrelatedCreditsMoving(t *testing.T) {
+	stub, feishu, db := setupChainDeposit(t)
+	blocked := chainDepositTestUser(t, db, "blocked", common.RoleCommonUser)
+	other := chainDepositTestUser(t, db, "other", common.RoleCommonUser)
+	stub.setItems(
+		chainTotal(1, blocked.Id, "arbitrum", "USDC", 6, "3000000"),
+		chainTotal(2, blocked.Id, "arbitrum", "USDC", 6, "12000000"),
+		chainTotal(3, other.Id, "arbitrum", "USDC", 6, "2000000"),
+		chainAlert(4, "warning", "check balance"),
+	)
+	// Only the first order fails. Skipping straight to the second total
+	// would aggregate two deposits and change the bonus tier.
+	require.NoError(t, db.Callback().Create().Before("gorm:create").Register("test:block_first", func(tx *gorm.DB) {
+		order, ok := tx.Statement.Dest.(*model.TopUp)
+		if ok && order.UserId == blocked.Id && order.Amount == 3 {
+			tx.AddError(errors.New("credit unavailable"))
+		}
+	}))
+	for range 2 {
+		require.ErrorContains(t, RunChainDepositPass(context.Background()), "feed seq 1")
+		cursor, err := model.GetChainDepositCursor()
+		require.NoError(t, err)
+		assert.Zero(t, cursor)
+		assert.Empty(t, chainDepositTopUps(t, db, blocked.Id))
+		assert.Equal(t, 2*500000, chainDepositQuota(t, db, other.Id))
+		assert.Equal(t, 1, feishu.count("链上充值到账"))
+		assert.Zero(t, feishu.count("check balance"))
+	}
+	require.NoError(t, db.Callback().Create().Remove("test:block_first"))
+	require.NoError(t, RunChainDepositPass(context.Background()))
+	assert.Len(t, chainDepositTopUps(t, db, blocked.Id), 2)
+	assert.Zero(t, chainDepositBonusOf(t, db, blocked.Id))
+	assert.Len(t, chainDepositTopUps(t, db, other.Id), 1)
+	assert.Equal(t, 3, feishu.count("链上充值到账"))
+	assert.Equal(t, 1, feishu.count("check balance"))
+	cursor, err := model.GetChainDepositCursor()
+	require.NoError(t, err)
+	assert.EqualValues(t, 4, cursor)
+}
+
 func TestChainDepositConcurrentPassesCreditOnce(t *testing.T) {
 	stub, feishu, db := setupChainDeposit(t)
 	user := chainDepositTestUser(t, db, "chain_race", common.RoleCommonUser)
