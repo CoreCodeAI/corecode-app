@@ -655,7 +655,7 @@ export function GroupConsumptionPanel(props: {
     )
   }
   const usageHelp = t(
-    'Each group the requests were billed in, customers only. Consumption is after the group’s ratio; at list price divides it by today’s ratio, so a group sold cheaper shows how much use it carried. Change is in percentage points of share against the previous period. Requests logged before groups were recorded show as not recorded.'
+    'Customer usage by billing group. List price uses the ratio recorded at billing. Missing rates are estimated using the current ratio. Change shows the difference in share from the previous period in percentage points. Older requests without a group appear as unrecorded.'
   )
   const help = margins
     ? joinSentences(

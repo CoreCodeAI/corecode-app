@@ -713,7 +713,7 @@ export type VendorUpstreamCost = {
  * Customers' use in one billing group (root and staff left out), by consumption
  * desc. group "" means not recorded. tokens: used plus cache read and write.
  * consumption_usd: quota dollars after the group's ratio; list_usd the same
- * over today's ratio (0 with no ratio); ratio: today's group ratio (0 with
+ * at the billed ratio, estimated at today's ratio when missing. ratio: today's group ratio (0 with
  * none). share: 0..1 of consumption. revenue_estimate: recognized revenue
  * times share, in the payment currency (yuan).
  */

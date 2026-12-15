@@ -8732,7 +8732,7 @@
     "Credit awarded for daily check-ins in the range.": "區間內每日簽到獎勵的額度。",
     "Daily revenue paid": "每日已付收入",
     "Each $1 of account cost carries {{amount}} of new-api charge.": "每 $1 帳號成本承載 {{amount}} 的 new-api 扣費。",
-    "Each group the requests were billed in, customers only. Consumption is after the group’s ratio; at list price divides it by today’s ratio, so a group sold cheaper shows how much use it carried. Change is in percentage points of share against the previous period. Requests logged before groups were recorded show as not recorded.": "請求計費所在的每個分組，僅客戶。消耗是乘以分組倍率後的值；按原價是除以目前倍率，用來看低價分組承載了多少用量。變化為份額相對上一週期的百分點。分組記錄之前的請求顯示為未記錄。",
+    "Customer usage by billing group. List price uses the ratio recorded at billing. Missing rates are estimated using the current ratio. Change shows the difference in share from the previous period in percentage points. Older requests without a group appear as unrecorded.": "按計費分組統計客戶用量。原價按計費時記錄的倍率折算，缺少記錄時用目前倍率估算。變化表示份額比上一週期增減了多少個百分點。早期缺少分組的請求顯示為未記錄。",
     "Earned {{revenue}} against {{cost}} of accounts and upstream bills: gross margin {{margin}} ({{rate}}).": "已確認收入 {{revenue}}，對應帳號和上游帳單 {{cost}}：毛利 {{margin}}（{{rate}}）。",
     "Earned ÷ account cost": "已確認收入 ÷ 帳號成本",
     "Ended": "已結束",

@@ -3,6 +3,7 @@ package model
 import (
 	"errors"
 	"fmt"
+	"math"
 	"sync"
 	"time"
 
@@ -23,11 +24,16 @@ type QuotaData struct {
 	NodeName  string `json:"node_name" gorm:"index;size:64;default:''"`
 	// TokenUsed is uncached input plus output. Cache reads and writes are
 	// counted only in their own columns, so the three add up to every token.
-	TokenUsed           int   `json:"token_used" gorm:"default:0"`
-	Count               int   `json:"count" gorm:"default:0"`
-	Quota               int   `json:"quota" gorm:"default:0"`
-	CacheReadTokens     int64 `json:"cache_read_tokens" gorm:"default:0"`
-	CacheCreationTokens int64 `json:"cache_creation_tokens" gorm:"default:0"`
+	TokenUsed int `json:"token_used" gorm:"default:0"`
+	Count     int `json:"count" gorm:"default:0"`
+	Quota     int `json:"quota" gorm:"default:0"`
+	// RatedQuota is the part of Quota with a recorded positive ratio.
+	// ListQuota sums each such charge divided by its own ratio, so a
+	// rate change within an hour does not reprice earlier requests.
+	RatedQuota          int64   `json:"-" gorm:"default:0"`
+	ListQuota           float64 `json:"-" gorm:"default:0"`
+	CacheReadTokens     int64   `json:"cache_read_tokens" gorm:"default:0"`
+	CacheCreationTokens int64   `json:"cache_creation_tokens" gorm:"default:0"`
 }
 
 type QuotaDataLogParams struct {
@@ -45,7 +51,8 @@ type QuotaDataLogParams struct {
 	NodeName            string
 	// Refund takes Quota back off the hour and adds no request: the request
 	// was counted when it was charged.
-	Refund bool
+	Refund     bool
+	GroupRatio float64
 }
 
 func UpdateQuotaData() {
@@ -79,6 +86,8 @@ func logQuotaDataCache(quotaData *QuotaData) {
 	if ok {
 		cachedQuotaData.Count += count
 		cachedQuotaData.Quota += quota
+		cachedQuotaData.RatedQuota += quotaData.RatedQuota
+		cachedQuotaData.ListQuota += quotaData.ListQuota
 		cachedQuotaData.TokenUsed += tokenUsed
 		cachedQuotaData.CacheReadTokens += quotaData.CacheReadTokens
 		cachedQuotaData.CacheCreationTokens += quotaData.CacheCreationTokens
@@ -108,6 +117,14 @@ func LogQuotaData(params QuotaDataLogParams) {
 		TokenUsed:           params.TokenUsed,
 		CacheReadTokens:     max(0, params.CacheReadTokens),
 		CacheCreationTokens: max(0, params.CacheCreationTokens),
+	}
+
+	if params.GroupRatio > 0 && !math.IsInf(params.GroupRatio, 0) {
+		list := float64(quota) / params.GroupRatio
+		if !math.IsInf(list, 0) {
+			quotaData.RatedQuota = int64(quota)
+			quotaData.ListQuota = list
+		}
 	}
 
 	CacheQuotaDataLock.Lock()
@@ -183,6 +200,8 @@ func increaseQuotaData(quotaData *QuotaData) error {
 		Updates(map[string]any{
 			"count":                 gorm.Expr("count + ?", quotaData.Count),
 			"quota":                 gorm.Expr("quota + ?", quotaData.Quota),
+			"rated_quota":           gorm.Expr("rated_quota + ?", quotaData.RatedQuota),
+			"list_quota":            gorm.Expr("list_quota + ?", quotaData.ListQuota),
 			"token_used":            gorm.Expr("token_used + ?", quotaData.TokenUsed),
 			"cache_read_tokens":     gorm.Expr("cache_read_tokens + ?", quotaData.CacheReadTokens),
 			"cache_creation_tokens": gorm.Expr("cache_creation_tokens + ?", quotaData.CacheCreationTokens),

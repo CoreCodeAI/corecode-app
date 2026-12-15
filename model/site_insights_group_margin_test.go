@@ -234,3 +234,44 @@ func TestGroupAllocationsKeepAnIdlePoolAndAnUnnamedBillOffTheWrongRows(t *testin
 		}
 	}
 }
+
+func TestAllocationKeepsBilledRatiosAcrossFlushes(t *testing.T) {
+	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
+		t.Run(dialect, func(t *testing.T) {
+			useInsightsTestDB(t, dialect)
+			resetQuotaDataCache()
+			t.Cleanup(resetQuotaDataCache)
+			previous := ratio_setting.GroupRatio2JSONString()
+			t.Cleanup(func() { require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(previous)) })
+			amount := int(common.QuotaPerUnit)
+			usage := QuotaDataLogParams{UserID: 2, UseGroup: "A", CreatedAt: 3601, Quota: amount, GroupRatio: 2}
+			LogQuotaData(usage)
+			usage.GroupRatio = 4
+			LogQuotaData(usage)
+			SaveQuotaDataCache()
+			usage.Refund = true
+			LogQuotaData(usage)
+			SaveQuotaDataCache()
+			r := InsightsRange{Start: 3600, End: 7200}
+			check := func(want float64) {
+				t.Helper()
+				rows, err := readAllocationUsage(r, nil)
+				require.NoError(t, err)
+				require.Len(t, rows, 1)
+				assert.InDelta(t, want, rows[0].weight/common.QuotaPerUnit, 0.0001)
+				groups, err := readGroupConsumption(r, nil, 0)
+				require.NoError(t, err)
+				require.Len(t, groups, 1)
+				assert.InDelta(t, want, groups[0].ListUSD, 0.0001)
+			}
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"A":8}`))
+			check(0.5)
+			usage.GroupRatio, usage.Refund = 0, false
+			LogQuotaData(usage)
+			SaveQuotaDataCache()
+			check(0.625)
+			require.NoError(t, ratio_setting.UpdateGroupRatioByJSONString(`{"A":1}`))
+			check(1.5)
+		})
+	}
+}
