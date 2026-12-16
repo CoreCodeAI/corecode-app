@@ -1526,7 +1526,7 @@ func UpdateUserLastLoginAt(id int) {
 }
 
 func UpdateUserUsedQuotaAndRequestCount(id int, quota int) {
-	if common.BatchUpdateEnabled {
+	if common.BatchUsageEnabled() {
 		addNewRecord(BatchUpdateTypeUsedQuota, id, quota)
 		addNewRecord(BatchUpdateTypeRequestCount, id, 1)
 		return
@@ -1536,7 +1536,7 @@ func UpdateUserUsedQuotaAndRequestCount(id int, quota int) {
 
 // UpdateUserUsedQuota adjusts accumulated usage without changing request count.
 func UpdateUserUsedQuota(id int, quota int) {
-	if common.BatchUpdateEnabled {
+	if common.BatchUsageEnabled() {
 		addNewRecord(BatchUpdateTypeUsedQuota, id, quota)
 		return
 	}

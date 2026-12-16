@@ -177,6 +177,33 @@ func TestFlushBatchUpdatesWritesPendingCharges(t *testing.T) {
 	assert.Equal(t, 30, reloadedToken.UsedQuota)
 }
 
+func TestUsageOnlyBatchPersistsBalancesBeforeFlush(t *testing.T) {
+	truncateTables(t)
+	resetBatchUpdateTestState(t)
+	old := common.BatchUsageOnly
+	common.BatchUsageOnly = true
+	t.Cleanup(func() { common.BatchUsageOnly = old })
+	user := createReserveTestUser(t, 1000)
+	token := createReserveTestToken(t, 500)
+	require.NoError(t, DecreaseUserQuota(user.Id, 30, false))
+	require.NoError(t, DecreaseTokenQuota(token.Id, token.Key, 30))
+	require.NoError(t, persistUserQuotaDelta(user.Id, 10))
+	require.NoError(t, persistTokenQuotaDelta(token.Id, 10))
+	UpdateUserUsedQuotaAndRequestCount(user.Id, 30)
+	UpdateUserUsedQuota(user.Id, -10)
+	assert.Equal(t, 980, getUserQuotaFromDB(t, user.Id))
+	assert.Equal(t, 480, getTokenFromDB(t, token.Id).RemainQuota)
+	var before, after User
+	require.NoError(t, DB.First(&before, user.Id).Error)
+	assert.Zero(t, before.UsedQuota)
+	assert.Zero(t, before.RequestCount)
+	FlushBatchUpdates()
+	require.NoError(t, DB.First(&after, user.Id).Error)
+	assert.Equal(t, 980, after.Quota)
+	assert.Equal(t, 20, after.UsedQuota)
+	assert.Equal(t, 1, after.RequestCount)
+}
+
 func TestBatchUpdateAccumulatorSaturatesOverflow(t *testing.T) {
 	resetBatchUpdateTestState(t)
 
