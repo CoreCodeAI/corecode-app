@@ -93,6 +93,12 @@ export function ThemeProvider({
       const nextResolvedTheme = theme === 'system' ? getSystemTheme() : theme
       root.classList.remove('light', 'dark')
       root.classList.add(nextResolvedTheme)
+      const color = document.querySelector<HTMLMetaElement>(
+        'meta[name="theme-color"]'
+      )
+      if (color) {
+        color.content = nextResolvedTheme === 'dark' ? '#262624' : '#faf9f5'
+      }
       setResolvedTheme(nextResolvedTheme)
     }
 
