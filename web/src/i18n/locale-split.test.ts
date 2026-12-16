@@ -16,12 +16,16 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { describe, expect, test } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { describe, expect, test, vi } from 'vitest'
 
 import {
   localeParts,
   splitLocale,
 } from '../../scripts/i18n-locale-split-loader.mjs'
+import { localePartsFor } from './core-routes'
 import zh from './locales/zh.json'
 
 const parts = localeParts(zh.translation)
@@ -55,6 +59,43 @@ describe('the locale split for the boot and core pages', () => {
   test('leaves keys only other pages name in rest', () => {
     // The channels page's high-risk retry dialog.
     expect(parts.get('I confirm enabling high-risk retry')).toBe('rest')
+  })
+
+  test('keeps settings navigation in core and loads the editor with its route', () => {
+    expect(parts.get('Sessions and retries')).toBe('core')
+    expect(parts.get('Maximum retries')).toBe('rest')
+    expect(parts.get('Auto-retry status codes')).toBe('rest')
+    expect(
+      localePartsFor(
+        '/_authenticated/system-settings/request-policies/$section'
+      )
+    ).toContain('rest')
+  })
+
+  test('keeps all editor translations when a core route imports the editor', () => {
+    const read = fs.readFileSync
+    const route = path.resolve('src/routes/_authenticated/keys/index.tsx')
+    const editor = 'features/system-settings/request-policies/retry-section'
+    const source = read(`src/${editor}.tsx`, 'utf8')
+    const keys = Object.keys(zh.translation).filter(
+      (key) =>
+        parts.get(key) === 'rest' &&
+        (source.includes(`'${key}'`) || source.includes(`"${key}"`))
+    )
+    expect(keys.length).toBeGreaterThan(0)
+    // Simulate mounting the same editor on /keys without changing its registry.
+    const files = vi
+      .spyOn(fs, 'readFileSync')
+      .mockImplementation((file, options) => {
+        const contents = read(file, options)
+        return file === route ? `${contents}\nimport '@/${editor}'` : contents
+      })
+    try {
+      const shared = localeParts(zh.translation)
+      for (const key of keys) expect(shared.get(key), key).toBe('core')
+    } finally {
+      files.mockRestore()
+    }
   })
 
   test('reads keys after and inside template literals with substitutions', () => {
