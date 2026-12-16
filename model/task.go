@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/json"
-	"fmt"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -561,15 +560,7 @@ func (Task *Task) Insert() error {
 // (for example "data" when the submit route discards the upstream snapshot)
 // while the in-memory task keeps its values for presentation.
 func (Task *Task) InsertWithContext(ctx context.Context, omitColumns ...string) error {
-	Task.UpstreamIdentity = nil
-	if id := Task.PrivateData.UpstreamTaskID; id != "" && Task.Status != TaskStatusSuccess && Task.Status != TaskStatusFailure {
-		// Prefix the account length to keep arbitrary IDs unambiguous and hash
-		// the exact bytes so database collations cannot fold distinct IDs.
-		account := Task.PrivateData.CredentialAccount
-		key := fmt.Sprintf("%d:%d:%s%s", Task.ChannelId, len(account), account, id)
-		digest := fmt.Sprintf("%x", common.Sha256Raw([]byte(key)))
-		Task.UpstreamIdentity = &digest
-	}
+	Task.UpstreamIdentity = Task.upstreamIdentity()
 	tx := DB.WithContext(ctx)
 	if len(omitColumns) > 0 {
 		tx = tx.Omit(omitColumns...)
