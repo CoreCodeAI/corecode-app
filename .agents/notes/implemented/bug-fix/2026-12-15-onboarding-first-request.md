@@ -8,7 +8,7 @@ A request made under another key could complete onboarding. The account counter 
 
 ## Decision
 
-Pass the selected ID and name to the wait step. Filter the existing personal usage endpoint by consumption, name and wizard start time. Check the returned key ID and exclude fee-only records, task adjustments and known interrupted streams. Disable advancement while no key is selected.
+Pass the selected ID and name to the wait step. Filter personal usage by consumption, name and wizard start time. Subtract the elapsed time since opening the wizard from the first valid HTTP Date. Apply this cutoff to the response and subsequent queries. Check the returned key ID and exclude fee-only records, task adjustments and known interrupted streams. Disable advancement while no key is selected.
 
 ## Alternatives considered
 
@@ -16,8 +16,8 @@ Checking last access would include requests that failed. A new endpoint would du
 
 ## Consequences
 
-The latest page of matching records must contain a successful request. Missing logs, clock skew, key renames or high traffic under duplicate names can delay confirmation. The poll retains its ten-minute limit.
+The first query uses the browser clock. A fast clock can delay confirmation until the next poll. Missing or invalid Date headers leave the browser cutoff in effect. Second-resolution timestamps cannot distinguish requests in the same second. The latest page must contain a successful request under the selected name. Polling stops after ten minutes.
 
 ## Verification
 
-Ran the onboarding tests, type check and lint baseline. Exercised new-key selection through the wizard, same-name traffic with a different ID, older rows, an interrupted stream, a fee, successful usage and unmount.
+The onboarding tests cover clocks a minute ahead and behind, missing Date headers, new-key selection, same-name traffic under another ID, older rows, interrupted streams, fees, successful usage and unmount.

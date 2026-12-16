@@ -52,7 +52,8 @@ type Mock = {
   groups: unknown
   wallet: number
   requestCount: number
-  logs?: unknown[]
+  logs?: { created_at: number; token_id: number; type: number; other: string }[]
+  serverNow?: number
 }
 
 let mock: Mock
@@ -61,7 +62,18 @@ let client: QueryClient
 const ok = (data: unknown) => Promise.resolve({ data: { success: true, data } })
 
 function route(url: string) {
-  if (url.startsWith('/api/log/self?')) return ok({ items: mock.logs ?? [] })
+  if (url.startsWith('/api/log/self?')) {
+    const start = Number(
+      new URL(url, 'http://localhost').searchParams.get('start_timestamp')
+    )
+    const items = (mock.logs ?? []).filter((log) => log.created_at >= start)
+    return Promise.resolve({
+      data: { success: true, data: { items } },
+      headers: mock.serverNow
+        ? { date: new Date(mock.serverNow * 1000).toUTCString() }
+        : {},
+    })
+  }
   if (url.startsWith('/api/token/?')) return ok({ items: mock.keys })
   if (url === '/api/token/9') {
     return ok({
@@ -272,6 +284,39 @@ describe('OnboardingWizard key step', () => {
 })
 
 describe('OnboardingWaitStep', () => {
+  it.each([-60, 60])(
+    'anchors the wizard to log server time with %i seconds of clock skew',
+    async (skew) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      mock.serverNow = 120
+      vi.setSystemTime((mock.serverNow + skew) * 1000)
+      const request = { type: 2, token_id: 9, created_at: 99, other: '{}' }
+      mock.logs = [request]
+      await renderWithProviders(
+        <OnboardingWaitStep
+          client='claude-code'
+          selected={{ id: 9, name: 'Default key' }}
+          startedAt={100 + skew}
+        />
+      )
+      await waitFor(() => expect(api.get).toHaveBeenCalled())
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ONBOARDING_POLL_MS + 100)
+      })
+      expect(screen.queryByText('First request received ✓')).toBeNull()
+      expect(vi.mocked(api.get).mock.calls.at(-1)?.[0]).toContain(
+        'start_timestamp=100'
+      )
+      mock.logs = [{ ...request, created_at: 101 }]
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ONBOARDING_POLL_MS + 100)
+      })
+      expect(
+        await screen.findByText('First request received ✓')
+      ).toBeInTheDocument()
+    }
+  )
+
   it('waits for the selected key and excludes earlier, fee-only and interrupted requests', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderWithProviders(

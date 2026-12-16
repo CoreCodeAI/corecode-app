@@ -19,17 +19,19 @@ For commercial licensing, please contact support@quantumnous.com
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, BookOpen, Check, Copy, Loader2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
 import { buildVerifyCommand } from '@/features/keys/lib/client-setup'
 import type { ApiKey } from '@/features/keys/types'
-import { getUserLogs } from '@/features/usage-logs/api'
+import { logsUrl } from '@/features/usage-logs/api'
 import { LOG_TYPE_ENUM } from '@/features/usage-logs/constants'
 import { parseLogOther } from '@/features/usage-logs/lib/format'
+import type { GetLogsResponse } from '@/features/usage-logs/types'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useStatus } from '@/hooks/use-status'
+import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { isClaudeCodeClient, type OnboardingClient } from '../lib/onboarding'
@@ -60,6 +62,7 @@ export function OnboardingWaitStep(props: {
   }, [round])
 
   const [received, setReceived] = useState(false)
+  const serverStart = useRef<number | null>(null)
   const poll = useQuery({
     queryKey: [
       'onboarding',
@@ -70,20 +73,31 @@ export function OnboardingWaitStep(props: {
       round,
     ],
     queryFn: async () => {
-      // The API filters by name. Several keys can have the same name.
-      const logs =
-        requireServerSuccess(
-          await getUserLogs({
+      const response = await api.get<GetLogsResponse>(
+        logsUrl(
+          '/api/log',
+          {
             type: LOG_TYPE_ENUM.CONSUME,
             token_name: props.selected.name,
-            start_timestamp: props.startedAt,
-          })
-        ).data?.items ?? []
+            start_timestamp: serverStart.current ?? props.startedAt,
+          },
+          false
+        )
+      )
+      // Keep the wizard opening time fixed on the server clock across polls.
+      const serverNow = Date.parse(response.headers?.date ?? '')
+      if (serverStart.current === null && Number.isFinite(serverNow)) {
+        const elapsed = Math.floor(Date.now() / 1000) - props.startedAt
+        serverStart.current = serverNow / 1000 - elapsed
+      }
+      const start = serverStart.current ?? props.startedAt
+      const logs = requireServerSuccess(response.data).data?.items ?? []
+      // The API filters by name. Several keys can have the same name.
       return logs.some((log) => {
         if (
           !('token_id' in log) ||
           log.token_id !== props.selected.id ||
-          log.created_at < props.startedAt ||
+          log.created_at < start ||
           log.type !== LOG_TYPE_ENUM.CONSUME
         ) {
           return false
