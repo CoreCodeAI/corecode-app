@@ -39,6 +39,10 @@ one place a customer reads when something fails.
   customer's own key, which the console shows on `/keys`. Masking sits after the address
   masking and before the request id is what a reader sees, so the resulting body reads
   `No available channel for model claude-opus-5-5 (distributor) (request id: …)`.
+- **Task submissions:** a failed upload or poll for a video or image task quotes the
+  upstream's error body (`extractUpstreamTaskError`), so `TaskErrorWrapper` masks the group
+  too. `TaskErrorWrapperLocal` does not: those messages are this gateway's own and name
+  the customer's group.
 - **The customer's log view:** `formatUserLogs` (the customer's log list, a token's
   recent logs) and `StreamUserLogs` (the customer's export) mask the content they read.
   The stored row keeps the upstream's wording, so administrators, the site's insights
@@ -77,6 +81,8 @@ one place a customer reads when something fails.
   `No available channel for model gpt-4o-mini (distributor)` and not `welfare`.
 - `model/log_format_test.go`: the customer's view masks the stored content; the
   administrator's view of the same row keeps it.
+- `service/task_error_group_test.go`: an upstream's task failure loses the group, and a
+  locally worded one keeps the customer's own.
 - `go test ./model/ ./router/ ./controller/ ./service/` and `relaykit`'s `go test ./...`
   pass except `service`'s `TestUpstreamAddressesMaskOnlyConfiguredAddresses/
   environment_proxy_is_masked_on_a_preset_channel`, which fails the same way on the base

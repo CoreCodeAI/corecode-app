@@ -14,6 +14,7 @@ import (
 	taskdto "github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
 	"github.com/tidwall/gjson"
@@ -215,14 +216,22 @@ func parseStatusCodeMappingValue(value any) (int, bool) {
 }
 
 func TaskErrorWrapperLocal(err error, code string, statusCode int) *taskdto.TaskError {
-	openaiErr := TaskErrorWrapper(err, code, statusCode)
-	openaiErr.LocalError = true
-	return openaiErr
+	taskError := newTaskError(err, code, statusCode)
+	taskError.LocalError = true
+	return taskError
 }
 
 // TaskErrorWrapper masks the upstream addresses of the task channel in network
-// errors; see common.MaskSensitiveInfo.
+// errors; see common.MaskSensitiveInfo. It also removes the group an upstream's
+// own answer names (kitutil.MaskGroupName), which a supplier's wording would
+// otherwise hand to the customer.
 func TaskErrorWrapper(err error, code string, statusCode int, upstreamURLs ...string) *taskdto.TaskError {
+	taskError := newTaskError(err, code, statusCode, upstreamURLs...)
+	taskError.Message = kitutil.MaskGroupName(taskError.Message)
+	return taskError
+}
+
+func newTaskError(err error, code string, statusCode int, upstreamURLs ...string) *taskdto.TaskError {
 	text := err.Error()
 	lowerText := strings.ToLower(text)
 	if strings.Contains(lowerText, "post") || strings.Contains(lowerText, "dial") || strings.Contains(lowerText, "http") {
