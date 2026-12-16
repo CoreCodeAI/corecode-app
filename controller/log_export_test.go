@@ -260,3 +260,48 @@ func TestAcquireLogExportLock(t *testing.T) {
 		})
 	}
 }
+
+func TestAdminLogCursor(t *testing.T) {
+	for _, tc := range []struct {
+		kind, env string
+		typ       common.DatabaseType
+	}{
+		{"sqlite", "", common.DatabaseTypeSQLite}, {"mysql", "AUDIT_MYSQL_DSN", common.DatabaseTypeMySQL}, {"postgres", "AUDIT_POSTGRES_DSN", common.DatabaseTypePostgreSQL},
+	} {
+		t.Run(tc.kind, func(t *testing.T) {
+			dsn := os.Getenv(tc.env)
+			if tc.env != "" && dsn == "" {
+				t.Skip(tc.env + " is not configured")
+			}
+			db, _ := newAuditTestDatabase(t, tc.kind, dsn)
+			useLogExportDatabases(t, db, db, tc.typ, tc.typ)
+			require.NoError(t, db.AutoMigrate(&model.Log{}))
+			for _, row := range []model.Log{
+				{UserId: 1, CreatedAt: 99, RequestId: "older"},
+				{UserId: 1, CreatedAt: 100, RequestId: "first"},
+				{UserId: 2, CreatedAt: 100, RequestId: "other"},
+				{UserId: 1, CreatedAt: 100, RequestId: "second"},
+			} {
+				require.NoError(t, db.Create(&row).Error)
+			}
+			page := func(query string) map[string]any {
+				response := callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, "user_id=1&page_size=1&"+query)[0]
+				require.Equal(t, true, response["success"])
+				return response["data"].(map[string]any)
+			}
+			first := page("p=1")
+			assert.EqualValues(t, 3, first["total"])
+			assert.Equal(t, "second", first["items"].([]any)[0].(map[string]any)["request_id"])
+			require.NoError(t, db.Create(&model.Log{UserId: 1, CreatedAt: 101, RequestId: "new"}).Error)
+			next := page("p=2&before=" + first["next_cursor"].(string))
+			assert.EqualValues(t, -1, next["total"])
+			assert.Equal(t, "first", next["items"].([]any)[0].(map[string]any)["request_id"])
+			last := page("p=3&before=" + next["next_cursor"].(string))
+			assert.Equal(t, "older", last["items"].([]any)[0].(map[string]any)["request_id"])
+			assert.NotContains(t, last, "next_cursor")
+			assert.EqualValues(t, 4, page("p=2")["total"])
+			bad := callLogHandler(t, GetAllLogs, 3, common.RoleAdminUser, "before=broken")[0]
+			assert.Equal(t, false, bad["success"])
+		})
+	}
+}

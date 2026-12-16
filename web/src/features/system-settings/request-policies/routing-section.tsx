@@ -92,6 +92,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
     const delta = Object.fromEntries(
       Object.entries(next).filter(([key, value]) => {
         const previous = props.config.options[key]
+        if (key === 'RelayMaxAttempts' && previous === undefined) return false
         if (key === 'channel_affinity_setting.rules') {
           return (
             JSON.stringify(JSON.parse(value)) !==
@@ -145,7 +146,11 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
               </FormItem>
             )}
           />
-          <RetrySection />
+          <RetrySection
+            supportsAttemptLimit={
+              props.config.options.RelayMaxAttempts !== undefined
+            }
+          />
           {mutation.isError ? (
             <p role='alert' className='text-destructive text-sm'>
               {mutation.error.message}

@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/service"
@@ -71,6 +72,29 @@ func TestTaskSubmissionWithoutAnyChannelStillSaysSo(t *testing.T) {
 
 	require.NotNil(t, taskErr)
 	assert.Equal(t, "get_channel_failed", taskErr.Code)
+}
+
+func TestTaskSubmissionStopsAtRequestAttemptLimit(t *testing.T) {
+	db, _ := openTaskDialectDatabase(t, &model.Option{}, &model.SystemTask{})
+	previousDB, previousOptions, previousRetries := model.DB, common.OptionMap, common.RetryTimes
+	previousLimit := model.CurrentRequestPolicy().Options["RelayMaxAttempts"]
+	model.DB, common.OptionMap, common.RetryTimes = db, map[string]string{}, 4
+	t.Cleanup(func() {
+		assert.NoError(t, model.UpdateOption("RelayMaxAttempts", previousLimit))
+		model.DB, common.OptionMap, common.RetryTimes = previousDB, previousOptions, previousRetries
+	})
+	require.NoError(t, model.UpdateOption("RelayMaxAttempts", "2"))
+	events := []string{}
+	info := taskSubmissionRelayInfo(&taskSubmissionTestBilling{events: &events})
+	c := taskSubmissionTestContext()
+	attempts := 0
+	_, taskErr := executeTaskSubmissionWith(c, info, func(_ *gin.Context, _ *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *dto.TaskError) {
+		attempts++
+		return nil, service.TaskErrorWrapper(errors.New("upstream unavailable"), "upstream", http.StatusServiceUnavailable)
+	})
+	require.NotNil(t, taskErr)
+	assert.Equal(t, 2, attempts)
+	assert.Equal(t, "upstream", taskErr.Code)
 }
 
 func TestSubmissionErrorExplainsAnUpstreamOutage(t *testing.T) {

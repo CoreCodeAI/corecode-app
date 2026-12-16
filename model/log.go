@@ -605,9 +605,32 @@ func GetAllLogs(filter LogFilter, startIdx int, num int) (logs []*Log, total int
 	if err != nil {
 		return nil, 0, err
 	}
-	err = tx.Model(&Log{}).Count(&total).Error
+	return readAdminLogPage(tx, startIdx, num, true)
+}
+
+// GetAllLogsBefore continues the admin list in (created_at, id) order. A
+// cursor page requests one extra row instead of counting the entire range.
+func GetAllLogsBefore(filter LogFilter, createdAt int64, id, num int) ([]*Log, bool, error) {
+	tx, err := filter.apply(LOG_DB)
 	if err != nil {
-		return nil, 0, err
+		return nil, false, err
+	}
+	tx = tx.Where("(logs.created_at, logs.id) < (?, ?)", createdAt, id)
+	logs, _, err := readAdminLogPage(tx, 0, num+1, false)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(logs) > num {
+		return logs[:num], true, nil
+	}
+	return logs, false, nil
+}
+
+func readAdminLogPage(tx *gorm.DB, startIdx, num int, count bool) (logs []*Log, total int64, err error) {
+	if count {
+		if err = tx.Model(&Log{}).Count(&total).Error; err != nil {
+			return nil, 0, err
+		}
 	}
 	order := "logs.created_at desc, logs.id desc"
 	if common.UsingLogDatabase(common.DatabaseTypeClickHouse) {
