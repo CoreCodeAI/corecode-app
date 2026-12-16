@@ -302,13 +302,8 @@ func containsAny(content string, messages []string) bool {
 	return false
 }
 
-// noChannelTemplates are the texts of the messages a request no channel could
-// take carries when it is turned away after the retry path or by the
-// distributor, one per locale of each message (i18n/locales, keys
-// relay.retry_no_available_channel, distributor.no_available_channel and
-// distributor.no_available_channel_task_plugin). Each text is split at its
-// two placeholders, the group and the model, so a message matches whatever
-// group and model it names. The locale files' test keeps these in step.
+// Retry logs still use the localized internal template. Keep the historical
+// distributor templates for old rows and gateways returning the same text.
 var noChannelTemplates = [][]string{
 	{"No available channel for model ", " under group ", " (retry)"},
 	{"No available channel for model ", " under group ", " (distributor)"},

@@ -338,9 +338,25 @@ func TestUserLogViewHidesTheUpstreamGroupName(t *testing.T) {
 
 	userView := []*Log{{Type: LogTypeError, Content: stored}}
 	formatUserLogs(userView, 0)
-	assert.Equal(t, "status_code=503, No available channel for model claude-opus-5-5 (distributor)", userView[0].Content)
+	assert.Equal(t, "CoreCode could not complete this request.", userView[0].Content)
 
 	adminView := []*Log{{Type: LogTypeError, Content: stored}}
 	FormatAdminLogs(adminView)
 	assert.Equal(t, stored, adminView[0].Content, "an administrator still reads the upstream's own wording")
+}
+
+func TestUserErrorLogsHideProviderDiagnostics(t *testing.T) {
+	log := Log{Type: LogTypeError, ChannelId: 4, RequestId: "cc-id", UpstreamRequestId: "private-id",
+		Content: "status_code=503, routing failed under group private-group", Other: `{"request_path":"/v1/messages","status_code":503,"error_type":"private-type","error_code":"private-code","stream_status":{"end_error":"private-end","errors":["private-event"]}}`}
+	admin := log
+	FormatAdminLogs([]*Log{&admin})
+	assert.Contains(t, admin.Content, "private-group")
+	assert.Contains(t, admin.Other, "private-code")
+	formatUserLogs([]*Log{&log}, 0)
+	body, err := common.Marshal(log)
+	require.NoError(t, err)
+	assert.NotContains(t, string(body), "private-")
+	assert.Contains(t, log.Content, "CoreCode")
+	assert.Equal(t, "cc-id", log.RequestId)
+	assert.Contains(t, log.Other, `"status_code":503`)
 }

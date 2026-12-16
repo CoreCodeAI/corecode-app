@@ -421,6 +421,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 			stopErr = socket.Stopped()
 		}
 		if stopErr == nil {
+			incoming.body = []byte(service.PublicStreamEvent(c, string(incoming.body)))
 			return &incoming
 		}
 		openAIErr := stopErr.ToOpenAIError(common.UpstreamAddresses(c)...)
@@ -471,7 +472,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 				info.StreamStatus.RecordError("invalid upstream websocket event")
 			} else {
 				if event.Type != "error" && event.StreamID != "" && event.StreamID != create.StreamID {
-					if err := s.writeClient(incoming.kind, incoming.body); err != nil {
+					if err := s.writeClient(incoming.kind, []byte(service.PublicStreamEvent(c, string(incoming.body)))); err != nil {
 						s.shutdown(websocket.CloseInternalServerErr, "")
 					}
 					continue
@@ -496,7 +497,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 							}
 							continue
 						}
-						if err := s.writeClient(incoming.kind, incoming.body); err != nil {
+						if err := s.writeClient(incoming.kind, []byte(service.PublicStreamEvent(c, string(incoming.body)))); err != nil {
 							s.shutdown(websocket.CloseInternalServerErr, "")
 						}
 						// Only a control error in this stream resolves its pending control.
@@ -560,7 +561,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 				if socket != nil && incoming.kind == websocket.TextMessage {
 					socket.Event(incoming.body)
 					stopErr = socket.Stopped()
-				} else if err := s.writeClient(incoming.kind, incoming.body); err != nil {
+				} else if err := s.writeClient(incoming.kind, []byte(service.PublicStreamEvent(c, string(incoming.body)))); err != nil {
 					s.shutdown(websocket.CloseInternalServerErr, "")
 				}
 			}
@@ -813,7 +814,7 @@ func (s *responsesWSSession) startTargetReader(target *websocket.Conn) {
 				s.shutdown(code, "upstream connection closed")
 				return
 			}
-			if writeErr := s.writeClient(kind, body); writeErr != nil {
+			if writeErr := s.writeClient(kind, []byte(service.PublicStreamEvent(nil, string(body)))); writeErr != nil {
 				s.shutdown(websocket.CloseInternalServerErr, "")
 				return
 			}
@@ -1050,7 +1051,7 @@ func buildResponsesWSErrorPayload(eventID, streamID string, apiErr *types.NewAPI
 	if status == 0 {
 		status = http.StatusInternalServerError
 	}
-	openaiErr := apiErr.ToOpenAIError(upstreamURLs...)
+	openaiErr := service.PublicRelayError(nil, apiErr).ToOpenAIError(upstreamURLs...)
 	return common.Marshal(&responsesWSErrorEvent{
 		Type:     "error",
 		Status:   status,

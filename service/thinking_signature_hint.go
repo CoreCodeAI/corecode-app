@@ -17,7 +17,7 @@ import (
 // client. A reader who stated no language gets the Chinese text with the
 // English gloss (i18n.TBilingual), so a non-Chinese reader can act on it.
 func withThinkingSignatureHint(c *gin.Context, message string) string {
-	if !strings.Contains(message, "Invalid `signature` in `") || !strings.Contains(message, "thinking` block") {
+	if !invalidThinkingSignature(message) {
 		return message
 	}
 	if strings.Contains(message, "CoreCode 提示：") || strings.Contains(message, "CoreCode notice:") {

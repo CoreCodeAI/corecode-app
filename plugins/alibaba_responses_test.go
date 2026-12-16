@@ -13,6 +13,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
@@ -1041,6 +1042,7 @@ func TestAlibabaSynchronousMultiImageAndStream(t *testing.T) {
 // the stream request with one JSON body, which settles instead of failing
 // after that gateway has billed it.
 func TestAlibabaInterleavedStreamOutcomes(t *testing.T) {
+	require.NoError(t, i18n.Init())
 	plugin := newAlibabaPlugin(t)
 	route := plugin.Meta.Routes[slices.IndexFunc(plugin.Meta.Routes, func(route jsplugin.Route) bool {
 		return route.Path == "/api/v1/services/aigc/multimodal-generation/generation"
@@ -1070,16 +1072,24 @@ func TestAlibabaInterleavedStreamOutcomes(t *testing.T) {
 	const image = "id:1\nevent:result\n:HTTP_STATUS/200\ndata:{\"output\":{\"choices\":[{\"message\":{\"role\":\"assistant\",\"content\":[{\"image\":\"https://cdn.example/1.png\"}]},\"finish_reason\":\"null\"}],\"finished\":false},\"usage\":{\"image_count\":1},\"request_id\":\"r\"}\n\n"
 	const failed = "id:2\nevent:error\n:HTTP_STATUS/400\ndata:{\"code\":\"DataInspectionFailed\",\"message\":\"Output data may contain inappropriate content.\",\"request_id\":\"r\"}\n\n"
 
+	checkPublicFailure := func(t *testing.T, relayed, prefix string) {
+		t.Helper()
+		payload, ok := strings.CutPrefix(relayed, prefix+"event: error\ndata: ")
+		require.True(t, ok, relayed)
+		require.True(t, strings.HasSuffix(payload, "\n\n"))
+		assert.JSONEq(t, `{"type":"error","error":{"message":"CoreCode is temporarily unavailable. Please try again later.","type":"api_error","param":"","code":"server_error"}}`, payload)
+	}
+
 	t.Run("an error event before any image fails the task", func(t *testing.T) {
 		_, _, parsed, relayed := submit(t, 0, "text/event-stream", failed)
-		assert.Equal(t, failed, relayed)
+		checkPublicFailure(t, relayed, "")
 		assert.Equal(t, "FAILURE", parsed.Immediate.Status)
 		assert.Equal(t, "DataInspectionFailed: Output data may contain inappropriate content.", parsed.Immediate.Reason)
 	})
 
 	t.Run("an error event after an image keeps the reservation", func(t *testing.T) {
 		adaptor, info, parsed, relayed := submit(t, 0, "text/event-stream", image+failed)
-		assert.Equal(t, image+failed, relayed)
+		checkPublicFailure(t, relayed, image)
 		assert.Equal(t, "SUCCESS", parsed.Immediate.Status)
 		assert.Equal(t, "task_public", parsed.UpstreamTaskID)
 		assert.Nil(t, parsed.Immediate.UsageFacts)

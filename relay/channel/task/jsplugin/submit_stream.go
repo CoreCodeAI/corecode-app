@@ -14,6 +14,7 @@ import (
 	pluginruntime "github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/pluginkit"
 	"github.com/QuantumNous/new-api/relay/helper"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/gin-gonic/gin"
 )
 
@@ -28,7 +29,7 @@ type submitEventStream struct {
 // readSubmitEvents owns only SSE framing and bounded JSON state. The plugin
 // interprets data, accumulates provider output and decides when it is
 // complete. On a native route each event also reaches the client as the
-// vendor sent it, before the plugin reads it. Once one has, the client holds
+// vendor sent it, except for error details. Once one has, the client holds
 // vendor output and the submission settles instead of failing. The upstream
 // finished the stream when the plugin reports completion or the upstream
 // closes it, and the last result settles as usual. A stream that stops any
@@ -104,7 +105,16 @@ func (a *TaskAdaptor) readSubmitEvents(parent context.Context, resp *http.Respon
 		}
 		frameBytes = 0
 		if stream.client != nil {
-			relaySubmitEvent(stream.client, frame.String())
+			payload := strings.Join(data, "\n")
+			public := service.PublicStreamEvent(stream.client, payload)
+			if public != payload || eventName == "error" {
+				if public == payload {
+					public = service.PublicStreamEvent(stream.client, `{"type":"error"}`)
+				}
+				relaySubmitEvent(stream.client, "event: error\ndata: "+public+"\n\n")
+			} else {
+				relaySubmitEvent(stream.client, frame.String())
+			}
 			frame.Reset()
 			relayed = true
 		}

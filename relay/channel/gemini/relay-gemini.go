@@ -557,13 +557,10 @@ func GeminiChatHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.R
 
 		switch info.RelayFormat {
 		case types.RelayFormatClaude:
-			c.JSON(newAPIError.StatusCode, gin.H{
-				"type":  "error",
-				"error": newAPIError.ToClaudeError(common.UpstreamAddresses(c)...),
-			})
+			c.JSON(newAPIError.StatusCode, types.NewClaudeErrorResponse(service.PublicRelayError(c, newAPIError).ToClaudeError(), c.GetString(common.RequestIdKey)))
 		default:
 			c.JSON(newAPIError.StatusCode, gin.H{
-				"error": newAPIError.ToOpenAIError(common.UpstreamAddresses(c)...),
+				"error": service.PublicOpenAIError(c, newAPIError),
 			})
 		}
 		return &usage, nil

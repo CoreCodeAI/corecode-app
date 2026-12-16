@@ -250,7 +250,6 @@ func abortWithClaudeModelNotFound(c *gin.Context, modelName, detail string) {
 }
 
 // noAvailableChannelMessage logs candidate plugin keys under the request ID.
-// A 503 also tells the caller when a task plugin claims the model.
 func noAvailableChannelMessage(c *gin.Context, group, modelName, messageID string) string {
 	value, exists := c.Get(jsplugin.ContextKeyPinnedPlugin)
 	pinned, ok := value.(jsplugin.PinnedPlugin)
@@ -265,9 +264,6 @@ func noAvailableChannelMessage(c *gin.Context, group, modelName, messageID strin
 			}
 		}
 		logger.LogWarn(c, common.LogText("task_plugin subsystem=distribution event=no_available_channel group=%q model=%q plugins=%q reason=no_eligible_channel", group, modelName, strings.Join(keys, ",")))
-		if messageID == i18n.MsgDistributorNoAvailableChannel {
-			messageID = i18n.MsgDistributorNoAvailableChannelTaskPlugin
-		}
 	}
 	return i18n.T(c, messageID, map[string]any{"Group": group, "Model": modelName})
 }

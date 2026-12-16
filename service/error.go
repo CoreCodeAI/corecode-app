@@ -100,8 +100,12 @@ func WriteUpstreamRetryAfter(c *gin.Context, statusCode int) {
 	if c.Writer.Header().Get("Retry-After") != "" {
 		return
 	}
-	if value := c.GetString(upstreamRetryAfterKey); value != "" {
-		c.Header("Retry-After", value)
+	// Forward only a delay or a date, never provider diagnostics.
+	value := strings.TrimSpace(c.GetString(upstreamRetryAfterKey))
+	if seconds, err := strconv.ParseUint(value, 10, 64); err == nil {
+		c.Header("Retry-After", strconv.FormatUint(seconds, 10))
+	} else if date, err := http.ParseTime(value); err == nil {
+		c.Header("Retry-After", date.UTC().Format(http.TimeFormat))
 	}
 }
 
