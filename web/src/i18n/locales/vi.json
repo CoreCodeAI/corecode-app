@@ -8732,7 +8732,7 @@
     "Credit awarded for daily check-ins in the range.": "Tín dụng thưởng cho điểm danh hằng ngày trong kỳ.",
     "Daily revenue paid": "Doanh thu đã trả theo ngày",
     "Each $1 of account cost carries {{amount}} of new-api charge.": "Mỗi $1 chi phí tài khoản gánh {{amount}} phí new-api.",
-    "Each group the requests were billed in, customers only. Consumption is after the group’s ratio; at list price divides it by today’s ratio, so a group sold cheaper shows how much use it carried. Change is in percentage points of share against the previous period. Requests logged before groups were recorded show as not recorded.": "Mỗi nhóm mà yêu cầu được tính phí, chỉ khách hàng. Tiêu thụ là sau hệ số nhóm; theo giá niêm yết chia cho hệ số hiện tại để thấy nhóm rẻ hơn gánh bao nhiêu lượng dùng. Thay đổi là điểm phần trăm của tỷ trọng so với kỳ trước. Yêu cầu trước khi ghi nhóm hiển thị là chưa ghi.",
+    "Customer usage by billing group. List price uses the ratio recorded at billing. Missing rates are estimated using the current ratio. Change shows the difference in share from the previous period in percentage points. Older requests without a group appear as unrecorded.": "Mức sử dụng của khách hàng theo nhóm tính phí. Giá niêm yết dùng hệ số lúc tính phí. Nếu thiếu dữ liệu, hệ thống ước tính theo hệ số hiện tại. Thay đổi là chênh lệch tỷ trọng so với kỳ trước theo điểm phần trăm. Yêu cầu cũ không có nhóm được hiển thị là chưa ghi nhận.",
     "Earned {{revenue}} against {{cost}} of accounts and upstream bills: gross margin {{margin}} ({{rate}}).": "Thu {{revenue}} so với {{cost}} tài khoản và hóa đơn thượng nguồn: biên gộp {{margin}} ({{rate}}).",
     "Earned ÷ account cost": "Đã ghi nhận ÷ chi phí tài khoản",
     "Ended": "Đã kết thúc",

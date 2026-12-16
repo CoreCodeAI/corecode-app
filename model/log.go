@@ -453,6 +453,7 @@ func RecordConsumeLog(c *gin.Context, userId int, params RecordConsumeLogParams)
 			promptTokens = max(0, promptTokens-cacheReadTokens-cacheCreationTokens)
 		}
 		LogQuotaData(QuotaDataLogParams{
+			GroupRatio:          loggedGroupRatio(other),
 			UserID:              userId,
 			Username:            username,
 			ModelName:           params.ModelName,
@@ -480,6 +481,14 @@ type RecordTaskBillingLogParams struct {
 	Group     string
 	Other     *LogOther
 	NodeName  string // 任务发起节点；为空时回退当前节点
+}
+
+func loggedGroupRatio(other *LogOther) float64 {
+	if other == nil {
+		return 0
+	}
+	ratio, _ := other.public["group_ratio"].(float64)
+	return ratio
 }
 
 func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
@@ -522,16 +531,17 @@ func RecordTaskBillingLog(params RecordTaskBillingLogParams) {
 			nodeName = common.NodeName
 		}
 		LogQuotaData(QuotaDataLogParams{
-			UserID:    params.UserId,
-			Username:  username,
-			ModelName: params.ModelName,
-			Quota:     params.Quota,
-			CreatedAt: createdAt,
-			UseGroup:  params.Group,
-			TokenID:   params.TokenId,
-			ChannelID: params.ChannelId,
-			NodeName:  nodeName,
-			Refund:    refund,
+			GroupRatio: loggedGroupRatio(other),
+			UserID:     params.UserId,
+			Username:   username,
+			ModelName:  params.ModelName,
+			Quota:      params.Quota,
+			CreatedAt:  createdAt,
+			UseGroup:   params.Group,
+			TokenID:    params.TokenId,
+			ChannelID:  params.ChannelId,
+			NodeName:   nodeName,
+			Refund:     refund,
 		})
 	}
 }

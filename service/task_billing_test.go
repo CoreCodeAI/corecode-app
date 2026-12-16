@@ -712,9 +712,10 @@ func TestMidjourneyRefundRestoresEveryAccountingElementOnBillingChannel(t *testi
 		},
 	}
 	task := &model.Midjourney{
-		UserId:    userID,
-		Action:    "IMAGINE",
-		MjId:      "mj-accounting-refund",
+		UserId:       userID,
+		Action:       "IMAGINE",
+		MjId:         "mj-accounting-refund",
+		BillingGroup: "at-submit", BillingGroupRatio: 1.75,
 		ChannelId: executionChannelID,
 		Progress:  "0%",
 	}
@@ -739,6 +740,7 @@ func TestMidjourneyRefundRestoresEveryAccountingElementOnBillingChannel(t *testi
 
 	seedChargedAccounting(t, userID, billingChannelID, tokenID, chargedQuota, 1)
 
+	task = &persisted
 	assert.True(t, RefundMidjourneyQuota(ctx, task, "Composition failed"))
 	assert.Equal(t, initialUserQuota, getUserQuota(t, userID))
 	assert.Equal(t, initialTokenQuota, getTokenRemainQuota(t, tokenID))
@@ -759,6 +761,10 @@ func TestMidjourneyRefundRestoresEveryAccountingElementOnBillingChannel(t *testi
 	assert.Equal(t, chargedQuota, log.Quota)
 	assert.Equal(t, tokenID, log.TokenId)
 	assert.Equal(t, billingChannelID, log.ChannelId)
+	assert.Equal(t, "at-submit", log.Group)
+	var refundFields map[string]any
+	require.NoError(t, common.UnmarshalJsonStr(log.Other, &refundFields))
+	assert.Equal(t, 1.75, refundFields["group_ratio"])
 
 	assert.True(t, RefundMidjourneyQuota(ctx, task, "duplicate poll"))
 	assert.Equal(t, int64(1), countLogs(t))

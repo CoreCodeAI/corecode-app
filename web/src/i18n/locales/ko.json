@@ -8732,7 +8732,7 @@
     "Credit awarded for daily check-ins in the range.": "기간 내 일일 출석으로 지급된 크레딧입니다.",
     "Daily revenue paid": "일별 결제 매출",
     "Each $1 of account cost carries {{amount}} of new-api charge.": "계정 비용 $1당 new-api 청구 {{amount}}를 감당합니다.",
-    "Each group the requests were billed in, customers only. Consumption is after the group’s ratio; at list price divides it by today’s ratio, so a group sold cheaper shows how much use it carried. Change is in percentage points of share against the previous period. Requests logged before groups were recorded show as not recorded.": "요청이 청구된 그룹별, 고객만 집계합니다. 소비는 그룹 배율 적용 후 값이고, 정가 기준은 현재 배율로 나눠 저렴한 그룹이 감당한 사용량을 보여 줍니다. 변화는 이전 기간 대비 점유율의 %p 차이입니다. 그룹 기록 전 요청은 미기록으로 표시됩니다.",
+    "Customer usage by billing group. List price uses the ratio recorded at billing. Missing rates are estimated using the current ratio. Change shows the difference in share from the previous period in percentage points. Older requests without a group appear as unrecorded.": "청구 그룹별 고객 사용량입니다. 정가 환산에는 청구 당시 배율을 사용하고, 기록이 없으면 현재 배율로 추정합니다. 변화는 이전 기간 대비 점유율의 %p 차이입니다. 그룹 기록 전 요청은 미기록으로 표시됩니다.",
     "Earned {{revenue}} against {{cost}} of accounts and upstream bills: gross margin {{margin}} ({{rate}}).": "인식 매출 {{revenue}}, 계정·업스트림 청구 {{cost}}: 총이익 {{margin}}({{rate}}).",
     "Earned ÷ account cost": "인식 매출 ÷ 계정 비용",
     "Ended": "종료",

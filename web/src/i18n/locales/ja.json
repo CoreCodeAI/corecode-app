@@ -8732,7 +8732,7 @@
     "Credit awarded for daily check-ins in the range.": "期間内の毎日のチェックインで付与された額度。",
     "Daily revenue paid": "日別の入金額",
     "Each $1 of account cost carries {{amount}} of new-api charge.": "アカウント費用 $1 あたり new-api 課金 {{amount}} を担っています。",
-    "Each group the requests were billed in, customers only. Consumption is after the group’s ratio; at list price divides it by today’s ratio, so a group sold cheaper shows how much use it carried. Change is in percentage points of share against the previous period. Requests logged before groups were recorded show as not recorded.": "リクエストが課金されたグループごと（顧客のみ）。消費はグループ倍率適用後。定価換算は現在の倍率で割り戻し、安いグループがどれだけ利用を担ったかを示します。変化は前期間比のシェアのポイント差。グループ記録前のリクエストは未記録と表示されます。",
+    "Customer usage by billing group. List price uses the ratio recorded at billing. Missing rates are estimated using the current ratio. Change shows the difference in share from the previous period in percentage points. Older requests without a group appear as unrecorded.": "課金グループ別の顧客利用量です。定価換算には課金時の倍率を使い、記録がない場合は現在の倍率で推計します。変化は前期間比のシェアのポイント差です。グループ記録前のリクエストは未記録と表示されます。",
     "Earned {{revenue}} against {{cost}} of accounts and upstream bills: gross margin {{margin}} ({{rate}}).": "計上 {{revenue}}、アカウントと上流請求 {{cost}}：粗利 {{margin}}（{{rate}}）。",
     "Earned ÷ account cost": "計上収益 ÷ アカウント費用",
     "Ended": "終了",

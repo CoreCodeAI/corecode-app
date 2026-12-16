@@ -254,6 +254,8 @@ func RelaySwapFace(c *gin.Context, info *relaycommon.RelayInfo) *dto.MidjourneyR
 		FailReason:  "",
 		ChannelId:   c.GetInt("channel_id"),
 	}
+	midjourneyTask.BillingGroup = info.UsingGroup
+	midjourneyTask.BillingGroupRatio = priceData.GroupRatioInfo.GroupRatio
 	billingPrepared, billingErr := service.PrepareMidjourneyTaskBilling(
 		info,
 		midjourneyTask,
@@ -629,6 +631,8 @@ func RelayMidjourneySubmit(c *gin.Context, relayInfo *relaycommon.RelayInfo) *dt
 		midjourneyTask.Progress = "100%"
 		midjourneyTask.Status = "SUCCESS"
 	}
+	midjourneyTask.BillingGroup = relayInfo.UsingGroup
+	midjourneyTask.BillingGroupRatio = priceData.GroupRatioInfo.GroupRatio
 	billingPrepared, billingErr := service.PrepareMidjourneyTaskBilling(
 		relayInfo,
 		midjourneyTask,

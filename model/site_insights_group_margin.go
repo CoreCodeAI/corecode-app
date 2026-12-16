@@ -66,19 +66,22 @@ type allocationUsage struct {
 }
 
 // readAllocationUsage sums quota_data by group, channel, model and user. Staff's
-// use keeps its own row. A group with no ratio now divides by 1, as
-// shareEngineCost does.
+// use keeps its own row. Only usage missing a recorded rate uses the current
+// ratio, falling back to 1 for a retired group.
 func readAllocationUsage(r InsightsRange, staff []int) ([]allocationUsage, error) {
 	var rows []struct {
-		UseGroup  string
-		ChannelId int
-		ModelName string
-		UserId    int
-		Quota     int64
-		Count     int64
+		UseGroup   string
+		ChannelId  int
+		ModelName  string
+		UserId     int
+		RatedQuota int64
+		ListQuota  float64
+		Quota      int64
+		Count      int64
 	}
 	if err := DB.Model(&QuotaData{}).
-		Select("use_group, channel_id, model_name, user_id, SUM(quota) AS quota, SUM(count) AS count").
+		Select("use_group, channel_id, model_name, user_id, SUM(quota) AS quota, SUM(count) AS count, "+
+			"SUM(rated_quota) AS rated_quota, SUM(list_quota) AS list_quota").
 		Where("created_at >= ? AND created_at < ?", r.Start, r.End).
 		Group("use_group, channel_id, model_name, user_id").Find(&rows).Error; err != nil {
 		return nil, err
@@ -104,7 +107,7 @@ func readAllocationUsage(r InsightsRange, staff []int) ([]allocationUsage, error
 		charged := float64(row.Quota)
 		usage = append(usage, allocationUsage{
 			key: key, userID: row.UserId, channel: row.ChannelId, model: row.ModelName,
-			charged: charged, weight: charged / divisor, requests: row.Count,
+			charged: charged, weight: max(0, row.ListQuota+float64(row.Quota-row.RatedQuota)/divisor), requests: row.Count,
 		})
 	}
 	return usage, nil

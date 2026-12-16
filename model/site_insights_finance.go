@@ -327,8 +327,8 @@ type VendorUpstreamCost struct {
 
 // GroupConsumption is customers' use in one billing group (quota_data's
 // use_group; "" before it was recorded). ConsumptionUSD is what they were
-// charged, after the group's ratio; ListUSD divides today's ratio back out,
-// 0 when the group has no ratio now. Requests counts served requests.
+// charged after the group's ratio. ListUSD uses the billed ratio when recorded
+// and estimates older charges with the current ratio. Requests counts served requests.
 // RevenueEstimate shares the range's recognized revenue by consumption, an
 // estimate as for models.
 type GroupConsumption struct {
@@ -768,17 +768,21 @@ func readGroupConsumption(r InsightsRange, staff []int, revenue float64) ([]Grou
 		UserId     int
 		Requests   int64
 		Quota      int64
+		RatedQuota int64
+		ListQuota  float64
 		Tokens     int64
 		CacheRead  int64
 		CacheWrite int64
 	}
 	if err := DB.Model(&QuotaData{}).
 		Select("use_group, user_id, SUM(count) AS requests, SUM(quota) AS quota, SUM(token_used) AS tokens, "+
+			"SUM(rated_quota) AS rated_quota, SUM(list_quota) AS list_quota, "+
 			"SUM(cache_read_tokens) AS cache_read, SUM(cache_creation_tokens) AS cache_write").
 		Where("created_at >= ? AND created_at < ?", r.Start, r.End).
 		Group("use_group, user_id").Find(&rows).Error; err != nil {
 		return nil, err
 	}
+	ratios := ratio_setting.GetGroupRatioCopy()
 	groups := make(map[string]*GroupConsumption)
 	quota := make(map[string]int64)
 	var total int64
@@ -791,13 +795,17 @@ func readGroupConsumption(r InsightsRange, staff []int, revenue float64) ([]Grou
 			group = &GroupConsumption{Group: row.UseGroup}
 			groups[row.UseGroup] = group
 		}
+		list := row.ListQuota
+		if rate := ratios[row.UseGroup]; rate > 0 {
+			list += float64(row.Quota-row.RatedQuota) / rate
+		}
+		group.ListUSD += list / common.QuotaPerUnit
 		group.Requests += row.Requests
 		group.Users++
 		group.Tokens += row.Tokens + row.CacheRead + row.CacheWrite
 		quota[row.UseGroup] += row.Quota
 		total += row.Quota
 	}
-	ratios := ratio_setting.GetGroupRatioCopy()
 	result := make([]GroupConsumption, 0, len(groups))
 	for name, group := range groups {
 		group.ConsumptionUSD = quotaUSD(quota[name])
@@ -805,8 +813,8 @@ func readGroupConsumption(r InsightsRange, staff []int, revenue float64) ([]Grou
 		group.RevenueEstimate = roundTo(float64(quota[name])/float64(max(total, 1))*revenue, 2)
 		if value, ok := ratios[name]; ok && value > 0 {
 			group.Ratio = value
-			group.ListUSD = roundTo(float64(quota[name])/common.QuotaPerUnit/value, 4)
 		}
+		group.ListUSD = roundTo(group.ListUSD, 4)
 		result = append(result, *group)
 	}
 	slices.SortFunc(result, func(a, b GroupConsumption) int {
