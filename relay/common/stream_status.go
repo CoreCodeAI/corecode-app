@@ -41,6 +41,9 @@ type StreamErrorEntry struct {
 }
 
 type StreamStatus struct {
+	// Set after the SSE scanner joins. For supplier reconciliation only, never settlement.
+	EmptyResponsesPromptShadow bool `json:"-"`
+
 	EndReason StreamEndReason
 	EndError  error
 	endOnce   sync.Once
