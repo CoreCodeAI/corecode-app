@@ -421,6 +421,9 @@ func migrateDB() error {
 	if err != nil {
 		return err
 	}
+	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
+		checkOpenTaskIndexes(DB)
+	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
 	}
@@ -446,6 +449,22 @@ func migrateDB() error {
 		}
 	}
 	return nil
+}
+
+// Polling remains correct without the optional indexes. Building them during
+// startup could hold a new release behind long-running transactions.
+func checkOpenTaskIndexes(db *gorm.DB) {
+	for _, name := range []string{"idx_tasks_open_id", "idx_tasks_open_submit_time"} {
+		var valid bool
+		if err := db.Raw(`SELECT EXISTS (SELECT 1 FROM pg_index
+            WHERE indrelid = 'tasks'::regclass AND indexrelid = to_regclass(?) AND indisvalid)`, name).Scan(&valid).Error; err != nil {
+			common.SysError(fmt.Sprintf("check task index %s: %v", name, err))
+			continue
+		}
+		if !valid {
+			common.SysLog(fmt.Sprintf("task index %s missing or invalid; see bin/postgres_open_tasks.sql", name))
+		}
+	}
 }
 
 func migrateLOGDB() error {
