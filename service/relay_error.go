@@ -19,7 +19,8 @@ import (
 // RelayAttemptsExhausted checks the request-wide channel trail, which survives
 // an auto-group change that resets the group's priority index.
 func RelayAttemptsExhausted(c *gin.Context) bool {
-	return common.RelayMaxAttempts > 0 && len(c.GetStringSlice("use_channel")) >= common.RelayMaxAttempts
+	limit := RequestPolicy(c).RelayMaxAttempts
+	return limit > 0 && len(c.GetStringSlice("use_channel")) >= limit
 }
 
 // DecideRelayRetry is the single retry decision for relay attempts. The reason

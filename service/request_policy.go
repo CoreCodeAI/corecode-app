@@ -43,6 +43,7 @@ type RequestPolicyState struct {
 	FinalLogged       bool
 	StartedAt         time.Time
 	Attempts          int
+	RelayMaxAttempts  int
 	SelectedGroup     string
 	SessionMode       string
 	SessionModeSource string
@@ -59,7 +60,10 @@ func RequestPolicy(c *gin.Context) *RequestPolicyState {
 			return value.(*RequestPolicyState)
 		}
 	}
-	state := &RequestPolicyState{StartedAt: time.Now()}
+	state := &RequestPolicyState{
+		StartedAt:        time.Now(),
+		RelayMaxAttempts: model.CurrentRequestPolicy().RelayMaxAttempts,
+	}
 	if c != nil {
 		c.Set(requestPolicyContextKey, state)
 	}

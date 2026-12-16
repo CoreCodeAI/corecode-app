@@ -59,16 +59,14 @@ func TestShouldRetryRelayErrorHonorsChannelPinOnChannelError(t *testing.T) {
 }
 
 func TestRelayBudgetSurvivesAnAutoGroupReset(t *testing.T) {
-	old := common.RelayMaxAttempts
-	t.Cleanup(func() { common.RelayMaxAttempts = old })
-	common.RelayMaxAttempts = 2
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	RequestPolicy(c).RelayMaxAttempts = 2
 	channelErr := types.NewError(errors.New("channel failed"), types.ErrorCodeChannelNoAvailableKey)
 	AppendUsedChannel(c, 3)
 	assert.Equal(t, "retry", DecideRelayRetry(c, channelErr, 1).Action)
 	AppendUsedChannel(c, 3)
 	assert.Equal(t, "attempt_budget_exhausted", DecideRelayRetry(c, channelErr, 2).Reason)
-	common.RelayMaxAttempts = 0
+	RequestPolicy(c).RelayMaxAttempts = 0
 	assert.Equal(t, "retry", DecideRelayRetry(c, channelErr, 2).Action)
 	assert.Equal(t, "retry", DecideRelayRetry(c, channelErr, 0).Action)
 }

@@ -8,16 +8,16 @@ A group change resets the priority index. A request could therefore consume mult
 
 ## Decision
 
-RELAY_MAX_ATTEMPTS caps the recorded channel trail in both relay and task submission retry decisions. The first channel and repeated attempts on a channel each consume a slot. A nonpositive value keeps the existing policy.
+Store `RelayMaxAttempts` in the request policy options. Each request takes its limit from the validated snapshot when routing starts. Both relay and task submission count the first channel and every subsequent attempt, including retries on the same channel. Zero keeps the existing retry rules. The console offers the control only when the server exposes the option.
 
 ## Alternatives considered
 
-Using the priority index as the request budget would reset it when switching groups. Reinterpreting RetryTimes would change existing cross-group policies.
+The priority index resets when switching groups. Changing `RetryTimes` would alter existing policies. A process environment variable would bypass the console and require a restart.
 
 ## Consequences
 
-Operators can select a limit from observed recovery and latency. The limit bounds app channel attempts. It cannot count account switches internal to another service.
+Operators can tune the limit after observing recovery and latency. New requests pick up the policy as each instance reloads its options. Account switches within another service have a separate budget.
 
 ## Verification
 
-Ran controller and service retry, task, group and channel tests. With a cap of two, a returning 503 went from five attempts to two. Tested the channel-error exception with and without the cap.
+Exercise option persistence, rejected writes and reloads on SQLite, MySQL and PostgreSQL. A persistent 503 with four retries and a cap of two should stop after two attempts. Check the channel-error exception with and without the cap and save the limit through the console against both policy response shapes.

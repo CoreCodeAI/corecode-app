@@ -196,6 +196,22 @@ it('session rules sit between the session defaults and the retry budget', async 
     screen.queryByRole('complementary', { name: 'Policy preview' })
   ).not.toBeInTheDocument()
 })
+it('saves and clears the request-wide limit independently of per-group retries', async () => {
+  currentOptions.RelayMaxAttempts = '0'
+  show()
+  const limit = await screen.findByRole('spinbutton', {
+    name: 'Maximum channel attempts per request',
+  })
+  expect(limit).toHaveValue(0)
+  for (const value of ['2', '0']) {
+    fireEvent.change(limit, { target: { value } })
+    await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+    await waitFor(() => expect(currentOptions.RelayMaxAttempts).toBe(value))
+    expect(vi.mocked(api.patch).mock.calls.at(-1)?.[1]).toEqual({
+      options: { RelayMaxAttempts: value },
+    })
+  }
+})
 it('editing a rule and retries saves one draft without dropping transforms or extension fields', async () => {
   show()
   const retries = await screen.findByRole('spinbutton', {
@@ -214,6 +230,11 @@ it('editing a rule and retries saves one draft without dropping transforms or ex
   })
   await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }))
   expect(api.patch).not.toHaveBeenCalled()
+  expect(
+    screen.queryByRole('spinbutton', {
+      name: 'Maximum channel attempts per request',
+    })
+  ).toBeNull()
   expect(screen.getByRole('table')).toHaveTextContent('Renamed session')
   await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
   await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1))
