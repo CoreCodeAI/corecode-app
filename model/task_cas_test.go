@@ -136,10 +136,10 @@ func TestUnfinishedTaskQueriesDatabaseMatrix(t *testing.T) {
 			DB = db
 			t.Cleanup(func() {
 				DB = previousDB
-				assert.NoError(t, db.Migrator().DropTable(&Task{}))
+				assert.NoError(t, db.Migrator().DropTable(&Task{}, &SystemTask{}))
 				assert.NoError(t, sqlDB.Close())
 			})
-			require.NoError(t, db.AutoMigrate(&Task{}))
+			require.NoError(t, db.AutoMigrate(&Task{}, &SystemTask{}))
 			var version string
 			versionQuery := "SELECT version()"
 			if dialect == "sqlite" {
@@ -158,13 +158,15 @@ func TestUnfinishedTaskQueriesDatabaseMatrix(t *testing.T) {
 						t.Cleanup(func() { assert.NoError(t, db.Delete(task).Error) })
 						unfinished := status != TaskStatusSuccess && status != TaskStatusFailure
 						assert.Equal(t, unfinished, HasUnfinishedSyncTasks())
+						page, _, err := GetUnfinishedTaskPage(context.Background(), 1)
+						require.NoError(t, err)
 						if unfinished {
-							require.Len(t, GetAllUnFinishSyncTasks(1), 1)
-							assert.Equal(t, task.ID, GetAllUnFinishSyncTasks(1)[0].ID)
+							require.Len(t, page, 1)
+							assert.Equal(t, task.ID, page[0].ID)
 							require.Len(t, GetTimedOutUnfinishedTasks(cutoff, 1), 1)
 							assert.Equal(t, task.ID, GetTimedOutUnfinishedTasks(cutoff, 1)[0].ID)
 						} else {
-							assert.Empty(t, GetAllUnFinishSyncTasks(1))
+							assert.Empty(t, page)
 							assert.Empty(t, GetTimedOutUnfinishedTasks(cutoff, 1))
 						}
 						require.NoError(t, db.Model(task).Update("submit_time", cutoff).Error)
@@ -173,6 +175,7 @@ func TestUnfinishedTaskQueriesDatabaseMatrix(t *testing.T) {
 					})
 				}
 			}
+			t.Run("rotation", testTaskPollRotation)
 		})
 	}
 }
@@ -421,4 +424,47 @@ func TestUpdateWithStatus_PersistsPluginStateAndPollFailures(t *testing.T) {
 	assert.EqualValues(t, TaskStatusInProgress, reloaded.Status)
 	assert.JSONEq(t, `{"req_key":"new"}`, string(reloaded.PrivateData.PluginState))
 	assert.Equal(t, 4, reloaded.PrivateData.PollFailures)
+}
+
+func testTaskPollRotation(t *testing.T) {
+	ctx := context.Background()
+	add := func(name string) *Task {
+		task := &Task{TaskID: name, Status: TaskStatusInProgress}
+		insertTask(t, task)
+		return task
+	}
+	record := func(name string, status SystemTaskStatus, result string) {
+		require.NoError(t, DB.Create(&SystemTask{TaskID: name, Type: SystemTaskTypeAsyncTaskPoll, Status: status, Result: result}).Error)
+	}
+	poll := func(name string, expected ...*Task) TaskPollCursor {
+		page, cursor, err := GetUnfinishedTaskPage(ctx, 2)
+		require.NoError(t, err)
+		require.Len(t, page, len(expected))
+		for i, task := range expected {
+			require.Equal(t, task.ID, page[i].ID)
+		}
+		result, err := common.Marshal(cursor)
+		require.NoError(t, err)
+		record(name, SystemTaskStatusSucceeded, string(result))
+		return cursor
+	}
+	a, b, c := add("a"), add("b"), add("c")
+	record("legacy", SystemTaskStatusSucceeded, `{"unfinished_tasks":2}`)
+	assert.Equal(t, TaskPollCursor{AfterID: b.ID, ThroughID: c.ID}, poll("first", a, b))
+	d := add("d")
+	record("failed", SystemTaskStatusFailed, `{}`)
+	record("running", SystemTaskStatusRunning, ``)
+	assert.Empty(t, poll("last", c))
+	e := add("e")
+	assert.Equal(t, TaskPollCursor{AfterID: b.ID, ThroughID: e.ID}, poll("restart", a, b))
+	add("f")
+	poll("middle", c, d)
+	require.NoError(t, DB.Model(e).Update("status", TaskStatusSuccess).Error)
+	poll("empty-tail", a, b)
+	record("bad", SystemTaskStatusSucceeded, `{"after_id":1,`)
+	poll("fallback", a, b)
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	_, _, err := GetUnfinishedTaskPage(cancelled, 2)
+	require.ErrorIs(t, err, context.Canceled)
 }

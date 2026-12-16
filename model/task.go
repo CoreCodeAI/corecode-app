@@ -412,15 +412,55 @@ func GetTimedOutUnfinishedTasks(cutoffUnix int64, limit int) []*Task {
 	return tasks
 }
 
-func GetAllUnFinishSyncTasks(limit int) []*Task {
-	var tasks []*Task
-	var err error
-	// Upstream progress can reach 100% before the task enters a terminal state.
-	err = DB.Where("status != ?", TaskStatusFailure).Where("status != ?", TaskStatusSuccess).Limit(limit).Order("id").Find(&tasks).Error
+// TaskPollCursor lives in the successful system task result so another runner
+// can continue the same pass. New arrivals wait for the next bounded pass.
+type TaskPollCursor struct {
+	AfterID   int64 `json:"after_id,omitempty"`
+	ThroughID int64 `json:"through_id,omitempty"`
+}
+
+func GetUnfinishedTaskPage(ctx context.Context, limit int) ([]*Task, TaskPollCursor, error) {
+	db := DB.WithContext(ctx)
+	var result string
+	err := db.Model(&SystemTask{}).Where("type = ? AND status = ?", SystemTaskTypeAsyncTaskPoll, SystemTaskStatusSucceeded).
+		Order("id DESC").Limit(1).Pluck("result", &result).Error
 	if err != nil {
-		return nil
+		return nil, TaskPollCursor{}, err
 	}
-	return tasks
+	var cursor TaskPollCursor
+	if result != "" && common.UnmarshalJsonStr(result, &cursor) == nil && cursor.AfterID > 0 && cursor.ThroughID > cursor.AfterID {
+		tasks, err := unfinishedTaskPage(ctx, limit, cursor)
+		if err != nil || len(tasks) > 0 {
+			return tasks, nextTaskPollCursor(tasks, limit, cursor.ThroughID), err
+		}
+		// The remaining tasks finished between runs. Restart without an idle tick.
+	}
+	tasks, err := unfinishedTaskPage(ctx, limit, TaskPollCursor{})
+	if err != nil || limit <= 0 || len(tasks) < limit {
+		return tasks, TaskPollCursor{}, err
+	}
+	// Read the primary key high water mark only on a full first page.
+	var through int64
+	err = db.Model(&Task{}).Order("id DESC").Limit(1).Pluck("id", &through).Error
+	return tasks, nextTaskPollCursor(tasks, limit, through), err
+}
+
+func unfinishedTaskPage(ctx context.Context, limit int, cursor TaskPollCursor) ([]*Task, error) {
+	// Upstream progress can reach 100% before the task enters a terminal state.
+	query := DB.WithContext(ctx).Where("status != ?", TaskStatusFailure).Where("status != ?", TaskStatusSuccess)
+	if cursor.AfterID > 0 {
+		query = query.Where("id > ? AND id <= ?", cursor.AfterID, cursor.ThroughID)
+	}
+	var tasks []*Task
+	err := query.Limit(limit).Order("id").Find(&tasks).Error
+	return tasks, err
+}
+
+func nextTaskPollCursor(tasks []*Task, limit int, through int64) TaskPollCursor {
+	if limit > 0 && len(tasks) == limit && tasks[limit-1].ID < through {
+		return TaskPollCursor{AfterID: tasks[limit-1].ID, ThroughID: through}
+	}
+	return TaskPollCursor{}
 }
 
 // HasUnfinishedSyncTasks reports whether at least one async (Suno/video) task is
