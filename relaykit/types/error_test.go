@@ -74,3 +74,22 @@ func TestClaudeErrorTypeComesFromTheUpstreamOrTheStatus(t *testing.T) {
 		})
 	}
 }
+
+// A message an upstream sent loses the group it names before the client reads
+// it: a supplier's group name tells the customer what the supplier sells. An
+// error this gateway worded itself keeps its group, which is the customer's
+// own.
+func TestUpstreamGroupNameStaysInsideTheGateway(t *testing.T) {
+	upstream := WithOpenAIError(OpenAIError{
+		Message: "No available channel for model claude-opus-5-5 under group Claude 真0注入开透传-可蒸馏-特殊 (distributor)",
+		Type:    "new_api_error",
+		Code:    "model_not_found",
+	}, http.StatusServiceUnavailable)
+	assert.Equal(t, "No available channel for model claude-opus-5-5 (distributor)", upstream.ToOpenAIError().Message)
+	assert.Equal(t, "No available channel for model claude-opus-5-5 (distributor)", upstream.ToClaudeError().Message)
+
+	local := NewErrorWithStatusCode(errors.New("No available channel for model gpt-6 under group auto (retry)"),
+		ErrorCodeGetChannelFailed, http.StatusServiceUnavailable)
+	assert.Equal(t, "No available channel for model gpt-6 under group auto (retry)", local.ToOpenAIError().Message,
+		"this gateway's own message names the customer's own group")
+}

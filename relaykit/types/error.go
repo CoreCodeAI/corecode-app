@@ -201,8 +201,22 @@ func (e *NewAPIError) ErrorWithStatusCode() string {
 	return fmt.Sprintf("status_code=%d, %s", e.StatusCode, msg)
 }
 
+// fromUpstream reports an error whose text an upstream sent, as opposed to one
+// this gateway worded itself. Only an upstream's wording can name a group this
+// gateway must not pass on: this gateway's own messages name the group of the
+// customer's own key, which the console shows.
+func (e *NewAPIError) fromUpstream() bool {
+	if e == nil {
+		return false
+	}
+	return e.errorType == ErrorTypeOpenAIError || e.errorType == ErrorTypeClaudeError ||
+		e.errorType == ErrorTypeGeminiError || e.errorType == ErrorTypeRerankError ||
+		e.errorType == ErrorTypeUpstreamError
+}
+
 // MaskSensitiveError masks the upstream addresses of the channel that produced
-// the error in the error text; see kitutil.MaskSensitiveInfo.
+// the error in the error text; see kitutil.MaskSensitiveInfo. A message an
+// upstream sent also loses the group it names; see MaskGroupName.
 func (e *NewAPIError) MaskSensitiveError(upstreamURLs ...string) string {
 	if e == nil {
 		return ""
@@ -286,6 +300,9 @@ func (e *NewAPIError) ToOpenAIError(upstreamURLs ...string) OpenAIError {
 	if e.errorCode != ErrorCodeCountTokenFailed {
 		result.Message = kitutil.MaskSensitiveInfo(result.Message, upstreamURLs...)
 	}
+	if e.fromUpstream() {
+		result.Message = kitutil.MaskGroupName(result.Message)
+	}
 	if result.Message == "" {
 		result.Message = string(e.errorType)
 	}
@@ -358,6 +375,9 @@ func (e *NewAPIError) ToClaudeError(upstreamURLs ...string) ClaudeError {
 	}
 	if e.errorCode != ErrorCodeCountTokenFailed {
 		result.Message = kitutil.MaskSensitiveInfo(result.Message, upstreamURLs...)
+	}
+	if e.fromUpstream() {
+		result.Message = kitutil.MaskGroupName(result.Message)
 	}
 	if result.Message == "" {
 		result.Message = string(e.errorType)

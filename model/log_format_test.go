@@ -329,3 +329,18 @@ func TestRequestBodyReadIsAdminOnly(t *testing.T) {
 		"content_length": float64(4096), "bytes": float64(20), "read_ms": float64(79000), "error": "unexpected EOF",
 	}, adminInfo["request_body"])
 }
+
+// A customer's own error log does not carry the group an upstream named: a
+// supplier's group name tells the customer what the supplier sells. The stored
+// row keeps it, so administrators and the site's own counts still read it.
+func TestUserLogViewHidesTheUpstreamGroupName(t *testing.T) {
+	const stored = "status_code=503, No available channel for model claude-opus-5-5 under group Claude 真0注入开透传-可蒸馏-特殊 (distributor)"
+
+	userView := []*Log{{Type: LogTypeError, Content: stored}}
+	formatUserLogs(userView, 0)
+	assert.Equal(t, "status_code=503, No available channel for model claude-opus-5-5 (distributor)", userView[0].Content)
+
+	adminView := []*Log{{Type: LogTypeError, Content: stored}}
+	FormatAdminLogs(adminView)
+	assert.Equal(t, stored, adminView[0].Content, "an administrator still reads the upstream's own wording")
+}
