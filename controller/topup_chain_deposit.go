@@ -550,14 +550,29 @@ func RunChainDepositPass(ctx context.Context) error {
 			return nil
 		}
 		var alerts []string
+		var firstErr error
+		seenUsers := make(map[int]bool)
 		for i := range feed.Items {
 			item := &feed.Items[i]
 			switch {
 			case item.Kind == "total" && item.Total != nil:
+				// After an error, allow only the first total of each other user
+				// on this page. Applying a later total could combine deposits
+				// across bonus tiers or make an earlier one look like a decrease
+				// when we replay the page.
+				if firstErr != nil && seenUsers[item.Total.UserID] {
+					continue
+				}
+				if err := ctx.Err(); err != nil {
+					return err
+				}
+				seenUsers[item.Total.UserID] = true
 				alert, err := applyChainDepositTotal(item.Total)
 				if err != nil {
-					// Leave the cursor where it is: the page is read again.
-					return fmt.Errorf("feed seq %d: %w", item.Seq, err)
+					if firstErr == nil {
+						firstErr = fmt.Errorf("feed seq %d: %w", item.Seq, err)
+					}
+					continue
 				}
 				if alert != "" {
 					alerts = append(alerts, alert)
@@ -565,6 +580,9 @@ func RunChainDepositPass(ctx context.Context) error {
 			case item.Kind == "alert" && item.Alert != nil:
 				alerts = append(alerts, chainDepositAlertText(item.Alert))
 			}
+		}
+		if firstErr != nil {
+			return firstErr
 		}
 		won, err := model.AdvanceChainDepositCursor(cursor, feed.Next)
 		if err != nil {
@@ -586,7 +604,7 @@ func RunChainDepositPass(ctx context.Context) error {
 
 // chainDepositPassAlertAfter is how many scheduled passes in a row may fail
 // before the operators hear of it: five minutes of 15-second passes. A total
-// that fails every time holds the cursor, and every credit after it waits.
+// that fails every time holds the cursor and delays later pages.
 const chainDepositPassAlertAfter = 20
 
 var chainDepositPassFailures atomic.Int64
@@ -601,7 +619,7 @@ func noteChainDepositPass(err error) {
 		return
 	}
 	if chainDepositPassFailures.Add(1) == chainDepositPassAlertAfter {
-		sendChainDepositFeishu(fmt.Sprintf("🚨 链上充值严重告警: 入账连续 %d 次失败（约 5 分钟），之后的链上入账都在等待：%s",
+		sendChainDepositFeishu(fmt.Sprintf("🚨 链上充值严重告警: 入账连续 %d 次失败（约 5 分钟），游标停滞，部分链上入账延迟：%s",
 			chainDepositPassAlertAfter, truncateChainDepositText(err.Error())))
 	}
 }
