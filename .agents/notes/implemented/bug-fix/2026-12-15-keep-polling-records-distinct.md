@@ -16,7 +16,9 @@ A channel prefix alone still collides across accounts on that channel.
 
 ## Consequences
 
-This preserves polling for legacy tasks that use the public ID as a fallback. Upstream IDs still have to identify a single task within one credential account on one channel.
+This preserves polling for legacy tasks that use the public ID as a fallback. New asynchronous submissions reserve a unique digest of channel, length-prefixed account and upstream ID in the task INSERT. An insert conflict takes the existing failed-insert refund path before a response is sent. Inline terminal results and missing IDs have no claim. A completed async task keeps its claim for the lifetime of its row. Existing rows keep NULL, so operators must reconcile pre-upgrade collisions separately and drain older writers before relying on this constraint.
+
+On an existing large PostgreSQL installation run `bin/postgres_task_identity.sql` before rollout to build the unique index outside startup. Verify the index is valid before starting new writers. Fresh databases use the schema migration.
 
 ## Verification
 

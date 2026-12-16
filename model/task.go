@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql/driver"
 	"encoding/json"
+	"fmt"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -68,6 +69,10 @@ type Task struct {
 	Properties Properties            `json:"properties" gorm:"type:json"`
 	Username   string                `json:"username,omitempty" gorm:"-"`
 	// 禁止返回给用户，内部可能包含key等隐私信息
+	// Only newly submitted asynchronous tasks claim a provider ID. Older rows
+	// and inline responses have no claim, so an upgrade tolerates legacy duplicates.
+	UpstreamIdentity *string `json:"-" gorm:"type:char(64);uniqueIndex;<-:create"`
+
 	PrivateData TaskPrivateData `json:"-" gorm:"column:private_data;type:json"`
 	Data        json.RawMessage `json:"data" gorm:"type:json"`
 }
@@ -556,6 +561,15 @@ func (Task *Task) Insert() error {
 // (for example "data" when the submit route discards the upstream snapshot)
 // while the in-memory task keeps its values for presentation.
 func (Task *Task) InsertWithContext(ctx context.Context, omitColumns ...string) error {
+	Task.UpstreamIdentity = nil
+	if id := Task.PrivateData.UpstreamTaskID; id != "" && Task.Status != TaskStatusSuccess && Task.Status != TaskStatusFailure {
+		// Prefix the account length to keep arbitrary IDs unambiguous and hash
+		// the exact bytes so database collations cannot fold distinct IDs.
+		account := Task.PrivateData.CredentialAccount
+		key := fmt.Sprintf("%d:%d:%s%s", Task.ChannelId, len(account), account, id)
+		digest := fmt.Sprintf("%x", common.Sha256Raw([]byte(key)))
+		Task.UpstreamIdentity = &digest
+	}
 	tx := DB.WithContext(ctx)
 	if len(omitColumns) > 0 {
 		tx = tx.Omit(omitColumns...)
