@@ -1087,8 +1087,15 @@ func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
 				body, err := io.ReadAll(resp.Body)
 				require.NoError(t, err)
 				assert.Contains(t, string(body), created)
-				if tc.event != "" {
-					assert.Contains(t, string(body), tc.event)
+				// The relay delivers CoreCode copy for an upstream error, so this
+				// case asserts the public message and that the provider text is gone.
+				want := tc.event
+				if tc.name == "untyped error" {
+					want = `"message":"CoreCode is temporarily unavailable. Please try again later.`
+					assert.NotContains(t, string(body), "upstream unavailable")
+				}
+				if want != "" {
+					assert.Contains(t, string(body), want)
 				}
 			}
 			select {
