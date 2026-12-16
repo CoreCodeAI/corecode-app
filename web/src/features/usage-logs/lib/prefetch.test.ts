@@ -134,3 +134,40 @@ describe('prefetchCommonLogsPage', () => {
     expect(sent).toHaveLength(2)
   })
 })
+
+test('the next admin page uses the cursor once and keeps the numbered page count', async () => {
+  signInAs(ROLE.ADMIN)
+  setPhone(false)
+  const search = { page: 2, model: 'model-a' }
+  prefetchCommonLogsPage(search)
+  await vi.waitFor(() => expect(sent).toHaveLength(1))
+  expect(sent[0]).toContain('/stat?')
+  const get = vi.spyOn(api, 'get').mockResolvedValue({
+    data: {
+      success: true,
+      data: { items: [], total: -1, next_cursor: '100:10' },
+    },
+  })
+  const response = await fetchLogsByCategory({
+    logCategory: 'common',
+    isAdmin: true,
+    page: 2,
+    pageSize: 20,
+    searchParams: search,
+    columnFilters: [],
+    previousPage: {
+      items: [],
+      total: 87,
+      page: 1,
+      page_size: 20,
+      next_cursor: '100:30',
+    },
+  })
+  expect(get).toHaveBeenCalledTimes(1)
+  expect(
+    new URL(get.mock.calls[0][0], 'https://example.test').searchParams.get(
+      'before'
+    )
+  ).toBe('100:30')
+  expect(response.data?.total).toBe(87)
+})

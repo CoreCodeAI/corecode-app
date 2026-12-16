@@ -279,7 +279,24 @@ export async function fetchLogsByCategory(
       columnFilters,
       isAdmin,
     })
-    return isAdmin ? await getAllLogs(params) : await getUserLogs(params)
+    if (!isAdmin) return getUserLogs(params)
+    const previous = config.previousPage
+    if (
+      !previous?.next_cursor ||
+      previous.page !== page - 1 ||
+      previous.page_size !== pageSize
+    ) {
+      return getAllLogs(params)
+    }
+    const result = await getAllLogs({ ...params, before: previous.next_cursor })
+    if (result.data?.total !== -1) return result
+    // A cursor keeps the original result set's count. The last page gives
+    // the exact end even if older rows disappeared during pagination.
+    const end = (page - 1) * pageSize + result.data.items.length
+    const total = result.data.next_cursor
+      ? Math.max(previous.total, end + 1)
+      : end
+    return { ...result, data: { ...result.data, total } }
   }
 
   // For drawing and task logs
