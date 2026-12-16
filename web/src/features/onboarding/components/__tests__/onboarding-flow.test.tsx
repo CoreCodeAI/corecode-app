@@ -52,6 +52,8 @@ type Mock = {
   groups: unknown
   wallet: number
   requestCount: number
+  logs?: { created_at: number; token_id: number; type: number; other: string }[]
+  serverNow?: number
 }
 
 let mock: Mock
@@ -60,6 +62,18 @@ let client: QueryClient
 const ok = (data: unknown) => Promise.resolve({ data: { success: true, data } })
 
 function route(url: string) {
+  if (url.startsWith('/api/log/self?')) {
+    const start = Number(
+      new URL(url, 'http://localhost').searchParams.get('start_timestamp')
+    )
+    const items = (mock.logs ?? []).filter((log) => log.created_at >= start)
+    return Promise.resolve({
+      data: { success: true, data: { items } },
+      headers: mock.serverNow
+        ? { date: new Date(mock.serverNow * 1000).toUTCString() }
+        : {},
+    })
+  }
   if (url.startsWith('/api/token/?')) return ok({ items: mock.keys })
   if (url === '/api/token/9') {
     return ok({
@@ -164,6 +178,24 @@ describe('OnboardingWizard key step', () => {
     )
   })
 
+  it('checks for a request made with the newly created key before advancing', async () => {
+    await renderWithProviders(<OnboardingWizard onClose={() => {}} />)
+    const user = await pickClient('^Claude Code')
+    await screen.findByLabelText('Configuration snippet')
+    mock.logs = [
+      {
+        type: 2,
+        token_id: 9,
+        created_at: Math.floor(Date.now() / 1000),
+        other: '{}',
+      },
+    ]
+    await user.click(screen.getByRole('button', { name: /pasted it/ }))
+    expect(
+      await screen.findByText('First request received ✓')
+    ).toBeInTheDocument()
+  })
+
   it('creates the key in the external group for an OpenAI-compatible client', async () => {
     await renderWithProviders(<OnboardingWizard onClose={() => {}} />)
     await pickClient('^OpenAI-compatible')
@@ -252,10 +284,47 @@ describe('OnboardingWizard key step', () => {
 })
 
 describe('OnboardingWaitStep', () => {
-  it('turns green when the request count goes from 0 to above 0', async () => {
+  it.each([-60, 60])(
+    'anchors the wizard to log server time with %i seconds of clock skew',
+    async (skew) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      mock.serverNow = 120
+      vi.setSystemTime((mock.serverNow + skew) * 1000)
+      const request = { type: 2, token_id: 9, created_at: 99, other: '{}' }
+      mock.logs = [request]
+      await renderWithProviders(
+        <OnboardingWaitStep
+          client='claude-code'
+          selected={{ id: 9, name: 'Default key' }}
+          startedAt={100 + skew}
+        />
+      )
+      await waitFor(() => expect(api.get).toHaveBeenCalled())
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ONBOARDING_POLL_MS + 100)
+      })
+      expect(screen.queryByText('First request received ✓')).toBeNull()
+      expect(vi.mocked(api.get).mock.calls.at(-1)?.[0]).toContain(
+        'start_timestamp=100'
+      )
+      mock.logs = [{ ...request, created_at: 101 }]
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(ONBOARDING_POLL_MS + 100)
+      })
+      expect(
+        await screen.findByText('First request received ✓')
+      ).toBeInTheDocument()
+    }
+  )
+
+  it('waits for the selected key and excludes earlier, fee-only and interrupted requests', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     await renderWithProviders(
-      <OnboardingWaitStep client='claude-code' baselineRequests={0} />
+      <OnboardingWaitStep
+        client='claude-code'
+        selected={{ id: 9, name: 'Default key' }}
+        startedAt={100}
+      />
     )
     expect(
       await screen.findByText('Waiting for your first request…')
@@ -263,6 +332,18 @@ describe('OnboardingWaitStep', () => {
     expect(screen.queryByText('First request received ✓')).toBeNull()
 
     mock.requestCount = 1
+    const request = { type: 2, token_id: 9, created_at: 101, other: '{}' }
+    mock.logs = [
+      { ...request, token_id: 8 },
+      { ...request, created_at: 99 },
+      { ...request, other: '{"violation_fee":true}' },
+      { ...request, other: '{"stream_status":{"end_reason":"timeout"}}' },
+    ]
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ONBOARDING_POLL_MS + 100)
+    })
+    expect(screen.queryByText('First request received ✓')).toBeNull()
+    mock.logs = [request]
     await act(async () => {
       await vi.advanceTimersByTimeAsync(ONBOARDING_POLL_MS + 100)
     })
@@ -278,7 +359,11 @@ describe('OnboardingWaitStep', () => {
   it('stops polling after it is unmounted', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true })
     const view = await renderWithProviders(
-      <OnboardingWaitStep client='claude-code' baselineRequests={0} />
+      <OnboardingWaitStep
+        client='claude-code'
+        selected={{ id: 9, name: 'Default key' }}
+        startedAt={100}
+      />
     )
     await screen.findByText('Waiting for your first request…')
     view.unmount()

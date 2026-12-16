@@ -145,6 +145,7 @@ export function OnboardingKeyStep(props: {
   client: OnboardingClient
   /** Keys made by this wizard, until the keys list includes them. */
   createdKeys: ApiKey[]
+  onSelected: (key: Pick<ApiKey, 'id' | 'name'> | null) => void
   onCreated: (key: ApiKey) => void
 }) {
   const { t } = useTranslation()
@@ -181,6 +182,17 @@ export function OnboardingKeyStep(props: {
   const placement = pickOnboardingGroup(groups, props.client)
   const loaded = groupsQuery.isSuccess && keysQuery.isSuccess
   const loadFailed = groupsQuery.isError || keysQuery.isError
+
+  const { onSelected } = props
+  const selectedId = selectedKey?.id
+  const selectedName = selectedKey?.name
+  useEffect(() => {
+    onSelected(
+      loaded && selectedId && selectedName !== undefined
+        ? { id: selectedId, name: selectedName }
+        : null
+    )
+  }, [loaded, selectedId, selectedName, onSelected])
 
   // No key fits the client: make one in the group built for it. The ref keeps
   // a re-render or StrictMode's second effect run from making two.
