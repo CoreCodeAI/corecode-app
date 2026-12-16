@@ -28,6 +28,7 @@ func setHKDPerCNYForTest(t *testing.T, rate string) {
 	hkdPerCNY.rate = decimal.RequireFromString(rate)
 	hkdPerCNY.fetchedAt = time.Now()
 	hkdPerCNY.nextFetch = time.Now().Add(hkdPerCNYRefresh)
+	hkdPerCNYLatest.Store(&hkdPerCNYQuote{rate: hkdPerCNY.rate, fetchedAt: hkdPerCNY.fetchedAt})
 }
 
 func resetHKDPerCNYForTest(t *testing.T) {
