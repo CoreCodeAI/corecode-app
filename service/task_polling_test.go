@@ -3,6 +3,7 @@ package service
 import (
 	"bytes"
 	"context"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -718,6 +719,52 @@ func TestUpdateSunoTasksStalePollsRefundExactlyOnce(t *testing.T) {
 	assert.Equal(t, initialUserQuota+taskQuota, getUserQuota(t, userID))
 	assert.Equal(t, initialTokenQuota+taskQuota, getTokenRemainQuota(t, tokenID))
 	assert.Equal(t, int64(1), countLogs(t))
+}
+
+func TestPollChannelLookupFailureLeavesTaskForRecovery(t *testing.T) {
+	for _, batch := range []bool{false, true} {
+		t.Run(fmt.Sprintf("batch=%t", batch), func(t *testing.T) {
+			truncate(t)
+			const userID, channelID = 402, 88101
+			seedUser(t, userID, 10000)
+			task := makeTask(userID, channelID, 1200, 0, BillingSourceWallet, 0)
+			task.Status = model.TaskStatusInProgress
+			task.TaskID = "lookup_retry"
+			require.NoError(t, model.DB.Create(task).Error)
+			upstream := task.GetUpstreamTaskID()
+			tasks := map[string]*model.Task{upstream: task}
+			ctx := context.Background()
+			var err error
+			if batch {
+				err = updateBatchTasks(ctx, &scriptedBatchPollingAdaptor{}, channelID, []string{upstream}, tasks)
+			} else {
+				err = updateVideoTasks(ctx, task.Platform, channelID, []string{upstream}, tasks)
+			}
+			require.Error(t, err)
+			var persisted model.Task
+			require.NoError(t, model.DB.First(&persisted, task.ID).Error)
+			assert.EqualValues(t, model.TaskStatusInProgress, persisted.Status)
+			assert.Equal(t, 1200, persisted.Quota)
+			assert.Equal(t, 10000, getUserQuota(t, userID))
+			assert.Zero(t, countLogs(t))
+		})
+	}
+}
+
+func TestVideoPollCannotRefundAnAlreadyFailedTask(t *testing.T) {
+	truncate(t)
+	const userID = 402
+	seedUser(t, userID, 10000)
+	task := makeTask(userID, 5, 1200, 0, BillingSourceWallet, 0)
+	task.Status = model.TaskStatusFailure
+	task.TaskID = "historical_failure"
+	require.NoError(t, model.DB.Create(task).Error)
+	upstream := task.GetUpstreamTaskID()
+	adaptor := &scriptedPollingAdaptor{parse: &relaycommon.TaskInfo{Status: model.TaskStatusFailure}}
+	require.NoError(t, updateVideoSingleTask(context.Background(), adaptor, &model.Channel{Type: constant.ChannelTypeKling}, upstream, map[string]*model.Task{upstream: task}))
+	assert.Equal(t, 10000, getUserQuota(t, userID))
+	assert.Equal(t, 1200, getTaskQuota(t, task.ID))
+	assert.Zero(t, countLogs(t))
 }
 
 func TestRunTaskPollingOnceDoesNotRefundHistoricalFailedTask(t *testing.T) {
