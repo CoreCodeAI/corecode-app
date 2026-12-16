@@ -48,9 +48,17 @@ export function prefetchCommonLogsPage(search: Record<string, unknown>): void {
       : (getStoredPageSize() ?? defaultPageSize)
   const params = { searchParams: search, columnFilters: [], isAdmin }
   // The URLs getAllLogs/getUserLogs and getLogStats/getUserLogStats build.
-  prefetchGet(
-    logsUrl('/api/log', buildApiParams({ ...params, page, pageSize }), isAdmin)
-  )
+  // The table may have a cursor for the next admin page. Avoid starting a
+  // second, offset-based fetch before the table can check its query cache.
+  if (!isAdmin || page === 1) {
+    prefetchGet(
+      logsUrl(
+        '/api/log',
+        buildApiParams({ ...params, page, pageSize }),
+        isAdmin
+      )
+    )
+  }
   prefetchGet(
     logStatsUrl(
       '/api/log',
