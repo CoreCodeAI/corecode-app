@@ -38,6 +38,7 @@ import { fileURLToPath } from 'node:url'
 
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'src')
 const ROUTES = path.join(SRC, 'routes')
+const SETTINGS = path.join(SRC, 'features', 'system-settings')
 const EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx']
 const IMPORT =
   /\bfrom\s*['"]([^'"]+)['"]|\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)|\bimport\s+['"]([^'"]+)['"]/g
@@ -144,7 +145,13 @@ function routeModules(ids) {
     if (seen.has(file) || !fs.existsSync(file)) continue
     seen.add(file)
     if (path.basename(file) === 'routeTree.gen.ts') continue
+    // The sidebar reads settings titles from these registries. Their lazy
+    // editors mount only on settings routes, which load the full locale.
+    const settingsRegistry =
+      path.basename(file) === 'section-registry.tsx' &&
+      path.dirname(path.dirname(file)) === SETTINGS
     for (const m of fs.readFileSync(file, 'utf8').matchAll(IMPORT)) {
+      if (settingsRegistry && m[2]) continue
       const target = resolveImport(file, m[1] ?? m[2] ?? m[3])
       if (target) queue.push(target)
     }
