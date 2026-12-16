@@ -995,6 +995,101 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 	}
 }
 
+func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
+	const created = `{"type":"response.created","response":{"id":"partial","status":"in_progress","output":[],"usage":null}}`
+	for _, tc := range []struct {
+		name, event string
+		shadow      bool
+		end         string
+		fixed       bool
+	}{
+		{"disconnect before output", "", false, "client_gone", false},
+		{"EOF before output", "", false, "eof", false},
+		{"fixed charge", `{"type":"response.in_progress","response":{"status":"in_progress"}}`, false, "done", true},
+		{"metadata only", `{"type":"response.in_progress","response":{"status":"in_progress"}}`, true, "done", false},
+		{"untyped error", `{"error":{"message":"upstream unavailable"}}`, true, "done", false},
+		{"real input usage", `{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":2}}}`, false, "done", false},
+		{"incomplete", `{"type":"response.incomplete","response":{"status":"incomplete"}}`, false, "done", false},
+		{"early usage", `{"type":"response.in_progress","response":{"usage":{"input_tokens":1}}}`, false, "done", false},
+		{"reasoning", `{"type":"response.reasoning_text.delta","delta":"thought"}`, false, "done", false},
+		{"tool without text", `{"type":"response.output_item.done","item":{"type":"function_call","name":"shell"}}`, false, "done", false},
+		{"image", `{"type":"response.image_generation_call.partial_image","partial_image_b64":"image"}`, false, "done", false},
+		{"embedded output", `{"type":"response.in_progress","response":{"output":[{"type":"reasoning"}]}}`, false, "done", false},
+		{"unknown payload", `{"type":"response.in_progress","response":{"status":"in_progress"},"audio":"payload"}`, false, "done", false},
+		{"vendor tool counts", `{"type":"response.in_progress","response":{"tool_usage":{"web_search":{"num_requests":1}}}}`, false, "done", false},
+		{"text", `{"type":"response.output_text.delta","delta":"hello"}`, false, "done", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			expr := `tier("input", p * 2)`
+			wantQuota := 2
+			if tc.fixed {
+				expr, wantQuota = `tier("request", fixed(0.002))`, 1000
+			}
+			fixture := newResponsesWSBillingTest(t, expr, func(*websocket.Conn, *http.Request) {}, created, tc.event)
+			constant.CountToken = true
+			if tc.end != "done" {
+				fixture.httpUpstream = func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "text/event-stream")
+					_, _ = fmt.Fprintf(w, "data: %s\n\n", created)
+					if tc.end == "client_gone" {
+						w.(http.Flusher).Flush()
+						<-r.Context().Done()
+					}
+				}
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, fixture.gatewayURL+"/v1/responses", strings.NewReader(`{"model":"ws-billing","input":"hello","stream":true,"max_output_tokens":1}`))
+			require.NoError(t, err)
+			req.Header.Set("Authorization", "Bearer sk-"+fixture.token.Key)
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := (&http.Client{Timeout: 5 * time.Second}).Do(req)
+			require.NoError(t, err)
+			defer resp.Body.Close()
+			require.Equal(t, http.StatusOK, resp.StatusCode)
+			if tc.end == "client_gone" {
+				line, err := bufio.NewReader(resp.Body).ReadString('\n')
+				require.NoError(t, err)
+				require.Contains(t, line, "response.created")
+				cancel()
+			} else {
+				body, err := io.ReadAll(resp.Body)
+				require.NoError(t, err)
+				assert.Contains(t, string(body), created)
+				if tc.event != "" {
+					assert.Contains(t, string(body), tc.event)
+				}
+			}
+			select {
+			case <-fixture.httpDone:
+			case <-time.After(5 * time.Second):
+				t.Fatal("HTTP request did not finish")
+			}
+			assertResponsesWSAccounting(t, fixture, []int{wantQuota})
+			var log model.Log
+			require.NoError(t, model.LOG_DB.Where("token_id = ? AND type = ?", fixture.token.Id, model.LogTypeConsume).First(&log).Error)
+			var other map[string]any
+			require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+			stream, ok := other["stream_status"].(map[string]any)
+			require.True(t, ok)
+			assert.Equal(t, tc.end, stream["end_reason"])
+			admin, ok := other["admin_info"].(map[string]any)
+			require.True(t, ok)
+			if tc.shadow {
+				assert.Equal(t, true, admin["responses_empty_prompt_shadow"])
+				assert.Equal(t, 2, log.PromptTokens)
+				assert.Zero(t, log.CompletionTokens)
+				logs, _, err := model.GetUserLogs(fixture.user.Id, model.LogFilter{Type: model.LogTypeConsume}, 0, 1)
+				require.NoError(t, err)
+				require.Len(t, logs, 1)
+				assert.NotContains(t, logs[0].Other, "responses_empty_prompt_shadow")
+			} else {
+				assert.NotContains(t, admin, "responses_empty_prompt_shadow")
+			}
+		})
+	}
+}
+
 func TestResponsesHTTPHealthCountsFinalResult(t *testing.T) {
 	for _, tc := range []struct {
 		name, code            string
