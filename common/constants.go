@@ -175,6 +175,12 @@ var RequestInterval time.Duration
 var SyncFrequency int // unit is second
 
 var BatchUpdateEnabled = false
+var BatchUsageOnly = false
+
+func BatchUsageEnabled() bool {
+	return BatchUpdateEnabled || BatchUsageOnly
+}
+
 var BatchUpdateInterval int
 
 var RelayTimeout int // unit is second
