@@ -938,6 +938,49 @@ func TestRefundMidjourneyQuotaUsesLegacyChannelFallbackWithoutTokenAdjustment(t 
 // RefundTaskQuota tests
 // ===========================================================================
 
+func TestRefundTaskQuotaRejectsStaleCopies(t *testing.T) {
+	for _, source := range []string{BillingSourceWallet, BillingSourceSubscription} {
+		t.Run(source, func(t *testing.T) {
+			truncate(t)
+			const userID, tokenID, channelID, subID = 930, 931, 932, 933
+			seedUser(t, userID, 10000)
+			seedToken(t, tokenID, userID, "sk-refund-once", 5000)
+			seedChannel(t, channelID)
+			seedSubscription(t, subID, userID, 100000, 50000)
+			seedChargedAccounting(t, userID, channelID, tokenID, 1200, 1)
+			task := makeTask(userID, channelID, 1200, tokenID, source, subID)
+			task.Status = model.TaskStatusFailure
+			require.NoError(t, model.DB.Create(task).Error)
+			stale := *task
+			require.True(t, RefundTaskQuota(context.Background(), task, "failed"))
+			assert.False(t, RefundTaskQuota(context.Background(), &stale, "same failure"))
+			if source == BillingSourceWallet {
+				assert.Equal(t, 11200, getUserQuota(t, userID))
+				assert.EqualValues(t, 50000, getSubscriptionUsed(t, subID))
+			} else {
+				assert.Equal(t, 10000, getUserQuota(t, userID))
+				assert.EqualValues(t, 48800, getSubscriptionUsed(t, subID))
+			}
+			assert.Equal(t, 6200, getTokenRemainQuota(t, tokenID))
+			assert.Zero(t, getChannelUsedQuota(t, channelID))
+			assert.EqualValues(t, 1, countLogs(t))
+		})
+	}
+}
+
+func TestRefundTaskQuotaRollsBackMarkerAtWalletLimit(t *testing.T) {
+	truncate(t)
+	seedUser(t, 934, common.MaxWalletQuota)
+	task := makeTask(934, 935, 1200, 0, BillingSourceWallet, 0)
+	task.Status = model.TaskStatusFailure
+	require.NoError(t, model.DB.Create(task).Error)
+	assert.False(t, RefundTaskQuota(context.Background(), task, "failed"))
+	assert.Equal(t, 1200, getTaskQuota(t, task.ID))
+	assert.Equal(t, 1200, task.Quota)
+	assert.Equal(t, common.MaxWalletQuota, getUserQuota(t, 934))
+	assert.Zero(t, countLogs(t))
+}
+
 func TestRefundTaskQuota_Wallet(t *testing.T) {
 	truncate(t)
 	ctx := context.Background()
@@ -1020,6 +1063,30 @@ func TestRefundTaskQuota_Subscription(t *testing.T) {
 	require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
 	assert.Equal(t, "subscription", other["billing_source"])
 	assert.Equal(t, float64(subID), other["subscription_id"])
+}
+
+func TestTaskSubscriptionRefundRequiresFullCredit(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		used, reset int64
+	}{
+		{"empty", 0, 0}, {"partial", 999, 0}, {"new period", 5000, 201},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			seedSubscription(t, 1, 2, 10000, tc.used)
+			require.NoError(t, model.DB.Model(&model.UserSubscription{}).Where("id = ?", 1).Update("last_reset_time", tc.reset).Error)
+			task := makeTask(2, 3, 1000, 0, BillingSourceSubscription, 1)
+			task.Status = model.TaskStatusFailure
+			task.SubmitTime = 200
+			require.NoError(t, model.DB.Create(task).Error)
+			require.ErrorIs(t, model.RefundTaskFunding(task, 1), model.ErrTaskSubscriptionRefundReview)
+			assert.False(t, RefundTaskQuota(context.Background(), task, "failed"))
+			assert.Equal(t, 1000, getTaskQuota(t, task.ID))
+			assert.Equal(t, tc.used, getSubscriptionUsed(t, 1))
+			assert.Zero(t, countLogs(t))
+		})
+	}
 }
 
 func TestRefundTaskQuota_ZeroQuota(t *testing.T) {
