@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 
@@ -287,6 +287,48 @@ const risk = {
   off_whitelist: 0,
   shared_ips: [],
 } as unknown as RiskInsights
+
+it('starts comparisons independently after each current result settles', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  const calls: string[] = []
+  let release!: () => void
+  const pending = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const query = (period: string) => (view: InsightsView) => ({
+    queryKey: [period, view],
+    staleTime: Infinity,
+    queryFn: async () => {
+      calls.push(`${period}-${view}`)
+      if (period === 'current' && view === 'finance') await pending
+      if (period === 'current' && view === 'risk') {
+        throw new Error('unavailable')
+      }
+      return null
+    },
+  })
+  render(
+    <QueryClientProvider client={client}>
+      <OverviewTab
+        current={query('current')}
+        previous={query('earlier')}
+        refreshMs={{}}
+      />
+    </QueryClientProvider>
+  )
+  await waitFor(() =>
+    expect(calls.filter((call) => call.startsWith('earlier-'))).toHaveLength(5)
+  )
+  expect(calls).toContain('earlier-quality')
+  expect(calls).toContain('current-finance')
+  expect(calls).toContain('earlier-risk')
+  expect(calls).not.toContain('earlier-finance')
+  release()
+  await waitFor(() => expect(calls).toContain('earlier-finance'))
+  expect(calls.filter((call) => call.startsWith('earlier-'))).toHaveLength(6)
+})
 
 describe('overview with a source missing', () => {
   it('shows - with no change for a failed source, never a zero', async () => {
