@@ -16,7 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { describe, expect, test } from 'vitest'
+import fs from 'node:fs'
+import path from 'node:path'
+
+import { describe, expect, test, vi } from 'vitest'
 
 import {
   localeParts,
@@ -67,6 +70,32 @@ describe('the locale split for the boot and core pages', () => {
         '/_authenticated/system-settings/request-policies/$section'
       )
     ).toContain('rest')
+  })
+
+  test('keeps all editor translations when a core route imports the editor', () => {
+    const read = fs.readFileSync
+    const route = path.resolve('src/routes/_authenticated/keys/index.tsx')
+    const editor = 'features/system-settings/request-policies/retry-section'
+    const source = read(`src/${editor}.tsx`, 'utf8')
+    const keys = Object.keys(zh.translation).filter(
+      (key) =>
+        parts.get(key) === 'rest' &&
+        (source.includes(`'${key}'`) || source.includes(`"${key}"`))
+    )
+    expect(keys.length).toBeGreaterThan(0)
+    // Simulate mounting the same editor on /keys without changing its registry.
+    const files = vi
+      .spyOn(fs, 'readFileSync')
+      .mockImplementation((file, options) => {
+        const contents = read(file, options)
+        return file === route ? `${contents}\nimport '@/${editor}'` : contents
+      })
+    try {
+      const shared = localeParts(zh.translation)
+      for (const key of keys) expect(shared.get(key), key).toBe('core')
+    } finally {
+      files.mockRestore()
+    }
   })
 
   test('reads keys after and inside template literals with substitutions', () => {
