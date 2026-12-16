@@ -193,6 +193,7 @@ func modelSquareData[T any](t *testing.T, handler gin.HandlerFunc, path, userGro
 }
 
 func TestModelSquareGroupVisibility(t *testing.T) {
+	setHKDPerCNYForTest(t, "1.1")
 	originalGroups := setting.UserUsableGroups2JSONString()
 	originalRatios := ratio_setting.GroupRatio2JSONString()
 	t.Cleanup(func() {
