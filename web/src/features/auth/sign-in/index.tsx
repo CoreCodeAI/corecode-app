@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Link, useLocation, useSearch } from '@tanstack/react-router'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
@@ -29,7 +29,12 @@ import { AuthLayout } from '../auth-layout'
 import { TermsFooter } from '../components/terms-footer'
 import { TermsGate } from '../components/terms-gate'
 import { MagicLinkForm } from './components/magic-link-form'
-import { UserAuthForm } from './components/user-auth-form'
+
+const UserAuthForm = lazy(() =>
+  import('./components/user-auth-form').then(({ UserAuthForm }) => ({
+    default: UserAuthForm,
+  }))
+)
 
 export function SignIn() {
   const { t } = useTranslation()
@@ -100,7 +105,9 @@ export function SignIn() {
 
         <TermsGate status={status}>
           {showPasswordForm ? (
-            <UserAuthForm redirectTo={redirect} />
+            <Suspense fallback={<p role='status'>{t('Loading...')}</p>}>
+              <UserAuthForm redirectTo={redirect} />
+            </Suspense>
           ) : (
             <MagicLinkForm
               redirectTo={redirect}
