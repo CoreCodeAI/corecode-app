@@ -1280,6 +1280,11 @@ func (a *TaskAdaptor) ConvertToOpenAIVideo(task *model.Task) ([]byte, error) {
 	if !claimed {
 		return nil, fmt.Errorf("plugin does not claim openai_video")
 	}
+	if task.Status == model.TaskStatusFailure {
+		video := task.ToOpenAIVideo()
+		video.Error = &kitdto.OpenAIVideoError{Message: service.PublicTaskFailure, Code: "task_failed"}
+		return common.Marshal(video)
+	}
 	view, err := service.BuildTaskPluginView(task)
 	if err != nil {
 		return nil, err
@@ -1305,6 +1310,7 @@ func (a *TaskAdaptor) ConvertToOpenAIVideo(task *model.Task) ([]byte, error) {
 	rendered["id"] = host.ID
 	rendered["object"] = host.Object
 	delete(rendered, "task_id")
+	delete(rendered, "error")
 	rendered["status"] = host.Status
 	rendered["progress"] = host.Progress
 	rendered["created_at"] = host.CreatedAt

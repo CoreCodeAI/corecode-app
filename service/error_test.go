@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -190,6 +191,8 @@ func TestWriteUpstreamRetryAfter(t *testing.T) {
 		want        string
 	}{
 		{"upstream 429", upstream(http.StatusTooManyRequests, "17"), http.StatusTooManyRequests, "", "17"},
+		{"private text", upstream(503, "17 (private-pool)"), 503, "", ""},
+		{"HTTP date", upstream(503, "Wed, 16 Dec 2026 08:30:00 GMT"), 503, "", "Wed, 16 Dec 2026 08:30:00 GMT"},
 		{"upstream 529", upstream(529, "3"), 529, "", "3"},
 		{"final error is not a rate limit", upstream(http.StatusTooManyRequests, "17"), http.StatusBadRequest, "", ""},
 		{"relay's own value wins", upstream(http.StatusTooManyRequests, "17"), http.StatusTooManyRequests, "1", "1"},
@@ -207,4 +210,34 @@ func TestWriteUpstreamRetryAfter(t *testing.T) {
 			assert.Equal(t, tc.want, recorder.Header().Get("Retry-After"))
 		})
 	}
+}
+
+func TestPublicRelayErrorPreservesRecoveryHintsAndLocalIDs(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	c := relayErrorContext("en")
+	c.Set(common.RequestIdKey, "cc-id")
+	for _, tc := range []struct {
+		status     int
+		body, want string
+	}{
+		{503, `{"error":{"message":"private-group (request id: private-id)","type":"new_api_error","code":"model_not_found"}}`, "temporarily unavailable"},
+		{404, `{"error":{"message":"private-thread","details":{"error_code":"thread_not_found"}}}`, "CoreCode"},
+		{400, "{\"error\":\"private-group: Invalid `signature` in `thinking` block\"}", "/clear"},
+		{400, `{"error":{"message":"private-input","code":"context_length_exceeded"}}`, "too large"},
+	} {
+		err := RelayErrorHandler(c, &http.Response{StatusCode: tc.status, Body: io.NopCloser(strings.NewReader(tc.body))}, true)
+		claude := PublicRelayError(c, err).ToClaudeError()
+		chat := PublicOpenAIError(c, err)
+		assert.Contains(t, claude.Message, tc.want)
+		assert.NotContains(t, claude.Message, "private-")
+		assert.Equal(t, claude.Message+" (request id: cc-id)", chat.Message)
+		assert.Contains(t, err.Error(), "private-", "operator detail remains available")
+		if tc.status == 404 {
+			require.NotNil(t, claude.Details)
+			assert.Equal(t, "thread_not_found", claude.Details.ErrorCode)
+		}
+	}
+	const delta = `{"type":"response.output_text.delta","delta":"private-group error failed"}`
+	assert.Equal(t, delta, PublicStreamEvent(c, delta))
+	assert.NotContains(t, PublicStreamEvent(nil, `{"type":"error","message":"private-id"}`), "private-id")
 }

@@ -210,9 +210,8 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 			resolvedContext  pluginruntime.RouteRequestContext
 			resolvedBodyText json.RawMessage
 			queryMissed      bool
-			failures         []string
+			missingModel     bool
 		)
-		rejectedPlugins := make(map[string][]string)
 		for _, candidate := range eligible {
 			candidateContext := requestContext
 			candidateContext.Params = pluginruntime.RouteParams(c.Params, candidate.Route)
@@ -288,10 +287,9 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 						detail,
 						time.Since(hookStarted).Milliseconds()),
 				)
-				if _, seen := rejectedPlugins[detail]; !seen {
-					failures = append(failures, detail)
+				if detail == "model is required" || reason == "invalid_model" {
+					missingModel = true
 				}
-				rejectedPlugins[detail] = append(rejectedPlugins[detail], candidate.Plugin.Meta.Key)
 				continue
 			}
 			accepted = append(accepted, candidate)
@@ -304,12 +302,11 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 				abortTaskPluginRouteError(c, http.StatusNotFound)
 				return
 			}
-			if len(eligible) > 1 {
-				for index, detail := range failures {
-					failures[index] = strings.Join(rejectedPlugins[detail], ", ") + ": " + detail
-				}
+			message := i18n.T(c, i18n.MsgRelayInvalidInput)
+			if missingModel && len(eligible) == 1 {
+				message = "model is required"
 			}
-			abortTaskPluginRouteErrorDetail(c, http.StatusBadRequest, strings.Join(failures, "; "))
+			abortTaskPluginRouteErrorDetail(c, http.StatusBadRequest, message)
 			return
 		}
 
@@ -371,7 +368,7 @@ type taskPluginRouteIntent struct {
 }
 
 // checkTaskPluginRouteIntent validates a native decoder's result against the
-// candidate route. A rejection names a log reason and the client's detail.
+// candidate route. Rejection details are for the operator log.
 func checkTaskPluginRouteIntent(generation *pluginruntime.RoutingGeneration, candidate pluginruntime.RouteBinding, value any) (intent taskPluginRouteIntent, reason, detail string) {
 	resolved, ok := value.(map[string]any)
 	if !ok {
@@ -854,8 +851,7 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 		accepted := make([]pluginruntime.ProtocolBinding, 0, len(candidates))
 		var resolved map[string]any
 		var resolvedBodyText json.RawMessage
-		var failures []string
-		rejectedPlugins := make(map[string][]string)
+		var missingModel bool
 		for _, candidate := range candidates {
 			candidateContext := protocolContext
 			candidateContext.Protocol = candidate.Protocol
@@ -888,10 +884,9 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			if detail != "" {
 				logger.LogWarn(c, common.LogText("task_plugin subsystem=endpoint event=prepare_rejected generation=%d plugin=%q stage=parse_request reason=%s err=%q elapsed_ms=%d",
 					pinned.Generation.Number, candidate.Plugin.Meta.Key, reason, detail, time.Since(hookStarted).Milliseconds()))
-				if _, seen := rejectedPlugins[detail]; !seen {
-					failures = append(failures, detail)
+				if detail == "model is required" || reason == "invalid_model" {
+					missingModel = true
 				}
-				rejectedPlugins[detail] = append(rejectedPlugins[detail], candidate.Plugin.Meta.Key)
 				continue
 			}
 			accepted = append(accepted, candidate)
@@ -902,12 +897,11 @@ func PrepareTaskPluginEndpoint() gin.HandlerFunc {
 			}
 		}
 		if len(accepted) == 0 {
-			if len(candidates) > 1 {
-				for index, detail := range failures {
-					failures[index] = strings.Join(rejectedPlugins[detail], ", ") + ": " + detail
-				}
+			message := i18n.T(c, i18n.MsgRelayInvalidInput)
+			if missingModel && len(candidates) == 1 {
+				message = "model is required"
 			}
-			abortWithOpenAiMessage(c, http.StatusBadRequest, strings.Join(failures, "; "))
+			abortWithOpenAiMessage(c, http.StatusBadRequest, message)
 			return
 		}
 		pinned.Candidates = accepted

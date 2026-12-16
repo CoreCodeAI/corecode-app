@@ -319,6 +319,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 }
 
 func TestPrepareTaskPluginRouteRejectsResolvedModelOutsideRouteScope(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	plugin := compileTaskRoutePlugin(t, `
 export const meta = {
   apiVersion: 1, key: "route-resolved-scope-test", name: "Scoped", version: "1.0.0",
@@ -1045,6 +1046,7 @@ func TestTaskPluginEndpointOnlyPreservesConditionalMiddlewareSemantics(t *testin
 }
 
 func TestPrepareTaskPluginEndpointRejectsModelDriftBeforeDistribution(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	const key = "endpoint-drift-test"
 	_, err := jsplugin.DefaultRegistry.Register(taskProtocolPluginSource(
 		key,
@@ -1083,7 +1085,7 @@ func TestPrepareTaskPluginEndpointRejectsModelDriftBeforeDistribution(t *testing
 	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &payload))
 	errObj, _ := payload["error"].(map[string]any)
 	require.NotNil(t, errObj)
-	assert.Contains(t, fmt.Sprint(errObj["message"]), `model "outside-model" is not served by this plugin`)
+	assert.Contains(t, fmt.Sprint(errObj["message"]), "CoreCode")
 }
 
 func TestPrepareTaskPluginEndpointAcceptsRegisteredVideoMultipartBody(t *testing.T) {
@@ -1337,6 +1339,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 }
 
 func TestPrepareTaskPluginDynamicDecoderRejectsRendererField(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	plugin := compileTaskRoutePlugin(t, `
 export const meta = {apiVersion:1,key:"dynamic-renderer",name:"Dynamic",version:"1.0.0",author:{name:"Test"},models:["model"],fetchMode:"per_task",routes:[{method:"POST",path:"/vendor/query",type:"dynamic",decode:"decode",render:"show"}]};
 export const native = {decode:function(){return {kind:"query",taskIds:[],renderer:"legacy"};},show:function(){return {};}};
@@ -1356,6 +1359,7 @@ export function buildSubmitRequest(){return {}} export function parseSubmitRespo
 }
 
 func TestPrepareTaskPluginSubmitDecoderRejectsRendererField(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	plugin := compileTaskRoutePlugin(t, `
 export const meta = {apiVersion:1,key:"submit-renderer",name:"Submit",version:"1.0.0",author:{name:"Test"},models:["model"],fetchMode:"per_task",routes:[{method:"POST",path:"/vendor/submit",type:"submit",decode:"decode",render:"created"}]};
 export const native = {decode:function(){return {kind:"submit",model:"model",requestBody:{},renderer:"legacy"};},created:function(){return {};}};
@@ -1570,6 +1574,7 @@ func TestSunoFetchEmptyIDsReturnsSuccessfulEmptyArray(t *testing.T) {
 }
 
 func TestPrepareTaskPluginRouteSurfacesDecodeHookMessage(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	plugin := compileTaskRoutePlugin(t, `
 export const meta = {
   apiVersion: 1, key: "route-decode-detail-test", name: "Decode", version: "1.0.0",
@@ -1601,6 +1606,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 }
 
 func TestPrepareTaskPluginRouteNativeErrorReceivesHookMessage(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	plugin := compileTaskRoutePlugin(t, `
 export const meta = {
   apiVersion: 1, key: "route-error-detail-test", name: "Error", version: "1.0.0",
@@ -1637,6 +1643,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 }
 
 func TestPrepareTaskPluginRouteRejectsNonObjectResultWithFixedMessage(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	plugin := compileTaskRoutePlugin(t, `
 export const meta = {
   apiVersion: 1, key: "route-result-object-test", name: "Result", version: "1.0.0",
@@ -1664,7 +1671,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }
 	var body dto.TaskError
 	require.NoError(t, common.Unmarshal(recorder.Body.Bytes(), &body))
 	assert.Equal(t, "invalid_request", body.Code)
-	assert.Equal(t, "plugin returned an invalid route result", body.Message)
+	assert.Equal(t, "CoreCode could not process this request. Check the model and request parameters.", body.Message)
 }
 
 func TestPrepareTaskPluginRouteSurfacesRequestDecodeDetail(t *testing.T) {
@@ -1732,6 +1739,7 @@ func TestTaskPluginErrorFallbackMessageIncludesRequestID(t *testing.T) {
 }
 
 func TestPrepareTaskPluginEndpointSurfacesDecodeHookMessage(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	const key = "endpoint-decode-detail-test"
 	_, err := jsplugin.DefaultRegistry.Register(taskProtocolPluginSource(
 		key,
@@ -2050,6 +2058,7 @@ func insertTaskPluginRouteTask(t *testing.T, task *model.Task) {
 }
 
 func TestPrepareTaskPluginEndpointFiltersEachSharedCandidate(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	for _, tc := range []struct {
 		name, alpha, beta string
 		wantKeys          []string
@@ -2058,8 +2067,8 @@ func TestPrepareTaskPluginEndpointFiltersEachSharedCandidate(t *testing.T) {
 		{name: "first decoder rejects", alpha: `throw new Error("alpha only accepts 720p")`, beta: `return {model:ctx.model,action:"beta",requestBody:{resolution:"1080p"}}`, wantKeys: []string{"decode-beta"}},
 		{name: "second decoder rejects", alpha: `return {model:ctx.model,action:"alpha"}`, beta: `throw new Error("beta rejects")`, wantKeys: []string{"decode-alpha"}},
 		{name: "both decoders accept", alpha: `return {model:ctx.model,action:"alpha"}`, beta: `return {model:ctx.model,action:"beta"}`, wantKeys: []string{"decode-alpha", "decode-beta"}},
-		{name: "all decoders reject", alpha: `throw new Error("alpha rejects first")`, beta: `throw new Error("beta rejects second")`, wantError: "decode-alpha: alpha rejects first; decode-beta: beta rejects second"},
-		{name: "duplicate failures are grouped", alpha: `throw new Error("unsupported resolution")`, beta: `throw new Error("unsupported resolution")`, wantError: "decode-alpha, decode-beta: unsupported resolution"},
+		{name: "all decoders reject", alpha: `throw new Error("alpha rejects first")`, beta: `throw new Error("beta rejects second")`, wantError: "CoreCode"},
+		{name: "duplicate failures stay private", alpha: `throw new Error("unsupported resolution")`, beta: `throw new Error("unsupported resolution")`, wantError: "CoreCode"},
 		{name: "invalid result is excluded", alpha: `return {kind:"query",model:ctx.model}`, beta: `return {model:ctx.model,action:"beta"}`, wantKeys: []string{"decode-beta"}},
 		{name: "rewritten model is excluded", alpha: `return {model:"another-model"}`, beta: `return {model:ctx.model,action:"beta"}`, wantKeys: []string{"decode-beta"}},
 	} {
@@ -2089,6 +2098,8 @@ func TestPrepareTaskPluginEndpointFiltersEachSharedCandidate(t *testing.T) {
 			if tc.wantError != "" {
 				assert.Equal(t, http.StatusBadRequest, recorder.Code)
 				assert.Contains(t, recorder.Body.String(), tc.wantError)
+				assert.NotContains(t, recorder.Body.String(), "decode-")
+				assert.NotContains(t, recorder.Body.String(), "rejects first")
 				assert.Empty(t, gotKeys)
 			} else {
 				assert.Equal(t, http.StatusNoContent, recorder.Code, recorder.Body.String())
@@ -2196,7 +2207,7 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 						{name: "plugin Responses remain usable", path: "/v1/responses", pluginOnly: true, wantPlugin: true},
 						{name: "ordinary videos bypass plugin decoder", path: "/v1/videos", multipart: true, decoderRejects: true},
 						{name: "plugin videos remain usable", path: "/v1/videos", multipart: true, pluginOnly: true, wantPlugin: true},
-						{name: "selected plugin retains validation errors", pluginOnly: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
+						{name: "selected plugin rejects invalid input", pluginOnly: true, decoderRejects: true, wantStatus: http.StatusBadRequest},
 						{name: "selected plugin retains mode errors", path: "/v1/responses", pluginOnly: true, stream: true, syncOnly: true, wantStatus: http.StatusBadRequest},
 						{name: "origin task still pins its channel", pluginOnly: true, originPin: true, wantPlugin: true},
 						{name: "ordinary retries stay on ordinary channels", ordinaryPriority: 20, pluginPriority: 10, retry: true},
@@ -2363,7 +2374,8 @@ func TestRouteTaskPluginEndpointUsesSelectedChannel(t *testing.T) {
 							assert.Equal(t, status, recorder.Code, recorder.Body.String())
 							assert.Equal(t, status == http.StatusNoContent, reached)
 							if tc.decoderRejects && status == http.StatusBadRequest {
-								assert.Contains(t, recorder.Body.String(), "plugin rejected this request")
+								assert.Contains(t, recorder.Body.String(), "CoreCode")
+								assert.NotContains(t, recorder.Body.String(), "plugin rejected this request")
 							}
 						})
 					}
@@ -2435,6 +2447,7 @@ func performSharedRouteRequest(router http.Handler, method, path, body string) *
 // the first acceptor's model stay candidates for distribution, and /{key}
 // keeps one plugin.
 func TestPrepareTaskPluginRouteDecodesEverySharedSubmitCandidate(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	alpha := compileTaskRoutePlugin(t, sharedRouteTestPluginSource("share-alpha", `["probe-model", "alpha-only"]`,
 		`[{method: "POST", path: "/probe/v1/jobs/:kind", type: "submit", decode: "createJob", render: "jobStatus"}]`, ""))
 	beta := compileTaskRoutePlugin(t, sharedRouteTestPluginSource("share-beta", `["probe-model"]`,
@@ -2453,9 +2466,9 @@ func TestPrepareTaskPluginRouteDecodesEverySharedSubmitCandidate(t *testing.T) {
 		{name: "route models scope each candidate", path: "/probe/v1/jobs/video", body: `{"model":"alpha-only"}`, status: http.StatusAccepted,
 			want: `{"plugin":"share-alpha","candidates":["share-alpha"],"model":"alpha-only","request":{"by":"share-alpha","params":{"kind":"video"}}}`},
 		{name: "every candidate rejects", path: "/probe/v1/jobs/video", body: `{"model":"other-model"}`, status: http.StatusBadRequest,
-			want: `{"code":"invalid_request","message":"share-alpha: model \"other-model\" is not served by this plugin; share-beta: model \"other-model\" is not allowed on this route","data":null}`},
+			want: `{"code":"invalid_request","message":"CoreCode could not process this request. Check the model and request parameters.","data":null}`},
 		{name: "the key address keeps one plugin", path: "/share-beta/probe/v1/jobs/video", body: `{"model":"probe-model","reject":"share-beta"}`, status: http.StatusBadRequest,
-			want: `{"code":"invalid_request","message":"share-beta rejects this job","data":null}`},
+			want: `{"code":"invalid_request","message":"CoreCode could not process this request. Check the model and request parameters.","data":null}`},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			recorder := performSharedRouteRequest(router, http.MethodPost, testCase.path, testCase.body)
@@ -2467,8 +2480,9 @@ func TestPrepareTaskPluginRouteDecodesEverySharedSubmitCandidate(t *testing.T) {
 
 // A case variant or a channel alias of a declared model is matched on a
 // native path as on the host protocols: the task takes the declared spelling
-// or keeps the alias, and a rejection names the client's model.
+// or keeps the alias. Rejections do not name the routing candidates.
 func TestPrepareTaskPluginRouteMatchesChannelAliases(t *testing.T) {
+	require.NoError(t, appI18n.Init())
 	setupTaskPluginRouteDB(t)
 	require.NoError(t, model.DB.AutoMigrate(&model.Channel{}))
 	require.NoError(t, model.DB.Create(&model.Channel{Type: constant.ChannelTypeTaskPlugin, Status: common.ChannelStatusEnabled, Key: "key",
@@ -2508,13 +2522,13 @@ func TestPrepareTaskPluginRouteMatchesChannelAliases(t *testing.T) {
 		{name: "case variant on a shared path", path: "/probe/v1/shared", model: "Shared-Model", status: http.StatusAccepted,
 			want: result{Plugin: "alias-a", Candidates: []string{"alias-a", "alias-b"}, Model: "shared-model"}},
 		{name: "alias of a model outside the route models", path: "/probe/v1/scoped", model: "outside-alias", status: http.StatusBadRequest,
-			want: result{Message: `model "outside-alias" is not allowed on this route`}},
+			want: result{Message: "CoreCode could not process this request. Check the model and request parameters."}},
 		{name: "declared model outside the route models", path: "/probe/v1/scoped", model: "other-model", status: http.StatusBadRequest,
-			want: result{Message: `model "other-model" is not allowed on this route`}},
+			want: result{Message: "CoreCode could not process this request. Check the model and request parameters."}},
 		{name: "alias of another plugin's model", path: "/probe/v1/single", model: "shared-alias", status: http.StatusBadRequest,
-			want: result{Message: `model "shared-alias" is not served by this plugin`}},
+			want: result{Message: "CoreCode could not process this request. Check the model and request parameters."}},
 		{name: "case variant of another plugin's model", path: "/probe/v1/single", model: "Shared-Model", status: http.StatusBadRequest,
-			want: result{Message: `model "Shared-Model" is not served by this plugin`}},
+			want: result{Message: "CoreCode could not process this request. Check the model and request parameters."}},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
 			recorder := performSharedRouteRequest(router, http.MethodPost, testCase.path, fmt.Sprintf(`{"model":%q}`, testCase.model))

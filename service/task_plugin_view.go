@@ -6,6 +6,8 @@ import (
 	"github.com/QuantumNous/new-api/model"
 )
 
+const PublicTaskFailure = "CoreCode could not complete this task."
+
 // BuildTaskPluginView converts a persisted task into the deliberately narrow
 // public shape permitted at JavaScript plugin boundaries.
 func BuildTaskPluginView(task *model.Task) (dto.TaskView, error) {
@@ -22,6 +24,10 @@ func BuildTaskPluginView(task *model.Task) (dto.TaskView, error) {
 		CreatedAt:  createdAt,
 		UpdatedAt:  task.UpdatedAt,
 		FinishedAt: task.FinishTime,
+	}
+	if task.Status == model.TaskStatusFailure {
+		view.FailReason = PublicTaskFailure
+		return view, nil
 	}
 	if len(task.Data) > 0 {
 		if err := common.Unmarshal(task.Data, &view.Data); err != nil {

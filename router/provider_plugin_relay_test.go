@@ -25,6 +25,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -147,6 +148,7 @@ func newRelayHarness(t *testing.T) *relayHarness {
 	token := model.Token{UserId: user.Id, Key: relayTestToken, Status: common.TokenStatusEnabled, ExpiredTime: -1, RemainQuota: 100_000_000, Group: "default"}
 	require.NoError(t, model.DB.Create(&token).Error)
 	engine := gin.New()
+	engine.Use(middleware.RequestId())
 	SetRelayRouter(engine)
 	SetTaskPluginProtocolRouter(engine)
 	harness := &relayHarness{upstream: newFakeUpstream(t), userID: user.Id, tokenID: token.Id}
@@ -704,7 +706,8 @@ export function prepareRequest(ctx, req) {
 				return
 			}
 			assert.GreaterOrEqual(t, outcome.status, http.StatusBadRequest)
-			assert.Contains(t, outcome.body, tc.message)
+			assert.NotContains(t, outcome.body, tc.message)
+			assert.Contains(t, outcome.body, "CoreCode")
 			assert.Empty(t, requests, "a failed prepareRequest applies nothing and sends nothing")
 			assert.Zero(t, outcome.quota)
 		})
@@ -950,7 +953,8 @@ func TestPluginConverterLeavesErrorsToTheHost(t *testing.T) {
 	outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
 
 	assert.Equal(t, http.StatusBadRequest, outcome.status, outcome.body)
-	assert.Contains(t, outcome.body, "bad prompt")
+	assert.NotContains(t, outcome.body, "bad prompt")
+	assert.Contains(t, outcome.body, "CoreCode")
 	assert.Zero(t, outcome.quota)
 }
 
@@ -1040,7 +1044,8 @@ export function convertStreamEvent() { throw new Error("a native response skips 
 	}
 	outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
 	assert.Equal(t, http.StatusTooManyRequests, outcome.status, outcome.body)
-	assert.Contains(t, outcome.body, "vendor said slow down")
+	assert.NotContains(t, outcome.body, "vendor said slow down")
+	assert.Contains(t, outcome.body, "CoreCode")
 	assert.Zero(t, outcome.quota)
 }
 
@@ -1133,10 +1138,10 @@ func respondWith(status int, contentType, body string) func(w http.ResponseWrite
 func TestPluginConverterMapsVendorErrors(t *testing.T) {
 	const rateLimited = `{"code":1302,"msg":"too many requests"}`
 	protocols := map[string]struct{ path, body, format string }{
-		"chat":      {path: "/v1/chat/completions", body: relayTestBody, format: `"code":"1302"`},
-		"responses": {path: "/v1/responses", body: `{"model":"` + relayTestModel + `","input":"hello there"}`, format: `"code":"1302"`},
+		"chat":      {path: "/v1/chat/completions", body: relayTestBody, format: `"code":"rate_limit_error"`},
+		"responses": {path: "/v1/responses", body: `{"model":"` + relayTestModel + `","input":"hello there"}`, format: `"code":"rate_limit_error"`},
 		"messages":  {path: "/v1/messages", body: `{"model":"` + relayTestModel + `","max_tokens":32,"messages":[{"role":"user","content":"hello there"}]}`, format: `"type":"error"`},
-		"gemini":    {path: "/v1beta/models/" + relayTestModel + ":generateContent", body: `{"contents":[{"role":"user","parts":[{"text":"hello there"}]}]}`, format: `"code":"1302"`},
+		"gemini":    {path: "/v1beta/models/" + relayTestModel + ":generateContent", body: `{"contents":[{"role":"user","parts":[{"text":"hello there"}]}]}`, format: `"code":"rate_limit_error"`},
 	}
 	for name, protocol := range protocols {
 		t.Run("200 with an error code on "+name, func(t *testing.T) {
@@ -1148,7 +1153,8 @@ func TestPluginConverterMapsVendorErrors(t *testing.T) {
 			outcome := harness.post(t, protocol.path, protocol.body)
 
 			assert.Equal(t, http.StatusTooManyRequests, outcome.status, outcome.body)
-			assert.Contains(t, outcome.body, "too many requests")
+			assert.Contains(t, outcome.body, "CoreCode")
+			assert.NotContains(t, outcome.body, "too many requests")
 			assert.Contains(t, outcome.body, protocol.format, "the error comes in the client's protocol")
 			assert.Len(t, harness.upstream.captured(), 1)
 			assert.Zero(t, outcome.quota, "an error reply is refunded")
@@ -1163,8 +1169,8 @@ func TestPluginConverterMapsVendorErrors(t *testing.T) {
 		outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
 
 		assert.Equal(t, http.StatusBadRequest, outcome.status, outcome.body)
-		assert.Contains(t, outcome.body, "prompt too long")
-		assert.Contains(t, outcome.body, `"code":"1214"`)
+		assert.NotContains(t, outcome.body, "prompt too long")
+		assert.Contains(t, outcome.body, `"code":"invalid_request_error"`)
 		assert.Zero(t, outcome.quota)
 	})
 	for name, tc := range map[string]struct {
@@ -1209,7 +1215,8 @@ func TestPluginStreamErrors(t *testing.T) {
 
 		assert.Equal(t, http.StatusTooManyRequests, outcome.status, outcome.body)
 		assert.False(t, strings.HasPrefix(outcome.header.Get("Content-Type"), "text/event-stream"))
-		assert.Contains(t, outcome.body, "busy")
+		assert.Contains(t, outcome.body, "CoreCode")
+		assert.NotContains(t, outcome.body, "busy")
 		assert.Zero(t, outcome.quota)
 	})
 
@@ -1469,7 +1476,8 @@ export function signRequest(ctx, req) {
 			outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
 
 			assert.GreaterOrEqual(t, outcome.status, http.StatusBadRequest, outcome.body)
-			assert.Contains(t, outcome.body, "path must start with a single /")
+			assert.NotContains(t, outcome.body, "path must start with a single /")
+			assert.Contains(t, outcome.body, "CoreCode")
 			assert.Empty(t, harness.upstream.captured())
 			assert.Zero(t, outcome.quota)
 		})
@@ -1906,7 +1914,8 @@ func TestPluginConverterRequestFailures(t *testing.T) {
 				Error struct{ Message string } `json:"error"`
 			}
 			require.NoError(t, json.Unmarshal([]byte(outcome.body), &reply))
-			assert.Contains(t, reply.Error.Message, message)
+			assert.NotContains(t, reply.Error.Message, message)
+			assert.Contains(t, reply.Error.Message, "CoreCode")
 			assert.Empty(t, harness.upstream.captured())
 			assert.Zero(t, outcome.quota)
 		})
@@ -1917,7 +1926,8 @@ func TestPluginConverterRequestFailures(t *testing.T) {
 		outcome := harness.post(t, "/v1/embeddings", `{"model":"`+relayTestModel+`","input":"hello there"}`)
 
 		assert.GreaterOrEqual(t, outcome.status, http.StatusBadRequest, outcome.body)
-		assert.Contains(t, outcome.body, "$file markers need a multipart client request")
+		assert.NotContains(t, outcome.body, "$file markers need a multipart client request")
+		assert.Contains(t, outcome.body, "CoreCode")
 		assert.Empty(t, harness.upstream.captured())
 		assert.Zero(t, outcome.quota)
 	})

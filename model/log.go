@@ -117,12 +117,34 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 	}
 }
 
+// Sanitize at read time so that historical errors and exports follow the same
+// rules as new entries. The stored row remains available to operators.
+func (log *Log) formatForUser() {
+	log.ChannelName = ""
+	log.UpstreamRequestId = ""
+	if log.Type == LogTypeError {
+		log.ChannelId = 0
+		log.Content = "CoreCode could not complete this request."
+		var public struct {
+			Path   string `json:"request_path,omitempty"`
+			Status int    `json:"status_code,omitempty"`
+		}
+		if err := common.UnmarshalJsonStr(log.Other, &public); err != nil {
+			log.Other = "{}"
+			return
+		}
+		data, _ := common.Marshal(public)
+		log.Other = string(data)
+		return
+	}
+	log.Content = kitutil.MaskGroupName(log.Content)
+	log.Other = formatLogOtherJSON(log.Other, logOtherVisibilityUser)
+}
+
 func formatUserLogs(logs []*Log, startIdx int) {
 	showsIp := make(map[int]bool)
 	for i := range logs {
-		logs[i].ChannelName = ""
-		logs[i].Content = kitutil.MaskGroupName(logs[i].Content)
-		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
+		logs[i].formatForUser()
 		shows, ok := showsIp[logs[i].UserId]
 		if !ok {
 			shows = userRecordsOwnIp(logs[i].UserId)
@@ -699,9 +721,7 @@ func StreamUserLogs(ctx context.Context, userId int, filter LogFilter, fn func(*
 	return streamLogs(tx, "logs.id desc", func(log *Log) error {
 		count++
 		log.Id = count
-		log.ChannelName = ""
-		log.Content = kitutil.MaskGroupName(log.Content)
-		log.Other = formatLogOtherJSON(log.Other, logOtherVisibilityUser)
+		log.formatForUser()
 		if !showsIp {
 			log.Ip = ""
 		}

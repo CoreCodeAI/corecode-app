@@ -14,7 +14,7 @@ import (
 )
 
 // The answer another new-api gives when its group has no channel for the model.
-const upstreamNoChannelBody = `{"error":{"message":"No available channel for model gpt-4o-mini under group welfare (distributor)","type":"new_api_error","param":"","code":"model_not_found"}}`
+const upstreamNoChannelBody = `{"error":{"message":"No available channel for model gpt-4o-mini under group welfare (distributor) (request id: private-id)","type":"new_api_error","param":"","code":"model_not_found"}}`
 
 func respondNoChannelTo(key string) func(w http.ResponseWriter, attempt int, request capturedRequest) {
 	return func(w http.ResponseWriter, _ int, request capturedRequest) {
@@ -52,19 +52,54 @@ func TestUpstreamWithoutChannelIsNotAskedAgain(t *testing.T) {
 	common.RetryTimes, constant.ErrorLogEnabled = 2, true
 	t.Cleanup(func() { common.RetryTimes, constant.ErrorLogEnabled = previousRetry, previousErrorLog })
 
-	t.Run("its only channel", func(t *testing.T) {
+	for _, path := range []string{"/v1/messages", "/v1/chat/completions"} {
+		t.Run("its only channel "+path, func(t *testing.T) {
+			harness := newRelayHarness(t)
+			harness.upstream.respond = respondNoChannelTo("empty-pool")
+			harness.installChannels(t, harness.newChannel(constant.ChannelTypeOpenAI, "empty-pool"))
+
+			outcome := harness.post(t, path, relayTestBody)
+
+			assert.Equal(t, http.StatusServiceUnavailable, outcome.status, outcome.body)
+			id := outcome.header.Get(common.RequestIdKey)
+			require.NotEmpty(t, id)
+			assert.Equal(t, id, outcome.header.Get(common.AnthropicRequestIdHeader))
+			assert.NotContains(t, outcome.body, "private-id")
+			if path == "/v1/messages" {
+				assert.JSONEq(t, `{"type":"error","error":{"type":"api_error","message":"CoreCode is temporarily unavailable. Please try again later."},"request_id":"`+id+`"}`, outcome.body)
+			} else {
+				assert.Contains(t, outcome.body, "CoreCode is temporarily unavailable. Please try again later. (request id: "+id+")")
+			}
+			assert.NotContains(t, outcome.body, "welfare")
+			assert.NotContains(t, outcome.body, "distributor")
+			assert.Len(t, harness.upstream.captured(), 1, "the retries are not sent to the same upstream")
+			logs := harness.errorLogs(t)
+			require.Len(t, logs, 1, "one failed attempt writes one error log")
+			assert.Equal(t, id, logs[0].RequestId)
+			assert.Contains(t, logs[0].Content, "private-id")
+			assert.Contains(t, logs[0].Content, "welfare", "operators can diagnose the failed attempt")
+			assert.Zero(t, outcome.quota)
+		})
+	}
+
+	t.Run("messages and chat never echo provider fields", func(t *testing.T) {
 		harness := newRelayHarness(t)
-		harness.upstream.respond = respondNoChannelTo("empty-pool")
-		harness.installChannels(t, harness.newChannel(constant.ChannelTypeOpenAI, "empty-pool"))
-
-		outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
-
-		assert.Equal(t, http.StatusServiceUnavailable, outcome.status, outcome.body)
-		assert.Contains(t, outcome.body, "No available channel for model gpt-4o-mini (distributor)", "the client sees the upstream's answer without the group it named")
-		assert.NotContains(t, outcome.body, "welfare", "the upstream's group name stays inside this gateway")
-		assert.Len(t, harness.upstream.captured(), 1, "the retries are not sent to the same upstream")
-		assert.Len(t, harness.errorLogs(t), 1, "one failed attempt writes one error log")
-		assert.Zero(t, outcome.quota)
+		harness.installChannels(t, harness.newChannel(constant.ChannelTypeOpenAI, "busy-pool"))
+		harness.upstream.respond = func(w http.ResponseWriter, _ int, _ capturedRequest) {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Retry-After", "12")
+			w.WriteHeader(http.StatusTooManyRequests)
+			_, _ = io.WriteString(w, `{"error":{"message":"private-pool (request id: vendor-id)","type":"private-type","param":"private-param","code":"private-code","metadata":{"name":"private-name"},"details":{"error_code":"thread_private-code"}}}`)
+		}
+		for _, path := range []string{"/v1/messages", "/v1/chat/completions"} {
+			outcome := harness.post(t, path, relayTestBody)
+			require.Equal(t, http.StatusTooManyRequests, outcome.status, outcome.body)
+			assert.Equal(t, "12", outcome.header.Get("Retry-After"))
+			assert.Contains(t, outcome.body, "CoreCode")
+			assert.Contains(t, outcome.body, "rate_limit_error")
+			assert.NotContains(t, outcome.body, "private-")
+			assert.NotContains(t, outcome.body, "vendor-id")
+		}
 	})
 
 	t.Run("another channel serves the retry", func(t *testing.T) {

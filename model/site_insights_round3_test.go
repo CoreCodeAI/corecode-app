@@ -196,10 +196,9 @@ func TestNoChannelMessagesClassifyAsNoChannel(t *testing.T) {
 	}
 }
 
-// The no-channel texts are the locale files' templates for the keys the
-// retry path and the distributor produce.
+// Only the internal retry message belongs in the log classifier.
 func TestNoChannelTemplatesMatchTheLocales(t *testing.T) {
-	keys := []string{"relay.retry_no_available_channel", "distributor.no_available_channel", "distributor.no_available_channel_task_plugin"}
+	const key = "relay.retry_no_available_channel"
 	known := map[string]bool{}
 	for _, parts := range noChannelTemplates {
 		known[strings.Join(parts, "\x00")] = true
@@ -209,12 +208,11 @@ func TestNoChannelTemplatesMatchTheLocales(t *testing.T) {
 		require.NoError(t, err)
 		var messages map[string]string
 		require.NoError(t, yaml.Unmarshal(data, &messages))
-		for _, key := range keys {
-			template := messages[key]
-			require.NotEmpty(t, template, file+" "+key)
-			text := strings.NewReplacer("{{.Group}}", "\x00", "{{.Model}}", "\x00").Replace(template)
-			assert.True(t, known[text], file+" "+key+" is not in noChannelTemplates")
-		}
+		template := messages[key]
+		require.NotEmpty(t, template, file+" "+key)
+		text := strings.NewReplacer("{{.Group}}", "\x00", "{{.Model}}", "\x00").Replace(template)
+		assert.True(t, known[text], file+" "+key+" is not in noChannelTemplates")
+		assert.NotContains(t, messages["distributor.no_available_channel"], "{{.Group}}")
 	}
 }
 

@@ -545,9 +545,14 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 	}
 
 	// 通用 TaskDto 格式
+	view := TaskModel2Dto(originTask)
+	if originTask.Status == model.TaskStatusFailure {
+		view.FailReason = i18n.T(c, i18n.MsgRelayTaskFailed)
+		view.Data, view.ResultURL = nil, ""
+	}
 	respBody, err = common.Marshal(dto.TaskResponse[any]{
 		Code: "success",
-		Data: TaskModel2Dto(originTask),
+		Data: view,
 	})
 	if err != nil {
 		taskResp = service.TaskErrorWrapper(err, "marshal_response_failed", http.StatusInternalServerError)
@@ -645,6 +650,9 @@ func tryRealtimeFetch(task *model.Task, isOpenAIVideoAPI bool) []byte {
 		"status":   mapTaskStatusToSimple(task.Status),
 		"task_id":  task.TaskID,
 		"url":      task.GetResultURL(),
+	}
+	if task.Status == model.TaskStatusFailure {
+		out["url"], out["error"] = "", service.PublicTaskFailure
 	}
 	respBody, _ := common.Marshal(dto.TaskResponse[any]{
 		Code: "success",

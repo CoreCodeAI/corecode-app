@@ -90,14 +90,14 @@ func TestSubmissionErrorExplainsAnUpstreamOutage(t *testing.T) {
 	assert.Equal(t, "fail_to_fetch_task", body.Code)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/videos", nil)
-	assert.Equal(t, i18n.T(c, i18n.MsgRelayTaskUpstreamUnavailable)+" (No eligible accounts)", body.Message)
+	assert.Equal(t, i18n.T(c, i18n.MsgRelayTaskUpstreamUnavailable), body.Message)
 
-	// A plain-text reply is kept as text, and a 4xx is the client's to fix, so it is left alone.
+	// Neither plain text nor a structured error is safe to echo.
 	_, body = respond(service.TaskErrorWrapper(errors.New("bad gateway"), "fail_to_fetch_task", http.StatusBadGateway))
-	assert.Contains(t, body.Message, "(bad gateway)")
+	assert.Equal(t, i18n.T(c, i18n.MsgRelayTaskUpstreamUnavailable), body.Message)
 	_, body = respond(service.TaskErrorWrapper(errors.New(`{"error":{"message":"prompt is required"}}`), "fail_to_fetch_task", http.StatusBadRequest))
-	assert.Equal(t, `{"error":{"message":"prompt is required"}}`, body.Message)
+	assert.Equal(t, i18n.T(c, i18n.MsgRelayInvalidInput), body.Message)
 	// A local failure is not the vendor's.
 	_, body = respond(service.TaskErrorWrapperLocal(errors.New("insert failed"), "task_insert_failed", http.StatusInternalServerError))
-	assert.Equal(t, "insert failed", body.Message)
+	assert.Equal(t, i18n.T(c, i18n.MsgRelayUnavailable), body.Message)
 }

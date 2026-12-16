@@ -124,7 +124,7 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }`, jsplugin.Opt
 			{name: "video model on an auto key that includes the video group", group: "auto", path: "/v1/chat/completions", model: "video-model",
 				wantStatus: http.StatusBadRequest, wantMessage: "Model video-model generates asynchronously and is not served on /v1/chat/completions. Submit it as a task; a video model takes POST /v1/videos", recorded: true},
 			{name: "every channel of the model is down", group: "gpt", path: "/v1/responses", model: "gpt-6-astra",
-				wantStatus: http.StatusServiceUnavailable, wantMessage: "No available channel for model gpt-6-astra under group gpt", recorded: true},
+				wantStatus: http.StatusServiceUnavailable, wantMessage: "CoreCode cannot serve model gpt-6-astra right now.", recorded: true},
 			{name: "unlisted model", group: "gpt", path: "/v1/responses", model: "gpt-9",
 				wantStatus: http.StatusNotFound, wantMessage: "Model gpt-9 does not exist or has been retired. Check the model name; GET /v1/models lists the models this key can use. Every model CoreCode offers: https://corecode.live/model/"},
 			{name: "served model through auto", group: "auto", path: "/v1/chat/completions", model: "chat-only-model", wantStatus: http.StatusNoContent},

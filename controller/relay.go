@@ -84,7 +84,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		var err error
 		ws, err = upgrader.Upgrade(c.Writer, c.Request, nil)
 		if err != nil {
-			helper.WssError(c, ws, types.NewError(err, types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry()).ToOpenAIError())
+			helper.WssError(c, ws, service.PublicOpenAIError(c, types.NewError(err, types.ErrorCodeGetChannelFailed)))
 			return
 		}
 		defer ws.Close()
@@ -103,13 +103,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if newAPIError != nil {
 			service.RecordRequestPolicyTermination(c, newAPIError)
 			logger.LogError(c, common.LogText("relay error: %s", common.LocalLogPreview(newAPIError.Error())))
-			// A Claude client reads the request ID from its own field; other
-			// formats carry it in the message.
-			if relayFormat != types.RelayFormatClaude {
-				newAPIError.SetMessage(common.MessageWithRequestId(newAPIError.Error(), requestId))
-			}
 			service.WriteUpstreamRetryAfter(c, newAPIError.StatusCode)
-			upstreamURLs := common.UpstreamAddresses(c)
 			if relayFormat != types.RelayFormatOpenAIRealtime && c.Writer.Written() &&
 				strings.HasPrefix(c.Writer.Header().Get("Content-Type"), "text/event-stream") {
 				writeRelayStreamError(c, relayFormat, newAPIError)
@@ -120,12 +114,12 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			}
 			switch relayFormat {
 			case types.RelayFormatOpenAIRealtime:
-				helper.WssError(c, ws, newAPIError.ToOpenAIError(upstreamURLs...))
+				helper.WssError(c, ws, service.PublicOpenAIError(c, newAPIError))
 			case types.RelayFormatClaude:
-				c.JSON(newAPIError.StatusCode, types.NewClaudeErrorResponse(newAPIError.ToClaudeError(upstreamURLs...), requestId))
+				c.JSON(newAPIError.StatusCode, types.NewClaudeErrorResponse(service.PublicRelayError(c, newAPIError).ToClaudeError(common.UpstreamAddresses(c)...), requestId))
 			default:
 				c.JSON(newAPIError.StatusCode, gin.H{
-					"error": newAPIError.ToOpenAIError(upstreamURLs...),
+					"error": service.PublicOpenAIError(c, newAPIError),
 				})
 			}
 		}
@@ -326,12 +320,11 @@ func writeRelayStreamError(c *gin.Context, format types.RelayFormat, apiError *t
 		common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, status)
 	}
 	status.MarkFailed(string(apiError.GetErrorCode()), string(apiError.GetErrorType()), apiError.StatusCode)
-	upstreamURLs := common.UpstreamAddresses(c)
 	if format == types.RelayFormatClaude {
-		helper.ClaudeErrorEvent(c, types.NewClaudeErrorResponse(apiError.ToClaudeError(upstreamURLs...), c.GetString(common.RequestIdKey)))
+		helper.ClaudeErrorEvent(c, types.NewClaudeErrorResponse(service.PublicRelayError(c, apiError).ToClaudeError(common.UpstreamAddresses(c)...), c.GetString(common.RequestIdKey)))
 		return
 	}
-	_ = helper.ObjectData(c, gin.H{"error": apiError.ToOpenAIError(upstreamURLs...)})
+	_ = helper.ObjectData(c, gin.H{"error": service.PublicOpenAIError(c, apiError)})
 	helper.Done(c)
 }
 
@@ -469,7 +462,7 @@ func RelayMidjourney(c *gin.Context) {
 		}
 		reportErr = types.NewErrorWithStatusCode(fmt.Errorf("%s %s", mjErr.Description, mjErr.Result), types.ErrorCodeBadResponseStatusCode, statusCode)
 		c.JSON(statusCode, gin.H{
-			"description": fmt.Sprintf("%s %s", mjErr.Description, mjErr.Result),
+			"description": service.PublicFailureMessage(c, statusCode),
 			"type":        "upstream_error",
 			"code":        mjErr.Code,
 		})
@@ -569,7 +562,7 @@ func RelayTaskFetch(c *gin.Context) {
 		return
 	}
 	if taskErr := relay.RelayTaskFetch(c, relayInfo.RelayMode); taskErr != nil {
-		respondTaskError(c, taskErr)
+		c.JSON(taskErr.StatusCode, publicTaskError(c, taskErr, false))
 	}
 }
 
@@ -1016,7 +1009,7 @@ func presentTaskSubmission(c *gin.Context, outcome *taskSubmissionOutcome) {
 func respondTaskSubmissionError(c *gin.Context, taskErr *taskdto.TaskError) {
 	service.RecordRequestPolicyTermination(c, taskSubmissionAPIError(taskErr))
 	newTaskPluginSubmitDiagnostics(c).presentError(taskErr)
-	explainUpstreamUnavailable(c, taskErr)
+	taskErr = publicTaskError(c, taskErr, true)
 	// The client of a relayed event stream already has the vendor's events,
 	// including any error event; nothing can follow them.
 	if c.Writer.Written() {
@@ -1025,53 +1018,28 @@ func respondTaskSubmissionError(c *gin.Context, taskErr *taskdto.TaskError) {
 	if middleware.RespondTaskPluginError(c, taskErr) {
 		return
 	}
-	respondTaskError(c, taskErr)
+	c.JSON(taskErr.StatusCode, taskErr)
 }
 
-// explainUpstreamUnavailable rewrites an upstream 5xx on submission into a
-// message a person can act on: the service is busy, nothing was charged (the
-// submission refunds before it answers), try again later. The vendor's own
-// message follows in parentheses, without its JSON wrapping.
-func explainUpstreamUnavailable(c *gin.Context, taskErr *taskdto.TaskError) {
-	if taskErr == nil || taskErr.LocalError || taskErr.StatusCode/100 != 5 {
-		return
-	}
-	message := i18n.T(c, i18n.MsgRelayTaskUpstreamUnavailable)
-	if detail := upstreamErrorDetail(taskErr.Message); detail != "" {
-		message += " (" + detail + ")"
-	}
-	taskErr.Message = message
-}
-
-// upstreamErrorDetail returns error.message (or message) from a JSON error
-// body, or the trimmed text itself, capped at 200 characters.
-func upstreamErrorDetail(body string) string {
-	body = strings.TrimSpace(body)
-	var decoded struct {
-		Message string `json:"message"`
-		Error   struct {
-			Message string `json:"message"`
-		} `json:"error"`
-	}
-	if common.UnmarshalJsonStr(body, &decoded) == nil {
-		if decoded.Error.Message != "" {
-			body = decoded.Error.Message
-		} else if decoded.Message != "" {
-			body = decoded.Message
+// A submission that failed before acceptance is refunded. A failed poll
+// says nothing about the charge for the task itself.
+func publicTaskError(c *gin.Context, original *taskdto.TaskError, submission bool) *taskdto.TaskError {
+	err := *original
+	if err.LocalError {
+		switch err.Code {
+		case "invalid_request", "task_timeout", "request_cancelled", "task_not_exist", "request_rejected", "response_rejected", "request_plugin_failed", "read_request_body_failed":
+			return &err
 		}
 	}
-	if runes := []rune(body); len(runes) > 200 {
-		body = string(runes[:200]) + "…"
+	if err.Code == string(types.ErrorCodeInsufficientUserQuota) {
+		return &err
 	}
-	return body
-}
-
-// respondTaskError 统一输出 Task 错误响应（含 429 限流提示改写）
-func respondTaskError(c *gin.Context, taskErr *taskdto.TaskError) {
-	if taskErr.StatusCode == http.StatusTooManyRequests {
-		taskErr.Message = i18n.T(c, i18n.MsgRelayGroupUpstreamSaturated)
+	err.Data = nil
+	err.Message = service.PublicFailureMessage(c, err.StatusCode)
+	if submission && !err.LocalError && err.StatusCode/100 == 5 {
+		err.Message = i18n.T(c, i18n.MsgRelayTaskUpstreamUnavailable)
 	}
-	c.JSON(taskErr.StatusCode, taskErr)
+	return &err
 }
 
 // taskSubmissionAPIError adapts a task error for the shared relay error paths.

@@ -249,25 +249,14 @@ func respondTaskPluginImageError(c *gin.Context, taskErr *dto.TaskError) {
 	if taskErr.StatusCode >= 400 && taskErr.StatusCode <= 599 {
 		status = taskErr.StatusCode
 	}
-	code := taskErr.Code
-	message := taskErr.Message
-	var upstream struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	}
-	if common.UnmarshalJsonStr(message, &upstream) == nil && strings.TrimSpace(upstream.Message) != "" {
-		message = upstream.Message
-		if strings.TrimSpace(upstream.Code) != "" {
-			code = upstream.Code
-		}
-	}
+	public := publicTaskError(c, taskErr, false)
 	errorType := "new_api_error"
 	if status < http.StatusInternalServerError {
 		errorType = "invalid_request_error"
 	}
 	c.JSON(status, gin.H{"error": gin.H{
-		"message": common.MessageWithRequestId(message, c.GetString(common.RequestIdKey)),
+		"message": common.MessageWithRequestId(public.Message, c.GetString(common.RequestIdKey)),
 		"type":    errorType,
-		"code":    code,
+		"code":    public.Code,
 	}})
 }
