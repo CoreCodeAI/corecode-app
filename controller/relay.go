@@ -1069,7 +1069,7 @@ func decideTaskRetry(c *gin.Context, taskErr *taskdto.TaskError, retryTimes int)
 		if source := service.RequestPolicy(c).SessionModeSource; source != "" {
 			stop.Source = source
 		}
-	case retryTimes <= 0:
+	case retryTimes <= 0 || service.RelayAttemptsExhausted(c):
 		stop.Reason, stop.Source = "attempt_budget_exhausted", "global"
 	case service.GetChannelConstraints(c).SuppressesRetry():
 		stop.Reason, stop.Source = "pinned_channel", "channel_constraint"

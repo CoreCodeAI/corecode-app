@@ -33,7 +33,11 @@ import { SettingsCard } from '../components/settings-card'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import type { RoutingPolicyFormValues } from './routing-form'
 
-export function RetrySection() {
+export function RetrySection({
+  supportsAttemptLimit,
+}: {
+  supportsAttemptLimit: boolean
+}) {
   const { t } = useTranslation()
   const form = useFormContext<RoutingPolicyFormValues>()
   return (
@@ -61,6 +65,33 @@ export function RetrySection() {
             </FormItem>
           )}
         />
+        {supportsAttemptLimit && (
+          <FormField
+            control={form.control}
+            name='RelayMaxAttempts'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t('Maximum channel attempts per request')}
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    type='number'
+                    min={0}
+                    step={1}
+                    {...safeNumberFieldProps(field)}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'Includes the first attempt across all groups. 0 disables this limit.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         <FormField
           control={form.control}
           name='AutomaticRetryStatusCodes'
