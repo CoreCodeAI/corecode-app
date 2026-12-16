@@ -22,6 +22,7 @@ import {
   localeParts,
   splitLocale,
 } from '../../scripts/i18n-locale-split-loader.mjs'
+import { localePartsFor } from './core-routes'
 import zh from './locales/zh.json'
 
 const parts = localeParts(zh.translation)
@@ -55,6 +56,17 @@ describe('the locale split for the boot and core pages', () => {
   test('leaves keys only other pages name in rest', () => {
     // The channels page's high-risk retry dialog.
     expect(parts.get('I confirm enabling high-risk retry')).toBe('rest')
+  })
+
+  test('keeps settings navigation in core and loads the editor with its route', () => {
+    expect(parts.get('Sessions and retries')).toBe('core')
+    expect(parts.get('Maximum retries')).toBe('rest')
+    expect(parts.get('Auto-retry status codes')).toBe('rest')
+    expect(
+      localePartsFor(
+        '/_authenticated/system-settings/request-policies/$section'
+      )
+    ).toContain('rest')
   })
 
   test('reads keys after and inside template literals with substitutions', () => {
