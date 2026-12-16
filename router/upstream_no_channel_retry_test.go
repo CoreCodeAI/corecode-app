@@ -60,7 +60,8 @@ func TestUpstreamWithoutChannelIsNotAskedAgain(t *testing.T) {
 		outcome := harness.post(t, "/v1/chat/completions", relayTestBody)
 
 		assert.Equal(t, http.StatusServiceUnavailable, outcome.status, outcome.body)
-		assert.Contains(t, outcome.body, "No available channel for model gpt-4o-mini under group welfare", "the client sees the upstream's answer")
+		assert.Contains(t, outcome.body, "No available channel for model gpt-4o-mini (distributor)", "the client sees the upstream's answer without the group it named")
+		assert.NotContains(t, outcome.body, "welfare", "the upstream's group name stays inside this gateway")
 		assert.Len(t, harness.upstream.captured(), 1, "the retries are not sent to the same upstream")
 		assert.Len(t, harness.errorLogs(t), 1, "one failed attempt writes one error log")
 		assert.Zero(t, outcome.quota)

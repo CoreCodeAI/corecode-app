@@ -8,6 +8,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/logger"
+	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/QuantumNous/new-api/types"
 
@@ -120,6 +121,7 @@ func formatUserLogs(logs []*Log, startIdx int) {
 	showsIp := make(map[int]bool)
 	for i := range logs {
 		logs[i].ChannelName = ""
+		logs[i].Content = kitutil.MaskGroupName(logs[i].Content)
 		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
 		shows, ok := showsIp[logs[i].UserId]
 		if !ok {
@@ -698,6 +700,7 @@ func StreamUserLogs(ctx context.Context, userId int, filter LogFilter, fn func(*
 		count++
 		log.Id = count
 		log.ChannelName = ""
+		log.Content = kitutil.MaskGroupName(log.Content)
 		log.Other = formatLogOtherJSON(log.Other, logOtherVisibilityUser)
 		if !showsIp {
 			log.Ip = ""
