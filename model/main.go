@@ -422,9 +422,7 @@ func migrateDB() error {
 		return err
 	}
 	if common.UsingMainDatabase(common.DatabaseTypePostgreSQL) {
-		if err := ensureOpenTaskIndexes(DB); err != nil {
-			return err
-		}
+		checkOpenTaskIndexes(DB)
 	}
 	if err := InitializeUserAuthVersions(); err != nil {
 		return err
@@ -453,28 +451,20 @@ func migrateDB() error {
 	return nil
 }
 
-// PostgreSQL can skip completed tasks in both polling orders. Build outside
-// a transaction so the serving instance can keep writing during an upgrade.
-func ensureOpenTaskIndexes(db *gorm.DB) error {
-	for _, column := range []string{"id", "submit_time"} {
-		name := "idx_tasks_open_" + column
-		ddl := fmt.Sprintf(`CREATE INDEX CONCURRENTLY IF NOT EXISTS %s ON tasks (%s)
-            WHERE status NOT IN ('%s', '%s')`, name, column, TaskStatusFailure, TaskStatusSuccess)
-		if err := db.Exec(ddl).Error; err != nil {
-			return fmt.Errorf("create %s: %w", name, err)
-		}
-		// IF NOT EXISTS also skips a failed concurrent build. Surface it so
-		// the operator can inspect and rebuild the index before retrying.
+// Polling remains correct without the optional indexes. Building them during
+// startup could hold a new release behind long-running transactions.
+func checkOpenTaskIndexes(db *gorm.DB) {
+	for _, name := range []string{"idx_tasks_open_id", "idx_tasks_open_submit_time"} {
 		var valid bool
-		if err := db.Raw(`SELECT indisvalid FROM pg_index
-            WHERE indrelid = 'tasks'::regclass AND indexrelid = to_regclass(?)`, name).Scan(&valid).Error; err != nil {
-			return err
+		if err := db.Raw(`SELECT EXISTS (SELECT 1 FROM pg_index
+            WHERE indrelid = 'tasks'::regclass AND indexrelid = to_regclass(?) AND indisvalid)`, name).Scan(&valid).Error; err != nil {
+			common.SysError(fmt.Sprintf("check task index %s: %v", name, err))
+			continue
 		}
 		if !valid {
-			return fmt.Errorf("invalid task index %s: inspect and rebuild it before retrying", name)
+			common.SysLog(fmt.Sprintf("task index %s missing or invalid; see bin/postgres_open_tasks.sql", name))
 		}
 	}
-	return nil
 }
 
 func migrateLOGDB() error {
