@@ -8,7 +8,7 @@ The task quota flag was cleared after crediting the wallet or subscription. A fa
 
 ## Decision
 
-Claim the task by row, user, status and expected positive quota. In the same database transaction, apply the existing bounded wallet update or subscription delta. Synchronize the wallet cache after a confirmed commit. Only the winning caller adjusts the remaining counters and writes a refund log.
+Claim the task by row, user, status and expected positive quota. In the same database transaction, apply the existing bounded wallet update or subscription delta. Synchronize the wallet cache after a confirmed commit. A subscription refund requires the same owner, sufficient usage and no recorded reset after submission. An unmatched update rolls back the marker for reconciliation. Resets without a timestamp change cannot be distinguished from ordinary use when sufficient quota remains. Only the winning caller adjusts the remaining counters and writes a refund log.
 
 ## Alternatives considered
 

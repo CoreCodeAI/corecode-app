@@ -1059,6 +1059,30 @@ func TestRefundTaskQuota_Subscription(t *testing.T) {
 	assert.Equal(t, float64(subID), other["subscription_id"])
 }
 
+func TestTaskSubscriptionRefundRequiresFullCredit(t *testing.T) {
+	for _, tc := range []struct {
+		name        string
+		used, reset int64
+	}{
+		{"empty", 0, 0}, {"partial", 999, 0}, {"new period", 5000, 201},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			truncate(t)
+			seedSubscription(t, 1, 2, 10000, tc.used)
+			require.NoError(t, model.DB.Model(&model.UserSubscription{}).Where("id = ?", 1).Update("last_reset_time", tc.reset).Error)
+			task := makeTask(2, 3, 1000, 0, BillingSourceSubscription, 1)
+			task.Status = model.TaskStatusFailure
+			task.SubmitTime = 200
+			require.NoError(t, model.DB.Create(task).Error)
+			require.ErrorIs(t, model.RefundTaskFunding(task, 1), model.ErrTaskSubscriptionRefundReview)
+			assert.False(t, RefundTaskQuota(context.Background(), task, "failed"))
+			assert.Equal(t, 1000, getTaskQuota(t, task.ID))
+			assert.Equal(t, tc.used, getSubscriptionUsed(t, 1))
+			assert.Zero(t, countLogs(t))
+		})
+	}
+}
+
 func TestRefundTaskQuota_ZeroQuota(t *testing.T) {
 	truncate(t)
 	ctx := context.Background()

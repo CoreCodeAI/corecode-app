@@ -613,6 +613,9 @@ func (t *Task) UpdateQuota() error {
 	return DB.Model(t).Update("quota", t.Quota).Error
 }
 
+// ErrTaskSubscriptionRefundReview leaves the charge marked for reconciliation.
+var ErrTaskSubscriptionRefundReview = errors.New("task subscription refund requires review")
+
 // RefundTaskFunding releases the task's charge and credits its funding source
 // in the same transaction. A stale poller cannot spend the same marker twice.
 func RefundTaskFunding(task *Task, subscriptionID int) error {
@@ -633,7 +636,23 @@ func RefundTaskFunding(task *Task, subscriptionID int) error {
 			return errors.New("task refund marker changed or missing")
 		}
 		if subscriptionID > 0 {
-			return postConsumeUserSubscriptionDeltaTx(tx, subscriptionID, -int64(task.Quota))
+			// A reset can leave less usage than the charge or replace it with
+			// usage from the next period. Never credit a partial amount.
+			chargedAt := task.SubmitTime
+			if chargedAt == 0 {
+				chargedAt = task.CreatedAt
+			}
+			credit := tx.Model(&UserSubscription{}).
+				Where("id = ? AND user_id = ? AND amount_used >= ?", subscriptionID, task.UserId, task.Quota).
+				Where("last_reset_time IS NULL OR last_reset_time <= ?", chargedAt).
+				Update("amount_used", gorm.Expr("amount_used - ?", task.Quota))
+			if credit.Error != nil {
+				return credit.Error
+			}
+			if credit.RowsAffected != 1 {
+				return ErrTaskSubscriptionRefundReview
+			}
+			return nil
 		}
 		return increaseUserQuotaTx(tx, task.UserId, task.Quota)
 	})
