@@ -14,6 +14,8 @@ Add two zero-default counters to quota_data. RatedQuota tracks the signed charge
 
 Storing only the latest hourly ratio would lose changes within an hour. Rebuilding from full logs on every view would add an unbounded read.
 
+Both Midjourney submit paths snapshot the billing group and effective ratio alongside the charge. A later refund uses the stored values. Rows predating these columns have unknown ratios.
+
 ## Consequences
 
 The change is additive for rolling upgrades and leaves existing rows as estimates. Requests written by older binaries during rollout use the fallback. This is allocation metadata and never controls a customer debit.
