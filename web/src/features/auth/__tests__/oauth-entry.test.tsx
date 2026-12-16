@@ -97,6 +97,19 @@ describe('sign-in OAuth entry', () => {
     expect(google.querySelector('title')?.textContent).toBe('Google')
   })
 
+  it('loads the password form directly when magic links are off', async () => {
+    renderAuthPage(SignIn, '/sign-in', {
+      magic_link_enabled: false,
+      password_login_enabled: true,
+    })
+    expect(
+      await screen.findByLabelText('Username or Email')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: 'Sign in another way' })
+    ).not.toBeInTheDocument()
+  })
+
   it('keeps the password form reachable when OAuth is the only other provider', async () => {
     renderAuthPage(SignIn, '/sign-in', {
       ...linkWithLinuxDO,
