@@ -163,6 +163,39 @@ func TestPresentTaskSubmissionUsesHostOpenAIVideoCreateReceipt(t *testing.T) {
 	assert.NotContains(t, recorder.Body.String(), "task_id")
 }
 
+func TestExecuteTaskSubmissionRefundsDuplicateUpstreamID(t *testing.T) {
+	var events []string
+	db := setupTaskSubmissionDatabase(t, true, &events)
+	billing := &taskSubmissionTestBilling{events: &events}
+	submit := func(*gin.Context, *relaycommon.RelayInfo) (*relay.TaskSubmitResult, *dto.TaskError) {
+		return &relay.TaskSubmitResult{UpstreamTaskID: "same", Platform: constant.TaskPlatform("plugin")}, nil
+	}
+	first := &model.Task{ChannelId: 1, Status: model.TaskStatusSubmitted, TaskID: "first",
+		PrivateData: model.TaskPrivateData{UpstreamTaskID: "same"}}
+	require.NoError(t, first.Insert())
+	second := taskSubmissionRelayInfo(billing)
+	second.TaskRelayInfo.PublicTaskID = "second"
+	result, err := executeTaskSubmissionWith(taskSubmissionTestContext(), second, submit)
+	require.Nil(t, result)
+	require.NotNil(t, err)
+	assert.Equal(t, "task_insert_failed", err.Code)
+	assert.Equal(t, 1, billing.refunds)
+	var count int64
+	require.NoError(t, db.Model(&model.Task{}).Count(&count).Error)
+	assert.EqualValues(t, 1, count)
+
+	for _, tc := range []struct {
+		channel     int
+		account, id string
+	}{
+		{2, "", "same"}, {1, "other", "same"}, {1, "", "Same"}, {1, "", ""}, {1, "", ""},
+	} {
+		task := model.Task{ChannelId: tc.channel, TaskID: model.GenerateTaskID(), Status: model.TaskStatusSubmitted,
+			PrivateData: model.TaskPrivateData{UpstreamTaskID: tc.id, CredentialAccount: tc.account}}
+		require.NoError(t, task.Insert())
+	}
+}
+
 func TestExecuteTaskSubmissionRefundsWhenInsertFails(t *testing.T) {
 	events := make([]string, 0, 3)
 	database := setupTaskSubmissionDatabase(t, false, &events)
