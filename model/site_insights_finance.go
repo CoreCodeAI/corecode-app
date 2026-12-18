@@ -107,11 +107,12 @@ type VendorRevenue struct {
 // FinanceDay is one day of revenue, revenue earned and customers'
 // list-price consumption.
 type FinanceDay struct {
-	Day               int64   `json:"day"`
-	Topup             float64 `json:"topup"`
-	Subscription      float64 `json:"subscription"`
-	ConsumptionUSD    float64 `json:"consumption_usd"`
-	RecognizedRevenue float64 `json:"recognized_revenue"`
+	LiabilityUSD      *float64 `json:"liability_usd,omitempty"`
+	Day               int64    `json:"day"`
+	Topup             float64  `json:"topup"`
+	Subscription      float64  `json:"subscription"`
+	ConsumptionUSD    float64  `json:"consumption_usd"`
+	RecognizedRevenue float64  `json:"recognized_revenue"`
 	// ClaudeUSD is what new-api charged for Claude models, staff included:
 	// corecode-engine's official-price cost it is compared with covers
 	// staff's requests too.
@@ -550,6 +551,9 @@ func financeInsightsAt(r InsightsRange, now int64) (*FinanceInsights, error) {
 	}
 	engines, err := EngineChannelIDs(operation_setting.EngineControlURL)
 	if err != nil {
+		return nil, err
+	}
+	if err := readDailyBalances(r, days); err != nil {
 		return nil, err
 	}
 	result.GroupAllocations = allocateGroupMargins(upstream, usage, userRevenue, engines)

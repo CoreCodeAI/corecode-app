@@ -40,6 +40,9 @@ func StartSiteInsightsRollupTask() {
 			ticker := time.NewTicker(siteInsightsRollupTickInterval)
 			defer ticker.Stop()
 			for {
+				if err := model.RecordInsightBalance(time.Now().Unix()); err != nil {
+					logger.LogWarn(context.Background(), common.LogText("site insights balance snapshot failed: %v", err))
+				}
 				filled, err := model.FillInsightHours(model.InsightsMaxLogDays, siteInsightsRollupBatch)
 				if err != nil {
 					logger.LogWarn(context.Background(), common.LogText("site insights rollup failed after %d hours: %v", filled, err))

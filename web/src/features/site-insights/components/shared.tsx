@@ -1022,6 +1022,7 @@ export function MetricGrid(props: {
 }
 
 export type BarPoint = {
+  lineValue?: number
   key: string | number
   /** The date or hour, shown atop the tooltip. */
   title: string
@@ -1123,6 +1124,7 @@ function niceStep(value: number) {
  * its projected whole day, when it has one, as a dashed outline on top.
  */
 export function BarSeries(props: {
+  lineLabel?: string
   points: BarPoint[]
   series: BarSeriesItem[]
   className?: string
@@ -1216,6 +1218,20 @@ export function BarSeries(props: {
   const heightAt = (value: number) => 100 - (value / top) * 100
   const before = (point: BarPoint) =>
     point.missing ? undefined : point.previous
+  const lineValues = props.lineLabel
+    ? props.points.map((point) => (point.missing ? undefined : point.lineValue))
+    : []
+  const showLine = lineValues.some((value) => value != null)
+  const lineMax = Math.max(0, ...lineValues.map((value) => value ?? 0))
+  const lineStep = niceStep(lineMax / 4)
+  const lineTop = lineMax > 0 ? Math.ceil(lineMax / lineStep) * lineStep : 1
+  const linePath = lineValues
+    .map((value, index) => {
+      if (value == null) return ''
+      const command = lineValues[index - 1] == null ? 'M' : 'L'
+      return `${command}${centreOf(index)},${100 - (value / lineTop) * 100}`
+    })
+    .join(' ')
   let referenceSolid = ''
   let referenceDashed = ''
   for (let index = 1; index < count; index++) {
@@ -1234,7 +1250,14 @@ export function BarSeries(props: {
   }
   return (
     <div className={cn('grid gap-2', props.className)}>
-      <div className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-2'>
+      <div
+        className={cn(
+          'grid gap-x-2',
+          showLine
+            ? 'grid-cols-[auto_minmax(0,1fr)_auto]'
+            : 'grid-cols-[auto_minmax(0,1fr)]'
+        )}
+      >
         <div
           aria-hidden
           className={cn(
@@ -1309,6 +1332,14 @@ export function BarSeries(props: {
                     label: t('Total'),
                     value: formatOf(0)(total),
                     dot: '',
+                  })
+                }
+                if (!missing && props.lineLabel && point.lineValue != null) {
+                  rows.push({
+                    id: 'line',
+                    label: props.lineLabel,
+                    value: formatOf(0)(point.lineValue),
+                    dot: 'bg-amber-500',
                   })
                 }
                 if (!missing && reference) {
@@ -1581,7 +1612,54 @@ export function BarSeries(props: {
               )}
             </svg>
           )}
+          {showLine && (
+            <div
+              aria-hidden
+              className='pointer-events-none absolute inset-0 text-amber-600 dark:text-amber-400'
+            >
+              <svg
+                viewBox='0 0 100 100'
+                preserveAspectRatio='none'
+                className='size-full overflow-visible'
+              >
+                <path
+                  data-line={props.lineLabel}
+                  d={linePath}
+                  fill='none'
+                  stroke='currentColor'
+                  strokeWidth={2}
+                  vectorEffect='non-scaling-stroke'
+                />
+              </svg>
+              {lineValues.map(
+                (value, index) =>
+                  value != null && (
+                    <span
+                      key={props.points[index].key}
+                      className='absolute size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-current'
+                      style={{
+                        left: `${centreOf(index)}%`,
+                        bottom: `${(value / lineTop) * 100}%`,
+                      }}
+                    />
+                  )
+              )}
+            </div>
+          )}
         </div>
+        {showLine && (
+          <div
+            aria-hidden
+            className={cn(
+              'flex h-40 flex-col justify-between text-[10px] leading-none text-amber-700 tabular-nums dark:text-amber-400',
+              barLabels && 'mt-4'
+            )}
+          >
+            <span className='-translate-y-1/2'>{axisFormat(lineTop)}</span>
+            <span>{axisFormat(lineTop / 2)}</span>
+            <span className='translate-y-1/2'>{axisFormat(0)}</span>
+          </div>
+        )}
         <span aria-hidden />
         <div
           aria-hidden
@@ -1610,7 +1688,7 @@ export function BarSeries(props: {
           })}
         </div>
       </div>
-      {props.series.length > 1 && (
+      {(props.series.length > 1 || showLine) && (
         <ul className='text-muted-foreground flex flex-wrap gap-3 text-xs'>
           {props.series.map((item, index) => (
             <li key={item.label} className='flex items-center gap-1.5'>
@@ -1618,6 +1696,12 @@ export function BarSeries(props: {
               {item.label}
             </li>
           ))}
+          {showLine && (
+            <li className='flex items-center gap-1.5 text-amber-700 dark:text-amber-400'>
+              <span className='h-0.5 w-4 bg-current' />
+              {props.lineLabel}
+            </li>
+          )}
         </ul>
       )}
     </div>

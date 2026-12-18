@@ -18,7 +18,7 @@ import (
 func useInsightsTestDB(t *testing.T, dialect string) {
 	t.Helper()
 	useAffiliateTestDB(t, dialect)
-	extra := []any{&QuotaData{}, &AuditLog{}, &Redemption{}, &InsightHour{}, &InsightUserHour{}, &InsightModelHour{}, &InsightChannelHour{}, &InsightKeyHour{}, &InsightBehaviorHour{}, &InsightExperienceHour{}, &Token{}, &UpstreamCost{}, &UpstreamBillDay{}, &UpstreamMeterRead{}, &UserConcurrencyRejection{}, &Task{}, &Checkin{}, &RiskGateEvent{}, &ViolationRecord{}, &Option{}, &Channel{}, &Ability{}}
+	extra := []any{&QuotaData{}, &AuditLog{}, &Redemption{}, &InsightBalance{}, &InsightHour{}, &InsightUserHour{}, &InsightModelHour{}, &InsightChannelHour{}, &InsightKeyHour{}, &InsightBehaviorHour{}, &InsightExperienceHour{}, &Token{}, &UpstreamCost{}, &UpstreamBillDay{}, &UpstreamMeterRead{}, &UserConcurrencyRejection{}, &Task{}, &Checkin{}, &RiskGateEvent{}, &ViolationRecord{}, &Option{}, &Channel{}, &Ability{}}
 	require.NoError(t, DB.AutoMigrate(extra...))
 	resetInsightReadCaches()
 	t.Cleanup(func() {
@@ -1986,4 +1986,31 @@ func TestQualityVendorTrendsSplitDailyCountsByVendor(t *testing.T) {
 			assert.Equal(t, gpt, filtered.VendorTrends[0].Vendor)
 		})
 	}
+}
+
+func TestDailyBalanceSnapshots(t *testing.T) {
+	useInsightsTestDB(t, "sqlite")
+	const day = int64(1759248000)
+	r := InsightsRange{Start: day, End: day + 3*86400, Offset: 8 * 3600}
+	alice := registerAffiliateTestUser(t, "alice", "")
+	root := registerAffiliateTestUser(t, "staff", "")
+	require.NoError(t, DB.Model(&User{}).Where("id = ?", root.Id).Updates(map[string]any{"role": common.RoleRootUser, "quota": 1000 * common.QuotaPerUnit}).Error)
+	sample := func(at int64, amount int) {
+		t.Helper()
+		require.NoError(t, DB.Model(&User{}).Where("id = ?", alice.Id).Update("quota", float64(amount)*common.QuotaPerUnit).Error)
+		require.NoError(t, RecordInsightBalance(at))
+	}
+	sample(day, 12)
+	sample(day+86399, 30)
+	sample(day+86400, -2)
+	sample(day+86401, 45)
+	sample(r.End, 90)
+	finance, err := GetFinanceInsights(r)
+	require.NoError(t, err)
+	require.Len(t, finance.Daily, 3)
+	require.NotNil(t, finance.Daily[0].LiabilityUSD)
+	assert.Equal(t, 30.0, *finance.Daily[0].LiabilityUSD)
+	require.NotNil(t, finance.Daily[1].LiabilityUSD)
+	assert.Zero(t, *finance.Daily[1].LiabilityUSD)
+	assert.Nil(t, finance.Daily[2].LiabilityUSD)
 }

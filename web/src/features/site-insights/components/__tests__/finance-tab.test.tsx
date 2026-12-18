@@ -183,6 +183,29 @@ describe('cash and credit at the head of the funds view', () => {
     ).toBeInTheDocument()
   })
 
+  it('plots balances on their own scale and breaks the line at missing days', () => {
+    const data = earned()
+    const [first, second] = data.daily
+    data.daily = [
+      { ...first, liability_usd: 1000 },
+      { ...second, liability_usd: 0 },
+      { ...second, day: day(2) },
+      { ...second, day: day(3), liability_usd: 500 },
+    ]
+    render(<FinanceTab data={data} />)
+    const chart = screen.getByRole('list', { name: 'Daily revenue' })
+    const bars = chart.querySelectorAll('[tabindex="0"]')
+    expect(bars[1]).toHaveAccessibleName(/Balances owed ¥0/)
+    expect(bars[2]).not.toHaveAccessibleName(/Balances owed/)
+    expect(bars[3]).toHaveAccessibleName(/Balances owed ¥500/)
+    const path = chart.parentElement?.querySelector(
+      '[data-line="Balances owed"]'
+    )
+    expect(path?.getAttribute('d')?.trim()).toMatch(
+      /^M12\.5,\S+ L37\.5,100\s+M87\.5,\S+$/
+    )
+  })
+
   it('reads out each day’s revenue earned beside what was consumed', () => {
     render(<FinanceTab data={earned()} />)
     const chart = screen.getByRole('list', { name: 'Daily revenue' })
