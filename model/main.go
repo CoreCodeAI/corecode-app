@@ -404,6 +404,7 @@ func migrateDB() error {
 		&InvoiceOrderAmount{},
 		&UserTermsConsent{},
 		&UserConcurrencyRejection{},
+		&InsightBalance{},
 		&InsightHour{},
 		&InsightUserHour{},
 		&InsightModelHour{},

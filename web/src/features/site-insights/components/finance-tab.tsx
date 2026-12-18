@@ -257,10 +257,12 @@ export function FinanceTab(props: {
           {!failed && !hours && (
             <BarSeries
               ariaLabel={t('Daily revenue')}
+              lineLabel={t('Balances owed')}
               series={revenueSeries}
               points={daily.map((day, index) => ({
                 key: day.day,
                 title: fmt.day(day.day),
+                lineValue: day.liability_usd,
                 values: [day.topup, day.subscription],
                 partial: partialDay(day.day, [day.topup, day.subscription]),
                 previous: earlierRevenue(earlierDays.at(index)),

@@ -784,6 +784,7 @@ export type FinanceInsights = StaleHours & {
     topup: number
     subscription: number
     consumption_usd: number
+    liability_usd?: number
     recognized_revenue?: number
     claude_usd: number
     /** Root's own consumption; absent before the server's release. */
