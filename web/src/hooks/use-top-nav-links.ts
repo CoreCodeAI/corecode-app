@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
+import { CANVAS_ORIGIN } from '@/features/canvas-studio/lib/canvas-link'
 import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import { ROLE } from '@/lib/roles'
@@ -38,6 +39,7 @@ export type TopNavLink = {
  * {
  *   home: true,
  *   console: true,
+ *   canvas: true,
  *   pricing: { enabled: true, requireAuth: false },
  *   rankings: { enabled: true, requireAuth: false },
  *   docs: true,
@@ -73,6 +75,16 @@ export function useTopNavLinks(): TopNavLink[] {
   // Console -> /dashboard (new console path)
   if (modules?.console !== false) {
     links.push({ title: t('Console'), href: '/dashboard' })
+  }
+
+  // Creation Studio. It is its own site at canvas.corecode.live, so it opens
+  // outside the router like the other external links.
+  if (modules?.canvas !== false) {
+    links.push({
+      title: t('Creation Studio'),
+      href: `${CANVAS_ORIGIN}/`,
+      external: true,
+    })
   }
 
   // Pricing

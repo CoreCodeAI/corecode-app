@@ -100,3 +100,15 @@ describe('enterprise nav link', () => {
     ).not.toContain('/enterprise')
   })
 })
+
+describe('creation studio nav link', () => {
+  it('is shown to visitors by default and points at the canvas site', () => {
+    expect(linkHrefsFor()).toContain('https://canvas.corecode.live/')
+  })
+
+  it('is hidden when the module is disabled', () => {
+    expect(
+      linkHrefsFor(undefined, JSON.stringify({ canvas: false }))
+    ).not.toContain('https://canvas.corecode.live/')
+  })
+})
