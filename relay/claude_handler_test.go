@@ -86,10 +86,11 @@ func TestClaudeHelperKeepsTheClientRequestAcrossAttempts(t *testing.T) {
 	}
 }
 
-// A streamed Claude Code request on an Anthropic channel whose estimated
-// prompt reaches the threshold leaves with 1-hour breakpoints and the extended
-// cache ttl beta. A shorter prompt, a non-stream request (an auto mode check)
-// and a request whose client chose a ttl leave as sent.
+// A streamed Claude Code request on an Anthropic channel that really keeps a
+// 1-hour cache, whose estimated prompt reaches the threshold, leaves with
+// 1-hour breakpoints and the extended cache ttl beta. A shorter prompt, a
+// non-stream request (an auto mode check) and a request whose client chose a
+// ttl leave as sent.
 func TestClaudeHelperDefaultsStreamedBreakpointsToOneHour(t *testing.T) {
 	service.InitHttpClient()
 	const withoutTTL = `{"model":"claude-opus-5-5","max_tokens":16,"stream":%s,` +
@@ -142,6 +143,7 @@ func TestClaudeHelperDefaultsStreamedBreakpointsToOneHour(t *testing.T) {
 			}
 			common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeAnthropic)
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL)
+			common.SetContextKey(c, constant.ContextKeyChannelOtherSetting, dto.ChannelOtherSettings{PromptCacheTTL1h: true})
 			request, err := helper.GetAndValidateClaudeRequest(c)
 			require.NoError(t, err)
 			info := relaycommon.GenRelayInfoClaude(c, request)
@@ -162,6 +164,80 @@ func TestClaudeHelperDefaultsStreamedBreakpointsToOneHour(t *testing.T) {
 			}
 			assert.Equal(t, tc.wantLog, c.GetString(service.DefaultCacheTTLLogKey))
 			assert.Empty(t, sent.ttlHeader)
+		})
+	}
+}
+
+// Only a channel marked as really keeping a 1-hour cache gets one. Every
+// other Anthropic channel is left at 5 minutes, and a client that asked for
+// an hour there is lowered to the duration the upstream gives, so the write
+// is not billed by the hour for a five-minute entry.
+func TestClaudeHelperKeepsOtherChannelsAtFiveMinutes(t *testing.T) {
+	service.InitHttpClient()
+	settings := model_setting.GetClaudeSettings()
+	savedTTL := settings.DefaultPromptCacheTTL
+	t.Cleanup(func() { settings.DefaultPromptCacheTTL = savedTTL })
+
+	const body = `{"model":"claude-opus-5-5","max_tokens":16,"stream":%s,` +
+		`"system":[{"type":"text","text":"You are Claude Code.","cache_control":{"type":"ephemeral"%s}}],` +
+		`"messages":[{"role":"user","content":"hi"}]}`
+	for _, tc := range []struct {
+		name      string
+		oneHour   bool
+		option    string
+		stream    string
+		clientTTL string
+		wantTTL   string
+		wantBeta  bool
+		wantLog   string
+	}{
+		{name: "bare breakpoints keep their bytes", stream: "true", wantLog: ""},
+		{name: "the client's hour is lowered", stream: "true", clientTTL: `,"ttl":"1h"`, wantTTL: "5m", wantLog: "pinned_5m"},
+		{name: "the client's five minutes stay", stream: "true", clientTTL: `,"ttl":"5m"`, wantTTL: "5m", wantLog: ""},
+		{name: "a non-stream hour is lowered too", stream: "false", clientTTL: `,"ttl":"1h"`, wantTTL: "5m", wantLog: "pinned_5m"},
+		{name: "a 1h channel keeps the client's hour", oneHour: true, stream: "true", clientTTL: `,"ttl":"1h"`, wantTTL: "1h", wantLog: ""},
+		{name: "a 1h channel fills bare breakpoints", oneHour: true, stream: "true", wantTTL: "1h", wantBeta: true, wantLog: "1h"},
+		{name: "the option off leaves the hour", option: "off", stream: "true", clientTTL: `,"ttl":"1h"`, wantTTL: "1h", wantLog: ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings.DefaultPromptCacheTTL = "1h"
+			if tc.option != "" {
+				settings.DefaultPromptCacheTTL = tc.option
+			}
+			type outbound struct {
+				ttl  string
+				beta string
+			}
+			received := make(chan outbound, 1)
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				payload, err := io.ReadAll(r.Body)
+				if err == nil {
+					received <- outbound{ttl: gjson.GetBytes(payload, "system.0.cache_control.ttl").String(), beta: r.Header.Get("anthropic-beta")}
+				}
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusBadGateway)
+				_, _ = io.WriteString(w, `{"type":"error","error":{"type":"api_error","message":"fixture upstream failure"}}`)
+			}))
+			t.Cleanup(upstream.Close)
+
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(fmt.Sprintf(body, tc.stream, tc.clientTTL)))
+			c.Request.Header.Set("Content-Type", "application/json")
+			c.Request.Header.Set("anthropic-beta", "claude-code-20250219")
+			common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeAnthropic)
+			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL)
+			common.SetContextKey(c, constant.ContextKeyChannelOtherSetting, dto.ChannelOtherSettings{PromptCacheTTL1h: tc.oneHour})
+			request, err := helper.GetAndValidateClaudeRequest(c)
+			require.NoError(t, err)
+			info := relaycommon.GenRelayInfoClaude(c, request)
+			info.SetEstimatePromptTokens(250000)
+
+			require.NotNil(t, ClaudeHelper(c, info))
+			sent := <-received
+			assert.Equal(t, tc.wantTTL, sent.ttl)
+			assert.Equal(t, tc.wantBeta, strings.Contains(sent.beta, relaycommon.ExtendedCacheTTLBeta),
+				"the extended cache ttl beta is only for a breakpoint the relay set to an hour")
+			assert.Equal(t, tc.wantLog, c.GetString(service.DefaultCacheTTLLogKey))
 		})
 	}
 }
@@ -201,6 +277,7 @@ func TestClaudeHelperDefaultCacheTTLFollowsEachAttemptAndTheOptions(t *testing.T
 	c.Request.Header.Set("Content-Type", "application/json")
 	common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeAnthropic)
 	common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL)
+	common.SetContextKey(c, constant.ContextKeyChannelOtherSetting, dto.ChannelOtherSettings{PromptCacheTTL1h: true})
 	request, err := helper.GetAndValidateClaudeRequest(c)
 	require.NoError(t, err)
 	info := relaycommon.GenRelayInfoClaude(c, request)
@@ -274,6 +351,7 @@ func TestClaudeHelperResendsTheClientBodyWhenTheDefaultTTLIsRejected(t *testing.
 			c.Request.Header.Set("anthropic-beta", "claude-code-20250219")
 			common.SetContextKey(c, constant.ContextKeyChannelType, constant.ChannelTypeAnthropic)
 			common.SetContextKey(c, constant.ContextKeyChannelBaseUrl, upstream.URL)
+			common.SetContextKey(c, constant.ContextKeyChannelOtherSetting, dto.ChannelOtherSettings{PromptCacheTTL1h: true})
 			request, err := helper.GetAndValidateClaudeRequest(c)
 			require.NoError(t, err)
 			info := relaycommon.GenRelayInfoClaude(c, request)

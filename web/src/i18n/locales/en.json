@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "Allow accountFilter parameter",
     "Allow balance redemption": "Allow balance redemption",
     "Allow Claude beta query passthrough": "Allow Claude beta query passthrough",
+    "Upstream really keeps the 1-hour cache": "Upstream really keeps the 1-hour cache",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour",
     "Allow clients to query configured prices via `/api/ratio`.": "Allow clients to query configured prices via `/api/ratio`.",
     "Allow HTTP image requests": "Allow HTTP image requests",
     "Allow include usage obfuscation passthrough": "Allow include usage obfuscation passthrough",

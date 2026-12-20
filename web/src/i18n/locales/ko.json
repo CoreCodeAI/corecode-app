@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "accountFilter 파라미터 허용",
     "Allow balance redemption": "잔액 교환 허용",
     "Allow Claude beta query passthrough": "Claude beta 쿼리 패스스루 허용",
+    "Upstream really keeps the 1-hour cache": "업스트림이 1시간 캐시를 실제로 유지함",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "1시간 캐시 중단점을 온전히 한 시간 유지한다고 실제로 확인된 업스트림에만 켜세요. 1시간 쓰기로 청구하면서 5분 만에 삭제하는 리셀러도 있으므로 가정하지 말고 테스트하세요. 꺼 두면 릴레이는 5분으로 요청하고, 클라이언트가 요청한 1시간도 5분으로 낮춥니다",
     "Allow clients to query configured prices via `/api/ratio`.": "클라이언트가 `/api/ratio`로 설정된 가격을 조회하도록 허용합니다.",
     "Allow HTTP image requests": "HTTP 이미지 요청 허용",
     "Allow include usage obfuscation passthrough": "include usage 난독화 패스스루 허용",

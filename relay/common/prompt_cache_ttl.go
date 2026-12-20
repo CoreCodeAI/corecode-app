@@ -73,6 +73,113 @@ func DefaultPromptCacheTTL(body []byte, ttl string) ([]byte, bool) {
 	if !root.IsObject() {
 		return body, false
 	}
+	forEachCacheControlHolder(root, visit)
+
+	if clientChose || len(breakpoints) == 0 {
+		return body, false
+	}
+	slices.SortFunc(breakpoints, func(a, b breakpoint) int { return a.end - b.end })
+	field := `"ttl":` + strconv.Quote(ttl)
+	out := make([]byte, 0, len(body)+len(breakpoints)*(len(field)+1))
+	last := 0
+	for _, point := range breakpoints {
+		out = append(out, body[last:point.end]...)
+		if !point.empty {
+			out = append(out, ',')
+		}
+		out = append(out, field...)
+		last = point.end
+	}
+	out = append(out, body[last:]...)
+	if !gjson.ValidBytes(out) {
+		// Insertion only adds a field to objects gjson placed, so this should
+		// not happen; a body the upstream would reject must never leave.
+		return body, false
+	}
+	return out, true
+}
+
+// PinPromptCacheTTL lowers every cache_control breakpoint of a Claude
+// Messages body that asks for a longer cache than the given ttl, so the body
+// asks for no more than the upstream keeps.
+//
+// It is for an upstream that honours only the 5-minute cache while billing a
+// 1-hour breakpoint at the 1-hour write price. Asking such an upstream for an
+// hour buys nothing and costs 1.6x the write, so the relay asks for the
+// duration the upstream actually keeps, and the customer's bill follows the
+// usage the upstream then reports for what was sent.
+//
+// Unlike DefaultPromptCacheTTL this overrides the client: a client asking for
+// an hour from an upstream that gives five minutes would pay the hour's price
+// for a five-minute entry. The two never run on the same request.
+//
+// Only a breakpoint that names another ttl is rewritten, and only its value.
+// A bare breakpoint is left exactly as sent: bare already means 5 minutes, and
+// Claude Code sends nothing else, so the ordinary request keeps its bytes and
+// its prompt prefix from turn to turn. It visits the places
+// DefaultPromptCacheTTL does. An offset gjson cannot place, or a result that
+// is not valid JSON, leaves the body as sent.
+func PinPromptCacheTTL(body []byte, ttl string) ([]byte, bool) {
+	// Each edit replaces the ttl value at body[start:end].
+	type edit struct {
+		start, end int
+	}
+	var edits []edit
+	failed := false
+	visit := func(holder gjson.Result) {
+		existing := holder.Get("cache_control.ttl")
+		if !existing.Exists() {
+			return
+		}
+		if existing.Type == gjson.String && existing.String() == ttl {
+			return
+		}
+		end := existing.Index + len(existing.Raw)
+		if existing.Index <= 0 || end > len(body) || string(body[existing.Index:end]) != existing.Raw {
+			// An offset gjson could not place; leave the body as sent.
+			failed = true
+			return
+		}
+		edits = append(edits, edit{start: existing.Index, end: end})
+	}
+
+	root := gjson.ParseBytes(body)
+	if !root.IsObject() {
+		return body, false
+	}
+	forEachCacheControlHolder(root, visit)
+
+	if failed || len(edits) == 0 {
+		return body, false
+	}
+	slices.SortFunc(edits, func(a, b edit) int { return a.start - b.start })
+	quoted := strconv.Quote(ttl)
+	out := make([]byte, 0, len(body)+len(edits)*len(quoted))
+	last := 0
+	for _, change := range edits {
+		if change.start < last {
+			// Overlapping edits would corrupt the body; send it as it came.
+			return body, false
+		}
+		out = append(out, body[last:change.start]...)
+		out = append(out, quoted...)
+		last = change.end
+	}
+	out = append(out, body[last:]...)
+	if !gjson.ValidBytes(out) {
+		// Each edit only replaces a ttl value gjson placed, so this should
+		// not happen; a body the upstream would reject must never leave.
+		return body, false
+	}
+	return out, true
+}
+
+// forEachCacheControlHolder calls visit for every object of a Claude Messages
+// body the API reads a cache_control breakpoint from: the top level, the
+// system and tool definitions, the message content blocks, and the blocks
+// inside a tool_result. A cache_control key anywhere else, such as inside a
+// tool's input, is conversation content and is never visited.
+func forEachCacheControlHolder(root gjson.Result, visit func(gjson.Result)) {
 	visit(root)
 	for _, field := range []string{"system", "tools"} {
 		if list := root.Get(field); list.IsArray() {
@@ -101,29 +208,6 @@ func DefaultPromptCacheTTL(body []byte, ttl string) ([]byte, bool) {
 		})
 		return true
 	})
-
-	if clientChose || len(breakpoints) == 0 {
-		return body, false
-	}
-	slices.SortFunc(breakpoints, func(a, b breakpoint) int { return a.end - b.end })
-	field := `"ttl":` + strconv.Quote(ttl)
-	out := make([]byte, 0, len(body)+len(breakpoints)*(len(field)+1))
-	last := 0
-	for _, point := range breakpoints {
-		out = append(out, body[last:point.end]...)
-		if !point.empty {
-			out = append(out, ',')
-		}
-		out = append(out, field...)
-		last = point.end
-	}
-	out = append(out, body[last:]...)
-	if !gjson.ValidBytes(out) {
-		// Insertion only adds a field to objects gjson placed, so this should
-		// not happen; a body the upstream would reject must never leave.
-		return body, false
-	}
-	return out, true
 }
 
 // InjectPromptCacheBreakpoints adds cache_control breakpoints to a Claude

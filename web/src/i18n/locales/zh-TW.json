@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "允許 accountFilter 參數",
     "Allow balance redemption": "允許餘額兌換",
     "Allow Claude beta query passthrough": "允許 Claude beta 查詢透傳",
+    "Upstream really keeps the 1-hour cache": "上游確實保留 1 小時快取",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "僅對實測確認能把 1 小時快取點完整保留一小時的上游開啟。部分中轉商按 1 小時寫入計費卻仍然 5 分鐘就丟棄，要實測而非假定。關閉時，中轉按 5 分鐘請求，並把客戶要求的 1 小時下調為 5 分鐘",
     "Allow clients to query configured prices via `/api/ratio`.": "允許用戶端透過 `/api/ratio` 查詢已設定的價格。",
     "Allow HTTP image requests": "允許 HTTP 圖像請求",
     "Allow include usage obfuscation passthrough": "允許 include 用量混淆透傳",

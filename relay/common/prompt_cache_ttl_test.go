@@ -77,6 +77,81 @@ func TestDefaultPromptCacheTTLLeavesABodyWithoutBreakpoints(t *testing.T) {
 	}
 }
 
+// PinPromptCacheTTL states the duration an upstream really keeps, overriding
+// the client. Every breakpoint that named a longer one is lowered, wherever
+// it stood, and a cache_control key inside a tool's input stays conversation
+// content.
+func TestPinPromptCacheTTLLowersEveryBreakpointTheClientChose(t *testing.T) {
+	// The three states a breakpoint arrives in: the client's 1h, an explicit
+	// 5m, and bare.
+	body := strings.Replace(claudeCodeBody,
+		`"text":"You are Claude Code.","cache_control":{"type":"ephemeral"}`,
+		`"text":"You are Claude Code.","cache_control":{"type":"ephemeral","ttl":"1h"}`, 1)
+	body = strings.Replace(body,
+		`"text":"ok","cache_control":{"type":"ephemeral"}`,
+		`"text":"ok","cache_control":{"ttl":"5m","type":"ephemeral"}`, 1)
+	body = strings.Replace(body,
+		`"cache_control": { "type" : "ephemeral" }`,
+		`"cache_control": { "ttl" : "1h" , "type" : "ephemeral" }`, 1)
+	// The tool's input carries a cache_control with a ttl of its own, which
+	// is conversation content and must survive.
+	body = strings.Replace(body,
+		`"input":{"cache_control":{"type":"ephemeral"}}`,
+		`"input":{"cache_control":{"type":"ephemeral","ttl":"1h"}}`, 1)
+	require.NotEqual(t, claudeCodeBody, body)
+
+	out, changed := PinPromptCacheTTL([]byte(body), "5m")
+	require.True(t, changed)
+	require.True(t, gjson.ValidBytes(out))
+	for _, path := range []string{
+		"system.1.cache_control",
+		"messages.2.content.0.content.0.cache_control",
+		"messages.2.content.1.cache_control",
+	} {
+		assert.Equal(t, "5m", gjson.GetBytes(out, path+".ttl").String(), path)
+		assert.Equal(t, "ephemeral", gjson.GetBytes(out, path+".type").String(), path)
+	}
+	assert.False(t, gjson.GetBytes(out, "tools.0.cache_control.ttl").Exists(),
+		"a bare breakpoint already means 5 minutes and is left as sent")
+	assert.Equal(t, "1h", gjson.GetBytes(out, "messages.1.content.0.input.cache_control.ttl").String(),
+		"a cache_control key inside tool input is conversation content")
+
+	// Only the two 1h values moved, each where it stood. Every other byte,
+	// the tool schema's property order included, is the client's.
+	want := strings.Replace(body,
+		`"text":"You are Claude Code.","cache_control":{"type":"ephemeral","ttl":"1h"}`,
+		`"text":"You are Claude Code.","cache_control":{"type":"ephemeral","ttl":"5m"}`, 1)
+	want = strings.Replace(want,
+		`"cache_control": { "ttl" : "1h" , "type" : "ephemeral" }`,
+		`"cache_control": { "ttl" : "5m" , "type" : "ephemeral" }`, 1)
+	assert.Equal(t, want, string(out))
+}
+
+// The ordinary Claude Code request keeps its exact bytes: its breakpoints are
+// bare, which already means 5 minutes upstream, so the prompt prefix is the
+// same from turn to turn.
+func TestPinPromptCacheTTLLeavesABodyThatAlreadyMeansTheTTL(t *testing.T) {
+	for _, body := range []string{
+		claudeCodeBody,
+		strings.ReplaceAll(claudeCodeBody, `"cache_control":{"type":"ephemeral"}`, `"cache_control":{"type":"ephemeral","ttl":"5m"}`),
+		`{"model":"m","messages":[{"role":"user","content":"hi"}]}`,
+		`{"model":"m","cache_control":{},"messages":[{"role":"user","content":"hi"}]}`,
+		`[]`,
+		`not json`,
+	} {
+		out, changed := PinPromptCacheTTL([]byte(body), "5m")
+		assert.False(t, changed, body)
+		assert.Equal(t, body, string(out), body)
+	}
+}
+
+func TestPinPromptCacheTTLLowersATopLevelBreakpoint(t *testing.T) {
+	body := `{"model":"m","cache_control":{"type":"ephemeral","ttl":"1h"},"messages":[{"role":"user","content":"hi"}]}`
+	out, changed := PinPromptCacheTTL([]byte(body), "5m")
+	require.True(t, changed)
+	assert.Equal(t, `{"model":"m","cache_control":{"type":"ephemeral","ttl":"5m"},"messages":[{"role":"user","content":"hi"}]}`, string(out))
+}
+
 // A 1.5 MB Claude Code turn: 300 messages with 5 KB tool results, the size of
 // the largest bodies seen in production.
 func BenchmarkDefaultPromptCacheTTL(b *testing.B) {

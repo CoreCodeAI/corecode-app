@@ -51,6 +51,7 @@ const ADVANCED_SETTINGS_FIELDS = new Set<FieldPath<ChannelFormValues>>([
   'allow_include_obfuscation',
   'allow_inference_geo',
   'allow_speed',
+  'prompt_cache_ttl_1h',
   'claude_beta_query',
   'ollama_openai_chat',
   'disable_task_polling_sleep',

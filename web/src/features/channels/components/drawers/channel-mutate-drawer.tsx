@@ -351,6 +351,7 @@ const SENSITIVE_FORM_FIELDS = [
   'allow_inference_geo',
   'allow_speed',
   'claude_beta_query',
+  'prompt_cache_ttl_1h',
   'ollama_openai_chat',
   'disable_task_polling_sleep',
   'upstream_model_update_check_enabled',
@@ -3280,6 +3281,34 @@ export function ChannelMutateDrawer({
                         <FormDescription>
                           {t(
                             'Pass through the anthropic-beta header for beta features'
+                          )}
+                        </FormDescription>
+                      </div>
+                      <FormControl>
+                        <Switch
+                          disabled={sensitiveLocked}
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {currentType === 14 && (
+                <FormField
+                  control={form.control}
+                  name='prompt_cache_ttl_1h'
+                  render={({ field }) => (
+                    <FormItem className='flex items-center justify-between gap-3 px-4 py-3'>
+                      <div className='space-y-0.5'>
+                        <FormLabel className='text-sm'>
+                          {t('Upstream really keeps the 1-hour cache')}
+                        </FormLabel>
+                        <FormDescription>
+                          {t(
+                            'Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour'
                           )}
                         </FormDescription>
                       </div>

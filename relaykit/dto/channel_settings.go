@@ -164,6 +164,15 @@ type ChannelOtherSettings struct {
 	// it to tell apart the people behind one key and keep each on one
 	// account. Empty sends none.
 	EndUserHeader string `json:"end_user_header,omitempty"`
+	// PromptCacheTTL1h marks an Anthropic channel whose upstream really keeps
+	// a 1-hour cache breakpoint for an hour. Anthropic itself does, and so do
+	// some resellers; others bill the 1-hour write price for an entry they
+	// still drop after 5 minutes, so this is set from a test of the upstream,
+	// never from what it resells or claims. Only a channel with this set gets
+	// the relay's 1-hour default, and on every other Anthropic channel the
+	// relay pins each breakpoint to "5m", including one the client asked for
+	// an hour, so the write is billed at the duration the upstream gives.
+	PromptCacheTTL1h bool `json:"prompt_cache_ttl_1h,omitempty"`
 }
 
 // ValidateEndUserHeader accepts an empty name or an HTTP header token that is

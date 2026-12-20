@@ -149,22 +149,18 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 				return newAPIErrorFromParamOverride(err)
 			}
 		}
-		// Claude Code's breakpoints default to 5 minutes, which a pause while
-		// a task runs outlasts; give a prompt from the threshold 1 hour unless
-		// the client chose. A non-stream request is skipped: Claude Code sends
-		// those for auto mode checks, whose cache writes are never read back.
-		// A 1h breakpoint does not read a prefix written only under 5m, so a
-		// conversation crossing a non-zero threshold rewrites its prefix once;
-		// a threshold of 0 gives 1 hour from the first turn and never switches.
-		// It runs after the param override, so a ttl an operator's override
-		// wrote counts as the client's choice. A client that sends
-		// X-CoreCode-Cache-TTL: 5m keeps its bare breakpoints, the only way
-		// Claude Code can choose 5 minutes.
 		claudeSettings := model_setting.GetClaudeSettings()
+		// Only an upstream that really keeps a 1-hour breakpoint for an hour
+		// is worth sending one to. Anthropic does, and so do some resellers;
+		// others bill the 1-hour write price for an entry they still drop
+		// after 5 minutes, where an hour costs 1.6x the write and buys
+		// nothing. The channel says which it is, and the two rules below
+		// split on it.
+		oneHourUpstream := info.ChannelOtherSettings.PromptCacheTTL1h
 		// Inject cache_control breakpoints for clients that send none. Models
 		// that cache only where the body asks them to, claude-opus-5 among
 		// them, otherwise bill every turn uncached. It runs before the ttl
-		// upgrade so the injected breakpoints take the default ttl too, and
+		// rules so the injected breakpoints take their ttl too, and
 		// only above 1 k estimated tokens: a smaller body writes more cache
 		// than it reads back. A body that already carries any breakpoint is
 		// left as sent.
@@ -187,7 +183,7 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 		// wrote counts as the client's choice. A client that sends
 		// X-CoreCode-Cache-TTL: 5m keeps its bare breakpoints, the only way
 		// Claude Code can choose 5 minutes.
-		if info.ChannelType == constant.ChannelTypeAnthropic && info.IsStream &&
+		if info.ChannelType == constant.ChannelTypeAnthropic && oneHourUpstream && info.IsStream &&
 			claudeSettings.DefaultPromptCacheTTL == "1h" &&
 			info.GetEstimatePromptTokens() >= claudeSettings.DefaultPromptCacheTTLMinTokens {
 			if rewritten, changed := relaycommon.DefaultPromptCacheTTL(jsonData, claudeSettings.DefaultPromptCacheTTL); changed {
@@ -203,6 +199,25 @@ func ClaudeHelper(c *gin.Context, info *relaycommon.RelayInfo) (newAPIError *typ
 					common.SetContextKey(c, constant.ContextKeyClaudeDefaultCacheTTL, true)
 					c.Set(service.DefaultCacheTTLLogKey, claudeSettings.DefaultPromptCacheTTL)
 				}
+			}
+		}
+		// Every other Anthropic channel is pinned to 5 minutes, the duration
+		// its upstream gives. This overrides a client that asked for an hour:
+		// the hour would not arrive, and the customer's bill follows the
+		// usage the upstream reports for what the relay sent. A body whose
+		// breakpoints are already bare is sent unchanged, since bare is 5
+		// minutes, so the common Claude Code request keeps its exact bytes.
+		// Non-streamed requests are pinned too: an explicit 1h costs the
+		// 1-hour write price there as well. The same option switches this
+		// off, leaving the body as the client sent it.
+		if info.ChannelType == constant.ChannelTypeAnthropic && !oneHourUpstream &&
+			claudeSettings.DefaultPromptCacheTTL == "1h" {
+			if pinned, changed := relaycommon.PinPromptCacheTTL(jsonData, "5m"); changed {
+				if bodyBeforeRewrite == nil {
+					bodyBeforeRewrite = jsonData
+				}
+				jsonData = pinned
+				c.Set(service.DefaultCacheTTLLogKey, "pinned_5m")
 			}
 		}
 
