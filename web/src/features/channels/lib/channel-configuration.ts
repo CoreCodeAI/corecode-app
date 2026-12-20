@@ -83,6 +83,7 @@ const CONFIGURATION_BLOCKS = {
       'allow_inference_geo',
       'allow_speed',
       'claude_beta_query',
+      'prompt_cache_ttl_1h',
     ],
   },
   extraSettings: {
@@ -190,7 +191,8 @@ export function getChannelConfigurationState(
           values.allow_include_obfuscation)) ||
       (claudePassthrough &&
         (values.allow_speed ||
-          (values.type === 14 && values.claude_beta_query)))
+          (values.type === 14 &&
+            (values.claude_beta_query || values.prompt_cache_ttl_1h))))
     ),
     extraSettings: Boolean(
       values.proxy?.trim() ||

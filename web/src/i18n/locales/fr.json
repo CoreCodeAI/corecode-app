@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "Autoriser le paramètre accountFilter",
     "Allow balance redemption": "Autoriser le paiement avec le solde",
     "Allow Claude beta query passthrough": "Autoriser le passage des requêtes bêta Claude",
+    "Upstream really keeps the 1-hour cache": "L'amont conserve réellement le cache d'une heure",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "À activer seulement pour un amont dont il est prouvé qu'il conserve un point de cache d'une heure pendant une heure entière. Certains revendeurs facturent l'écriture d'une heure tout en supprimant l'entrée au bout de 5 minutes : testez plutôt que de supposer. Désactivé, le relais demande 5 minutes et abaisse un client qui demandait une heure",
     "Allow clients to query configured prices via `/api/ratio`.": "Autoriser les clients à consulter les prix configurés via `/api/ratio`.",
     "Allow HTTP image requests": "Autoriser les requêtes d'images HTTP",
     "Allow include usage obfuscation passthrough": "Autoriser le passage de l'obfuscation d'utilisation",

@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "accountFilter パラメータを許可",
     "Allow balance redemption": "残高での交換を許可",
     "Allow Claude beta query passthrough": "Claude ベータクエリのパススルーを許可",
+    "Upstream really keeps the 1-hour cache": "上流が 1 時間キャッシュを実際に保持する",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "1 時間のキャッシュブレークポイントを丸一時間保持すると実測で確認できた上流にのみ有効にしてください。1 時間の書き込みとして課金しながら 5 分で破棄するリセラーもあるため、推測せず実測してください。オフの場合、リレーは 5 分で要求し、クライアントが指定した 1 時間も 5 分に下げます",
     "Allow clients to query configured prices via `/api/ratio`.": "クライアントが `/api/ratio` 経由で設定された価格を照会できるようにします。",
     "Allow HTTP image requests": "HTTP画像リクエストを許可",
     "Allow include usage obfuscation passthrough": "使用量難読化のパススルーを許可",

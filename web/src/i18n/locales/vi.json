@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "Cho phép tham số accountFilter",
     "Allow balance redemption": "Cho phép thanh toán bằng số dư",
     "Allow Claude beta query passthrough": "Cho phép chuyển tiếp truy vấn beta Claude",
+    "Upstream really keeps the 1-hour cache": "Nhà cung cấp thượng nguồn thực sự giữ cache 1 giờ",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "Chỉ bật cho thượng nguồn đã được kiểm chứng là giữ điểm cache 1 giờ trọn một giờ. Một số đại lý tính phí ghi 1 giờ nhưng vẫn xoá mục sau 5 phút, nên hãy kiểm tra thay vì phỏng đoán. Khi tắt, relay yêu cầu 5 phút và hạ yêu cầu 1 giờ của khách xuống",
     "Allow clients to query configured prices via `/api/ratio`.": "Cho phép ứng dụng khách truy vấn giá đã cấu hình qua `/api/ratio`.",
     "Allow HTTP image requests": "Cho phép yêu cầu hình ảnh HTTP",
     "Allow include usage obfuscation passthrough": "Cho phép chuyển tiếp che giấu sử dụng",

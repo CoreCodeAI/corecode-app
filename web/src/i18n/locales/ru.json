@@ -515,6 +515,8 @@
     "Allow accountFilter parameter": "Разрешить параметр accountFilter",
     "Allow balance redemption": "Разрешить оплату балансом",
     "Allow Claude beta query passthrough": "Разрешить проброс бета-запросов Claude",
+    "Upstream really keeps the 1-hour cache": "Вышестоящий провайдер действительно хранит часовой кэш",
+    "Turn on only for an upstream proven to keep a 1-hour breakpoint for a full hour. Some resellers bill the 1-hour write and still drop the entry after 5 minutes, so test rather than assume. Left off, the relay asks for 5 minutes and lowers a client that asked for an hour": "Включайте только для провайдера, у которого проверено, что часовая точка кэша живёт полный час. Некоторые реселлеры берут плату за часовую запись и всё равно удаляют запись через 5 минут — проверяйте, а не предполагайте. Выключено: релей запрашивает 5 минут и понижает до них клиента, запросившего час",
     "Allow clients to query configured prices via `/api/ratio`.": "Разрешить клиентам запрашивать настроенные цены через `/api/ratio`.",
     "Allow HTTP image requests": "Разрешить HTTP-запросы изображений",
     "Allow include usage obfuscation passthrough": "Разрешить проброс обфускации использования",
