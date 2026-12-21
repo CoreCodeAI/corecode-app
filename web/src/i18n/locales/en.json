@@ -9678,6 +9678,8 @@
     "Credited {{amount}} + bonus {{bonus}}": "Credited {{amount}} + bonus {{bonus}}",
     "Credited {{amount}}": "Credited {{amount}}",
     "What arrives is counted: when withdrawing from an exchange, add its fee on top.": "What arrives is counted: when withdrawing from an exchange, add its fee on top.",
+    "Send {{coins}} USDT to get {{amount}}": "Send {{coins}} USDT to get {{amount}}",
+    "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.": "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.",
     "This top-up gets a {{percent}}% bonus: {{bonus}}": "This top-up gets a {{percent}}% bonus: {{bonus}}",
     "Top up {{amount}} more to get a {{percent}}% bonus": "Top up {{amount}} more to get a {{percent}}% bonus",
     "1 USDT or USDC is credited as {{amount}}.": "1 USDT or USDC is credited as {{amount}}.",

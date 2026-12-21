@@ -168,3 +168,28 @@ it('opened for a display amount, the dialog names the coins and the bonus and as
     false
   )
 })
+
+it('on the TRON tab, a display amount asks for USDT only', async () => {
+  useSystemConfigStore.getState().setConfig({
+    currency: {
+      ...DEFAULT_CURRENCY_CONFIG,
+      quotaDisplayType: 'CUSTOM',
+      customCurrencySymbol: '₽',
+      customCurrencyExchangeRate: 82,
+    },
+  })
+  renderDialog([bsc, tron], {
+    displayAmount: 10000,
+    bonusTiers: { '10000': 0.02 },
+  })
+  expect(
+    await screen.findByText('Send 121.96 USDT or USDC to get ₽ 10,000')
+  ).toBeVisible()
+
+  await userEvent.click(screen.getByRole('tab', { name: 'TRON' }))
+
+  expect(screen.getByText('Send 121.96 USDT to get ₽ 10,000')).toBeVisible()
+  expect(screen.queryByText(/USDT or USDC to get/)).toBeNull()
+  expect(screen.getByText(/₽ 82 per USDT\. A smaller amount/)).toBeVisible()
+  expect(screen.queryByText(/per USDT or USDC/)).toBeNull()
+})

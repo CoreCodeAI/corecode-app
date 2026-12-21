@@ -298,10 +298,15 @@ export function ChainDepositDialog({
           {pickedAmount > 0 && (
             <div className='rounded-lg border px-3 py-2.5 text-sm'>
               <div className='font-medium'>
-                {t('Send {{coins}} USDT or USDC to get {{amount}}', {
-                  coins: coinsForAmount(pickedAmount, coinRate),
-                  amount: formatLocalCurrencyAmount(pickedAmount),
-                })}
+                {t(
+                  isTron
+                    ? 'Send {{coins}} USDT to get {{amount}}'
+                    : 'Send {{coins}} USDT or USDC to get {{amount}}',
+                  {
+                    coins: coinsForAmount(pickedAmount, coinRate),
+                    amount: formatLocalCurrencyAmount(pickedAmount),
+                  }
+                )}
               </div>
               {pickedTier && (
                 <div className='text-success mt-0.5 text-xs'>
@@ -499,7 +504,9 @@ export function ChainDepositDialog({
               <>
                 <li>
                   {t(
-                    'Any amount of at least 1 coin is credited, {{amount}} per USDT or USDC. A smaller amount waits until your deposits add up to 1 coin.',
+                    isTron
+                      ? 'Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.'
+                      : 'Any amount of at least 1 coin is credited, {{amount}} per USDT or USDC. A smaller amount waits until your deposits add up to 1 coin.',
                     { amount: formatLocalCurrencyAmount(coinRate) }
                   )}
                 </li>

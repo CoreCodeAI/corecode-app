@@ -1089,13 +1089,15 @@ func useIskraWallet(t *testing.T) {
 		chainRate               float64
 		chainTiers              map[int]float64
 		amountOptions           []int
+		tron                    bool
 	}{general.QuotaDisplayType, general.CustomCurrencyExchangeRate, operation_setting.Price, operation_setting.USDExchangeRate,
-		setting.ChainDepositBonusRate, setting.ChainDepositBonusTiers, setting.ChainDepositAmountOptions}
+		setting.ChainDepositBonusRate, setting.ChainDepositBonusTiers, setting.ChainDepositAmountOptions, setting.ChainDepositTronEnabled}
 	t.Cleanup(func() {
 		general.QuotaDisplayType, general.CustomCurrencyExchangeRate = previous.displayType, previous.customRate
 		operation_setting.Price, operation_setting.USDExchangeRate = previous.price, previous.rate
 		setting.ChainDepositBonusRate, setting.ChainDepositBonusTiers = previous.chainRate, previous.chainTiers
 		setting.ChainDepositAmountOptions = previous.amountOptions
+		setting.ChainDepositTronEnabled = previous.tron
 	})
 	general.QuotaDisplayType = operation_setting.QuotaDisplayTypeCustom
 	general.CustomCurrencyExchangeRate = 82
@@ -1103,6 +1105,7 @@ func useIskraWallet(t *testing.T) {
 	setting.ChainDepositBonusRate = 0
 	setting.ChainDepositBonusTiers = map[int]float64{10000: 0.02, 50000: 0.03, 100000: 0.05}
 	setting.ChainDepositAmountOptions = []int{500, 1000, 3000, 10000, 50000, 100000}
+	setting.ChainDepositTronEnabled = true
 }
 
 // iskraChainDepositCredit is how Iskra's own fork priced a credit
@@ -1198,6 +1201,31 @@ func TestChainDepositIskraCreditsTronInRubleTiers(t *testing.T) {
 	assert.ErrorIs(t, err, model.ErrChainDepositInvalidTotal)
 }
 
+func TestChainDepositRefusesTronUntilEnabled(t *testing.T) {
+	stub, feishu, db := setupChainDeposit(t)
+	require.False(t, setting.ChainDepositTronEnabled, "TRON is off by default")
+	user := chainDepositTestUser(t, db, "chain_tron_off", common.RoleCommonUser)
+
+	// Off, a TRON total is refused like any token outside the list, and the
+	// pass goes on to credit what follows it.
+	stub.setItems(
+		chainTotal(1, user.Id, "tron", "USDT", 6, "5000000"),
+		chainTotal(2, user.Id, "bsc", "USDT", 18, "2000000000000000000"),
+	)
+	require.NoError(t, RunChainDepositPass(context.Background()))
+	assert.Equal(t, 1, feishu.count("无法处理的累计数据"))
+	assert.Equal(t, 2*500000, chainDepositQuota(t, db, user.Id), "only the BSC total is credited")
+	_, err := chainDepositTotalToModel(chainDepositItemFor(user.Id, "tron", "USDT", 6, "1"))
+	assert.ErrorIs(t, err, model.ErrChainDepositInvalidTotal)
+
+	// On, the same total is credited.
+	previous := setting.ChainDepositTronEnabled
+	setting.ChainDepositTronEnabled = true
+	t.Cleanup(func() { setting.ChainDepositTronEnabled = previous })
+	_, err = chainDepositTotalToModel(chainDepositItemFor(user.Id, "tron", "USDT", 6, "1"))
+	assert.NoError(t, err)
+}
+
 func TestChainDepositIskraQuoteNamesTheRubleTier(t *testing.T) {
 	_, _, db := setupChainDeposit(t)
 	useIskraWallet(t)
@@ -1243,9 +1271,15 @@ func TestChainDepositShowsTronAndIskraWalletOptions(t *testing.T) {
 	assert.Nil(t, info["data"].(map[string]any)["chain_deposit_amount_options"])
 	assert.Nil(t, info["data"].(map[string]any)["chain_deposit_bonus_tiers"])
 
+	// A service that lists TRON, with ChainDepositTronEnabled off: hidden.
 	stub.mu.Lock()
 	stub.tron = true
 	stub.mu.Unlock()
+	body = callChainDeposit(RequestChainDepositAddress, admin, "/api/user/chain-deposit/address")
+	networks = body["data"].(map[string]any)["networks"].([]any)
+	require.Len(t, networks, 1)
+	assert.Equal(t, "bsc", networks[0].(map[string]any)["network"])
+
 	useIskraWallet(t)
 	body = callChainDeposit(RequestChainDepositAddress, admin, "/api/user/chain-deposit/address")
 	networks = body["data"].(map[string]any)["networks"].([]any)

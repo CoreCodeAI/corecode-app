@@ -9678,6 +9678,8 @@
     "Credited {{amount}} + bonus {{bonus}}": "Crédité {{amount}} + bonus {{bonus}}",
     "Credited {{amount}}": "Crédité {{amount}}",
     "What arrives is counted: when withdrawing from an exchange, add its fee on top.": "Seul le montant reçu compte : depuis une plateforme d'échange, ajoutez ses frais de retrait.",
+    "Send {{coins}} USDT to get {{amount}}": "Envoyez {{coins}} USDT pour obtenir {{amount}}",
+    "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.": "Tout montant d’au moins 1 jeton est crédité, {{amount}} par USDT. Un montant plus petit attend que vos dépôts atteignent 1 jeton.",
     "This top-up gets a {{percent}}% bonus: {{bonus}}": "Cette recharge reçoit un bonus de {{percent}} % : {{bonus}}",
     "Top up {{amount}} more to get a {{percent}}% bonus": "Rechargez {{amount}} de plus pour un bonus de {{percent}} %",
     "1 USDT or USDC is credited as {{amount}}.": "1 USDT ou USDC est crédité {{amount}}.",

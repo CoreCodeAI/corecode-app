@@ -9678,6 +9678,8 @@
     "Credited {{amount}} + bonus {{bonus}}": "입금 {{amount}} + 보너스 {{bonus}}",
     "Credited {{amount}}": "입금 {{amount}}",
     "What arrives is counted: when withdrawing from an exchange, add its fee on top.": "실제 도착 금액 기준입니다. 거래소에서 출금할 때는 출금 수수료를 더해 보내세요.",
+    "Send {{coins}} USDT to get {{amount}}": "{{coins}} USDT를 보내면 {{amount}}이(가) 충전됩니다",
+    "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.": "1개 이상이면 금액에 관계없이 USDT 1개당 {{amount}}(으)로 충전됩니다. 1개 미만의 금액은 입금 합계가 1개가 될 때까지 대기합니다.",
     "This top-up gets a {{percent}}% bonus: {{bonus}}": "이번 충전에는 {{percent}}% 보너스가 적용됩니다: {{bonus}}",
     "Top up {{amount}} more to get a {{percent}}% bonus": "{{amount}} 더 충전하면 {{percent}}% 보너스를 받습니다",
     "1 USDT or USDC is credited as {{amount}}.": "1 USDT 또는 USDC는 {{amount}}(으)로 충전됩니다.",

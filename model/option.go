@@ -153,6 +153,7 @@ func InitOptionMap() {
 	common.OptionMap["ChainDepositHmacSecret"] = setting.ChainDepositHmacSecret
 	common.OptionMap["ChainDepositAmountOptions"] = "[]"
 	common.OptionMap["ChainDepositBonusTiers"] = "{}"
+	common.OptionMap["ChainDepositTronEnabled"] = strconv.FormatBool(setting.ChainDepositTronEnabled)
 	common.OptionMap["ChainDepositNotifyRoot"] = strconv.FormatBool(setting.ChainDepositNotifyRoot)
 	common.OptionMap["DodoPaymentsMethodTypes"] = setting.DodoPaymentsMethodTypes
 	common.OptionMap["DodoPaymentsMaxMoney"] = strconv.FormatFloat(setting.DodoPaymentsMaxMoney, 'f', -1, 64)
@@ -702,6 +703,8 @@ func updateOptionMap(key string, value string) (err error) {
 		if rate, err := strconv.ParseFloat(value, 64); err == nil && setting.ValidateChainDepositBonusRate(value) == nil {
 			setting.ChainDepositBonusRate = rate
 		}
+	case "ChainDepositTronEnabled":
+		setting.ChainDepositTronEnabled = value == "true"
 	case "ChainDepositNotifyRoot":
 		setting.ChainDepositNotifyRoot = value == "true"
 	case "ChainDepositApiUrl":

@@ -34,6 +34,11 @@ func ValidateChainDepositBonusRate(value string) error {
 	return nil
 }
 
+// ChainDepositTronEnabled credits USDT on TRON (6 decimals) when the deposit
+// service reports it, and shows the service's TRON network to customers. False,
+// the default, refuses TRON totals and hides the network.
+var ChainDepositTronEnabled = false
+
 // ChainDepositNotifyRoot also sends every credit notice and alert to the root
 // user's notification channel. Feishu still gets them while its webhook is
 // set. False, the default, sends them to Feishu only.

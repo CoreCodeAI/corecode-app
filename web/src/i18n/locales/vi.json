@@ -9678,6 +9678,8 @@
     "Credited {{amount}} + bonus {{bonus}}": "Ghi có {{amount}} + thưởng {{bonus}}",
     "Credited {{amount}}": "Ghi có {{amount}}",
     "What arrives is counted: when withdrawing from an exchange, add its fee on top.": "Tính theo số tiền thực nhận: khi rút từ sàn, hãy cộng thêm phí rút.",
+    "Send {{coins}} USDT to get {{amount}}": "Gửi {{coins}} USDT để nhận {{amount}}",
+    "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.": "Mọi khoản từ 1 đồng trở lên đều được ghi có, {{amount}} cho mỗi USDT. Khoản nhỏ hơn sẽ chờ đến khi tổng nạp đủ 1 đồng.",
     "This top-up gets a {{percent}}% bonus: {{bonus}}": "Lần nạp này được thưởng {{percent}}%: {{bonus}}",
     "Top up {{amount}} more to get a {{percent}}% bonus": "Nạp thêm {{amount}} để được thưởng {{percent}}%",
     "1 USDT or USDC is credited as {{amount}}.": "Mỗi 1 USDT hoặc USDC được ghi có {{amount}}.",

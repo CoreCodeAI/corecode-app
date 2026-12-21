@@ -9678,6 +9678,8 @@
     "Credited {{amount}} + bonus {{bonus}}": "Зачислится {{amount}} + бонус {{bonus}}",
     "Credited {{amount}}": "Зачислится {{amount}}",
     "What arrives is counted: when withdrawing from an exchange, add its fee on top.": "Учитывается поступившая сумма: при выводе с биржи добавьте её комиссию.",
+    "Send {{coins}} USDT to get {{amount}}": "Отправьте {{coins}} USDT, чтобы получить {{amount}}",
+    "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.": "Зачисляется любая сумма от 1 монеты, {{amount}} за каждый USDT. Меньшая сумма ждёт, пока депозиты не наберут 1 монету.",
     "This top-up gets a {{percent}}% bonus: {{bonus}}": "Бонус к этому пополнению {{percent}}%: {{bonus}}",
     "Top up {{amount}} more to get a {{percent}}% bonus": "Пополните ещё на {{amount}}, чтобы получить бонус {{percent}}%",
     "1 USDT or USDC is credited as {{amount}}.": "1 USDT или USDC зачисляется как {{amount}}.",

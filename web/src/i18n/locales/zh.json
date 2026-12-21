@@ -9678,6 +9678,8 @@
     "Credited {{amount}} + bonus {{bonus}}": "到账 {{amount}} + 赠送 {{bonus}}",
     "Credited {{amount}}": "到账 {{amount}}",
     "What arrives is counted: when withdrawing from an exchange, add its fee on top.": "按实际到账金额计算，从交易所提币请另加提币手续费。",
+    "Send {{coins}} USDT to get {{amount}}": "转入 {{coins}} USDT，到账 {{amount}}",
+    "Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.": "到账至少 1 枚币即自动入账，每枚 USDT 计 {{amount}}。不足 1 枚的会累计到满 1 枚后入账。",
     "This top-up gets a {{percent}}% bonus: {{bonus}}": "本次充值可获赠 {{percent}}%：{{bonus}}",
     "Top up {{amount}} more to get a {{percent}}% bonus": "再充值 {{amount}}，可获赠 {{percent}}%",
     "1 USDT or USDC is credited as {{amount}}.": "每 1 USDT 或 USDC 入账 {{amount}}。",

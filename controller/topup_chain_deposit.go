@@ -54,6 +54,9 @@ const (
 // misreads a token, or runs on a testnet, cannot mint balance. USDC.e is
 // credited but never listed. TRON's USDT is Tether's TRC-20 USDT, which only
 // a deposit service that lists the tron network reports.
+// chainDepositTron is the network gated by ChainDepositTronEnabled.
+const chainDepositTron = "tron"
+
 var chainDepositDecimals = map[string]int{
 	"bsc/USDT":        18,
 	"bsc/USDC":        18,
@@ -64,8 +67,12 @@ var chainDepositDecimals = map[string]int{
 }
 
 // chainDepositKnownToken reports whether the app credits this network's token
-// at these decimals.
+// at these decimals. TRON is credited only while ChainDepositTronEnabled is on;
+// off, a TRON total is refused like any token outside the list.
 func chainDepositKnownToken(network string, token string, decimals int) bool {
+	if network == chainDepositTron && !setting.ChainDepositTronEnabled {
+		return false
+	}
 	want, ok := chainDepositDecimals[model.ChainDepositKey(network, token)]
 	return ok && want == decimals
 }
@@ -220,6 +227,16 @@ func chainDepositFetchAddress(ctx context.Context, userId int) (*ChainDepositAdd
 	}
 	if address.UserID != userId || address.Address == "" {
 		return nil, errChainDepositOtherUser
+	}
+	if !setting.ChainDepositTronEnabled {
+		// The app would not credit it, so the customer is not shown it.
+		shown := address.Networks[:0]
+		for _, network := range address.Networks {
+			if network.Network != chainDepositTron {
+				shown = append(shown, network)
+			}
+		}
+		address.Networks = shown
 	}
 	return address, nil
 }
@@ -540,9 +557,9 @@ func chainDepositTotalToModel(item *chainDepositTotalItem) (model.ChainDepositTo
 }
 
 // sendChainDepositFeishu posts to the operators' Feishu group, the NOWPayments
-// webhook. A deployment without that webhook sends the notice to the root
-// user's notification channel instead. It sends in the caller's goroutine,
-// which is a background pass.
+// webhook, while that webhook is set. With ChainDepositNotifyRoot on, it also
+// sends the notice to the root user's notification channel. It sends in the
+// caller's goroutine, which is a background pass.
 func sendChainDepositFeishu(text string) {
 	if setting.ChainDepositNotifyRoot {
 		sendChainDepositRootNotice(text)

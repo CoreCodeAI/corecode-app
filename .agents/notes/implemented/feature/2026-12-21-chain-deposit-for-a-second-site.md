@@ -27,16 +27,26 @@ the same credited quota, the same bonus, the same notices and the same wallet.
   rate (`BonusTiersWithContractIn`). `ChainDepositBonusRate` is added on top in both cases.
   Iskra's fork has no on-chain bonus, so Iskra sets `ChainDepositBonusRate` to `0`. With
   `Price` equal to `USDExchangeRate`, Iskra's credited quota is unchanged.
-- **TRON follows the service.** A network can carry its own `address`. `tron/USDT` at
-  6 decimals is in the credit allow-list, and a total arrives only from a service that
-  lists TRON. The dialog shows an EVM and a TRON tab only when the service lists a network
-  with its own address. Without one, the dialog renders as before, with the same warnings
-  and notes.
+- **TRON is gated in the app.** `ChainDepositTronEnabled` (default `false`) turns it on.
+  Off, a `tron` total is refused like any token outside the allow-list, as on main: an
+  alert, no credit, and the pass goes on. The address answer also drops the service's
+  `tron` network. On, `tron/USDT` at 6 decimals is credited, and a network can carry its
+  own `address`. The dialog shows an EVM and a TRON tab only when the answer lists such a
+  network. Without one, the dialog renders as before, with the same warnings and notes.
+  On the TRON tab, the amount lines name USDT only, because TRON credits only USDT.
 - **The root user gets notices only when asked.** A third option, `ChainDepositNotifyRoot`
   (default `false`), also sends every credit notice and alert to the root user's
   notification channel, with the first line as the subject. Feishu still gets them while
   `NowPaymentsFeishuWebhook` is set. An empty webhook does not turn the root notice on:
   that would start notices on any site whose webhook happens to be empty.
+- **`top_ups.money` is in the site's currency.** The credit writes `money` as dollars times
+  `USDExchangeRate`, as main does. On a deployment whose `USDExchangeRate` is not 1, that
+  is another currency: on Iskra, rubles. Iskra's current code writes dollars. Iskra's
+  existing chain-deposit rows are in dollars, and the cutover converts them; the cutover
+  checklist in iskra#28 owns that step.
+- **Rounding.** Iskra's fork computes the quota as `floor(dollars × QuotaPerUnit)`. This
+  code goes through `money / Price` first, so an 18-decimal amount can come out at most one
+  quota unit lower. CoreCode already credits that way on main.
 - **Subscription prices are not converted.** CoreCode shows a plan's `price_amount` in
   yuan. Iskra's fork reads it as dollars and converts it to rubles. No option in this
   change can tell the two apart safely, so that part is left to the console's site options.
@@ -50,5 +60,10 @@ the same credited quota, the same bonus, the same notices and the same wallet.
 - `bunx vitest run src/features/wallet`: the dialog test pins CoreCode's dialog without
   TRON, the TRON tab, and the display-amount mode. Allowing tabs for a single address
   fails the CoreCode test.
+- `TestChainDepositRefusesTronUntilEnabled`: off, a TRON total raises the alert and is not
+  credited while the BSC total after it is; on, it is accepted.
+  `TestChainDepositShowsTronAndIskraWalletOptions` checks that the address answer hides
+  TRON while the option is off.
+- The dialog test "on the TRON tab, a display amount asks for USDT only".
 - `TestChainDepositNoticesGoToRootOnlyWhenAsked`: by default an empty webhook sends nothing
   to the root user. Sending the root notice on an empty webhook fails it.
