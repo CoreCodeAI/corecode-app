@@ -544,9 +544,11 @@ func chainDepositTotalToModel(item *chainDepositTotalItem) (model.ChainDepositTo
 // user's notification channel instead. It sends in the caller's goroutine,
 // which is a background pass.
 func sendChainDepositFeishu(text string) {
+	if setting.ChainDepositNotifyRoot {
+		sendChainDepositRootNotice(text)
+	}
 	webhook := strings.TrimSpace(setting.NowPaymentsFeishuWebhook)
 	if webhook == "" {
-		sendChainDepositRootNotice(text)
 		return
 	}
 	if err := sendNowPaymentsFeishu(webhook, setting.NowPaymentsFeishuSecret, text); err != nil {

@@ -1257,22 +1257,34 @@ func TestChainDepositShowsTronAndIskraWalletOptions(t *testing.T) {
 	assert.Equal(t, map[string]any{"10000": 0.02, "50000": 0.03, "100000": 0.05}, data["chain_deposit_bonus_tiers"])
 }
 
-func TestChainDepositNoticesGoToRootWithoutAFeishuWebhook(t *testing.T) {
+func TestChainDepositNoticesGoToRootOnlyWhenAsked(t *testing.T) {
 	_, feishu, _ := setupChainDeposit(t)
 	var rootNotices []string
-	previous := sendChainDepositRootNotice
+	previous, previousNotifyRoot := sendChainDepositRootNotice, setting.ChainDepositNotifyRoot
 	sendChainDepositRootNotice = func(text string) { rootNotices = append(rootNotices, text) }
-	t.Cleanup(func() { sendChainDepositRootNotice = previous })
+	t.Cleanup(func() {
+		sendChainDepositRootNotice, setting.ChainDepositNotifyRoot = previous, previousNotifyRoot
+	})
+	require.False(t, setting.ChainDepositNotifyRoot, "the default sends no root notice")
 
-	// With the webhook, Feishu alone hears of it.
+	// By default Feishu alone hears of it, and an empty webhook sends nothing.
 	sendChainDepositFeishu("⚠️ 链上充值告警: one")
 	assert.Equal(t, []string{"⚠️ 链上充值告警: one"}, feishu.all())
-	assert.Empty(t, rootNotices)
-
+	webhook := setting.NowPaymentsFeishuWebhook
 	setting.NowPaymentsFeishuWebhook = ""
 	sendChainDepositFeishu("⚠️ 链上充值告警: two")
 	assert.Equal(t, []string{"⚠️ 链上充值告警: one"}, feishu.all())
-	assert.Equal(t, []string{"⚠️ 链上充值告警: two"}, rootNotices)
+	assert.Empty(t, rootNotices)
+
+	// Asked to, the root user hears of it with or without the webhook.
+	setting.ChainDepositNotifyRoot = true
+	sendChainDepositFeishu("⚠️ 链上充值告警: three")
+	assert.Equal(t, []string{"⚠️ 链上充值告警: one"}, feishu.all())
+	assert.Equal(t, []string{"⚠️ 链上充值告警: three"}, rootNotices)
+	setting.NowPaymentsFeishuWebhook = webhook
+	sendChainDepositFeishu("⚠️ 链上充值告警: four")
+	assert.Equal(t, []string{"⚠️ 链上充值告警: one", "⚠️ 链上充值告警: four"}, feishu.all())
+	assert.Equal(t, []string{"⚠️ 链上充值告警: three", "⚠️ 链上充值告警: four"}, rootNotices)
 }
 
 func TestChainDepositWalletOptionsRefuseWhatCannotPrice(t *testing.T) {

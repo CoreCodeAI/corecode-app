@@ -16,7 +16,7 @@ the same credited quota, the same bonus, the same notices and the same wallet.
 
 ## Decision
 
-- **Two new options, both empty by default.** `ChainDepositAmountOptions` (`[]`) lists the
+- **Two pricing options, both empty by default.** `ChainDepositAmountOptions` (`[]`) lists the
   form's presets in the display currency. `ChainDepositBonusTiers` (`{}`) maps a
   display-currency amount to a bonus fraction. `GetTopUpInfo` returns both, or `null` while
   they are unset. The display type does not gate anything, because CoreCode can show a
@@ -32,9 +32,11 @@ the same credited quota, the same bonus, the same notices and the same wallet.
   lists TRON. The dialog shows an EVM and a TRON tab only when the service lists a network
   with its own address. Without one, the dialog renders as before, with the same warnings
   and notes.
-- **Notices fall back to the root user.** With `NowPaymentsFeishuWebhook` set, the credit
-  notices and alerts go to Feishu as before. With it empty, they go to the root user's
-  notification channel. The first line becomes the subject.
+- **The root user gets notices only when asked.** A third option, `ChainDepositNotifyRoot`
+  (default `false`), also sends every credit notice and alert to the root user's
+  notification channel, with the first line as the subject. Feishu still gets them while
+  `NowPaymentsFeishuWebhook` is set. An empty webhook does not turn the root notice on:
+  that would start notices on any site whose webhook happens to be empty.
 - **Subscription prices are not converted.** CoreCode shows a plan's `price_amount` in
   yuan. Iskra's fork reads it as dollars and converts it to rubles. No option in this
   change can tell the two apart safely, so that part is left to the console's site options.
@@ -48,3 +50,5 @@ the same credited quota, the same bonus, the same notices and the same wallet.
 - `bunx vitest run src/features/wallet`: the dialog test pins CoreCode's dialog without
   TRON, the TRON tab, and the display-amount mode. Allowing tabs for a single address
   fails the CoreCode test.
+- `TestChainDepositNoticesGoToRootOnlyWhenAsked`: by default an empty webhook sends nothing
+  to the root user. Sending the root notice on an empty webhook fails it.

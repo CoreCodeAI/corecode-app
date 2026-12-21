@@ -34,6 +34,11 @@ func ValidateChainDepositBonusRate(value string) error {
 	return nil
 }
 
+// ChainDepositNotifyRoot also sends every credit notice and alert to the root
+// user's notification channel. Feishu still gets them while its webhook is
+// set. False, the default, sends them to Feishu only.
+var ChainDepositNotifyRoot = false
+
 // ChainDepositApiUrl is the deposit service's base URL, such as
 // "http://10.240.13.4:8081".
 var ChainDepositApiUrl = ""
