@@ -22,8 +22,12 @@ type ClaudeRender struct {
 }
 
 type claudeCapabilities struct {
-	adaptive        bool
-	supportsManual  bool
+	adaptive       bool
+	supportsManual bool
+	// rejectsManual marks models whose API answers thinking.type "enabled"
+	// with a 400 instead of accepting it as a deprecated form, so even a
+	// native request has to be rendered as adaptive before it is sent.
+	rejectsManual   bool
 	defaultThinking bool
 	supportsDisable bool
 	// disableAsBetweenTools marks models whose lowest thinking setting is
@@ -51,6 +55,7 @@ func claudeCapabilitiesFor(model string) claudeCapabilities {
 		strings.HasPrefix(model, "claude-mythos-5"):
 		capabilities.adaptive = true
 		capabilities.supportsManual = false
+		capabilities.rejectsManual = true
 		capabilities.defaultThinking = true
 		capabilities.supportsDisable = false
 		capabilities.supportsEffort = true
@@ -70,6 +75,7 @@ func claudeCapabilitiesFor(model string) claudeCapabilities {
 		// with between_tools, which takes effort high or below only.
 		capabilities.adaptive = true
 		capabilities.supportsManual = false
+		capabilities.rejectsManual = true
 		capabilities.defaultThinking = true
 		capabilities.supportsDisable = false
 		capabilities.disableAsBetweenTools = strings.HasPrefix(model, "claude-sonnet-5-5")
@@ -411,6 +417,15 @@ func claudeEffortDiagnostics(model string, requested Effort, sent Effort) []type
 func ClaudeUsesManualThinking(model string, intent Intent) bool {
 	capabilities := claudeCapabilitiesFor(model)
 	return capabilities.supportsManual && intent.BudgetTokens != nil && intent.Mode != ModeAdaptive
+}
+
+// ClaudeRejectsManualThinking reports whether the model's API refuses
+// thinking.type "enabled" outright. Opus 5.5 and Sonnet 5.5 answer it with
+// "requires adaptive thinking" on every upstream, Anthropic included; Fable 5
+// and Mythos 5 share their thinking rules. Earlier adaptive models are left
+// alone: none has been refused this way.
+func ClaudeRejectsManualThinking(model string) bool {
+	return claudeCapabilitiesFor(model).rejectsManual
 }
 
 func IsKnownClaudeModel(model string) bool {

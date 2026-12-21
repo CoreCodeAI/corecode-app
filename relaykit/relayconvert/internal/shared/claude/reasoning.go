@@ -29,12 +29,22 @@ func ApplyReasoning(ctx context.Context, req *dto.ClaudeRequest, info convmeta.M
 	if preserveSuffix {
 		suffix = reasoning.Intent{}
 	}
+	if info != nil && !reasoning.IsKnownClaudeModel(capabilityModel) && reasoning.IsKnownClaudeModel(info.GetOriginModelName()) {
+		capabilityModel = info.GetOriginModelName()
+	}
 	// A native Claude request without a host modifier is already in the target
 	// protocol, including Claude-compatible proxies that keep native controls
 	// instead of applying Anthropic model rules. Read portable effort for
 	// accounting metadata, but do not run the capability renderer or rewrite
 	// provider-native controls.
-	if !crossProtocol && source.IsEmpty() && suffix.IsEmpty() {
+	//
+	// The exception is manual thinking sent to a model whose API refuses it:
+	// forwarding it unchanged can only fail, so it is rendered as adaptive
+	// like a cross-protocol request. Some resellers accept the old form, so a
+	// client that sends it works on one channel and fails on the next.
+	manualRefused := req.Thinking != nil && req.Thinking.Type == "enabled" &&
+		reasoning.ClaudeRejectsManualThinking(capabilityModel)
+	if !crossProtocol && source.IsEmpty() && suffix.IsEmpty() && !manualRefused {
 		if info != nil {
 			effort := req.GetEfforts()
 			if effort == "" && req.Thinking != nil {
@@ -62,9 +72,6 @@ func ApplyReasoning(ctx context.Context, req *dto.ClaudeRequest, info convmeta.M
 		return err
 	}
 	convdiag.Add(ctx, diagnostics...)
-	if info != nil && !reasoning.IsKnownClaudeModel(capabilityModel) && reasoning.IsKnownClaudeModel(info.GetOriginModelName()) {
-		capabilityModel = info.GetOriginModelName()
-	}
 	intent, diagnostics, err := reasoning.MergeExplicitAndSuffix(explicit, suffix, req.Model)
 	if err != nil {
 		return err
@@ -125,6 +132,11 @@ func ApplyReasoning(ctx context.Context, req *dto.ClaudeRequest, info convmeta.M
 		req.MaxTokens = rendered.MaxTokens
 	}
 	if rendered.Thinking != nil {
+		// block_binding is a conversation control, not a reasoning setting,
+		// so a refused manual block hands it to the adaptive one.
+		if manualRefused && rendered.Thinking.Type == "adaptive" && len(rendered.Thinking.BlockBinding) == 0 {
+			rendered.Thinking.BlockBinding = req.Thinking.BlockBinding
+		}
 		req.Thinking = rendered.Thinking
 	}
 	outputEffort := rendered.OutputEffort
