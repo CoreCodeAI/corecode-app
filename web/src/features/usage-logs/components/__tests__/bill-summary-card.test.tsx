@@ -19,6 +19,8 @@ For commercial licensing, please contact support@quantumnous.com
 import { render, screen, within } from '@testing-library/react'
 import { describe, expect, test } from 'vitest'
 
+import { useSystemConfigStore } from '@/stores/system-config-store'
+
 import type { UsageLog } from '../../data/schema'
 import { buildCostCheck } from '../../lib/cost-check'
 import type { LogOtherData } from '../../types'
@@ -127,6 +129,24 @@ describe('BillSummaryCard', () => {
     expect(
       within(message).getByRole('link', { name: 'Learn more' })
     ).toHaveAttribute('href', '/docs/errors/')
+  })
+
+  test("leaves out CoreCode's error guide on a site that hides it", () => {
+    useSystemConfigStore.getState().setConfig({
+      hiddenSurfaces: ['corecode_docs'],
+    })
+    try {
+      renderCard(request({ prompt_tokens: 100, quota: 1 }), base, {
+        kind: 'refusal',
+        category: 'cybersecurity',
+      })
+      expect(
+        screen.getByText(/Refused by Anthropic's safety policy/)
+      ).toBeVisible()
+      expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    } finally {
+      useSystemConfigStore.getState().setConfig({ hiddenSurfaces: [] })
+    }
   })
 
   test('refuses without a category when the gateway recorded none', () => {

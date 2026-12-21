@@ -40,11 +40,18 @@ afterEach(() => {
   useAuthStore.getState().auth.reset()
 })
 
-function linkHrefsFor(role?: number, headerNavModules = '') {
+function linkHrefsFor(
+  role?: number,
+  headerNavModules = '',
+  site: Record<string, unknown> = {}
+) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   })
-  client.setQueryData(['status'], { HeaderNavModules: headerNavModules })
+  client.setQueryData(['status'], {
+    HeaderNavModules: headerNavModules,
+    ...site,
+  })
   if (role !== undefined) {
     useAuthStore.getState().auth.setUser({ id: 1, username: 'alice', role })
   }
@@ -110,5 +117,13 @@ describe('creation studio nav link', () => {
     expect(
       linkHrefsFor(undefined, JSON.stringify({ canvas: false }))
     ).not.toContain('https://canvas.corecode.live/')
+  })
+
+  it("points at the site's own canvas when the server names one", () => {
+    const hrefs = linkHrefsFor(undefined, '', {
+      canvas_studio_url: 'https://canvas.iskraapi.com',
+    })
+    expect(hrefs).toContain('https://canvas.iskraapi.com/')
+    expect(hrefs).not.toContain('https://canvas.corecode.live/')
   })
 })

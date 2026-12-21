@@ -9566,7 +9566,7 @@
     "This group has no chat models to test": "Nhóm này không có mô hình chat để kiểm tra",
     "Official upstream status": "Trạng thái chính thức của nhà cung cấp",
     "View official status": "Xem trạng thái chính thức",
-    "{{vendor}} official status is abnormal (not a CoreCode issue):": "Trạng thái chính thức của {{vendor}} bất thường (không phải lỗi của CoreCode):",
+    "{{vendor}} official status is abnormal (not a {{site}} issue):": "Trạng thái chính thức của {{vendor}} bất thường (không phải lỗi của {{site}}):",
     "Under maintenance": "Đang bảo trì",
     "Degraded performance": "Hiệu năng suy giảm",
     "Partial outage": "Gián đoạn một phần",
@@ -9701,7 +9701,7 @@
     "Show all": "Hiện tất cả",
     "Showing only long requests that missed the cache": "Chỉ hiển thị các yêu cầu dài không trúng cache",
     "Technical details": "Chi tiết kỹ thuật",
-    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.": "Câu trả lời đến từ {{returned}}, không phải {{requested}} bạn yêu cầu. Kiểm tra an toàn của Anthropic có thể chuyển yêu cầu, rồi phần còn lại của cuộc hội thoại trong khoảng một giờ, sang mô hình khác. CoreCode không đổi mô hình.",
+    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.": "Câu trả lời đến từ {{returned}}, không phải {{requested}} bạn yêu cầu. Kiểm tra an toàn của Anthropic có thể chuyển yêu cầu, rồi phần còn lại của cuộc hội thoại trong khoảng một giờ, sang mô hình khác. {{site}} không đổi mô hình.",
     "View billing details": "Xem chi tiết hóa đơn",
     "Want a 5-minute cache instead? Request header:": "Muốn đổi sang cache 5 phút? Header yêu cầu:",
     "Why this happens": "Vì sao lại như vậy",
@@ -10362,7 +10362,11 @@
     "Wallet consumption": "Wallet consumption",
     "Net inflow": "Net inflow",
     "Balances owed, change": "Balances owed, change",
-    "Paid by plans": "Paid by plans"
+    "Paid by plans": "Paid by plans",
+    "₽{{price}} recharged buys $1 of credit": "Nạp {{price}} ₽ được $1 tín dụng",
+    "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "Nạp {{price}} ₽ được $1 tín dụng; tỷ giá tham chiếu là $1 = {{rate}} ₽.",
+    "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Giá chính thức của mô hình này là bảng giá rúp của chính nhà cung cấp, nên bước này hoàn tác việc quy đổi sang đô la.",
+    "Official ruble price": "Giá chính thức bằng rúp"
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"

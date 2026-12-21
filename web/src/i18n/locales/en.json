@@ -9566,7 +9566,7 @@
     "This group has no chat models to test": "This group has no chat models to test",
     "Official upstream status": "Official upstream status",
     "View official status": "View official status",
-    "{{vendor}} official status is abnormal (not a CoreCode issue):": "{{vendor}} official status is abnormal (not a CoreCode issue):",
+    "{{vendor}} official status is abnormal (not a {{site}} issue):": "{{vendor}} official status is abnormal (not a {{site}} issue):",
     "Under maintenance": "Under maintenance",
     "Degraded performance": "Degraded performance",
     "Partial outage": "Partial outage",
@@ -9701,7 +9701,7 @@
     "Show all": "Show all",
     "Showing only long requests that missed the cache": "Showing only long requests that missed the cache",
     "Technical details": "Technical details",
-    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.": "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.",
+    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.": "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.",
     "View billing details": "View billing details",
     "Want a 5-minute cache instead? Request header:": "Want a 5-minute cache instead? Request header:",
     "Why this happens": "Why this happens",
@@ -10362,7 +10362,11 @@
     "Wallet consumption": "Wallet consumption",
     "Net inflow": "Net inflow",
     "Balances owed, change": "Balances owed, change",
-    "Paid by plans": "Paid by plans"
+    "Paid by plans": "Paid by plans",
+    "₽{{price}} recharged buys $1 of credit": "₽{{price}} recharged buys $1 of credit",
+    "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.",
+    "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.",
+    "Official ruble price": "Official ruble price"
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"

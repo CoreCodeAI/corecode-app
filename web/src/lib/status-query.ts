@@ -22,6 +22,7 @@ import { getStatus } from '@/lib/api'
 import { takeBootRequest } from '@/lib/boot-requests'
 import { DEFAULT_SYSTEM_NAME, DEFAULT_LOGO } from '@/lib/constants'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { hiddenSurfaces } from '@/lib/site'
 import {
   useSystemConfigStore,
   type CurrencyConfig,
@@ -97,6 +98,12 @@ export function mapStatusDataToConfig(
     systemName: (data.system_name as string | undefined) || DEFAULT_SYSTEM_NAME,
     logo: (data.logo as string | undefined) || DEFAULT_LOGO,
     footerHtml: data.footer_html as string | undefined,
+    hiddenSurfaces: [...hiddenSurfaces(data)],
+    priceBoardCurrencies: Array.isArray(data.price_board_currencies)
+      ? data.price_board_currencies.filter(
+          (value): value is string => typeof value === 'string'
+        )
+      : [],
     demoSiteEnabled: data.demo_site_enabled as boolean | undefined,
     displayTokenStatEnabled: data.display_token_stat_enabled as
       | boolean

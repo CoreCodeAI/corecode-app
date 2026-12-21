@@ -9566,7 +9566,7 @@
     "This group has no chat models to test": "Ce groupe n’a aucun modèle de chat à tester",
     "Official upstream status": "Statut officiel des fournisseurs",
     "View official status": "Voir le statut officiel",
-    "{{vendor}} official status is abnormal (not a CoreCode issue):": "Statut officiel de {{vendor}} anormal (pas un problème CoreCode) :",
+    "{{vendor}} official status is abnormal (not a {{site}} issue):": "Statut officiel de {{vendor}} anormal (pas un problème {{site}}) :",
     "Under maintenance": "En maintenance",
     "Degraded performance": "Performances dégradées",
     "Partial outage": "Panne partielle",
@@ -9701,7 +9701,7 @@
     "Show all": "Tout afficher",
     "Showing only long requests that missed the cache": "Seules les longues requêtes qui ont manqué le cache sont affichées",
     "Technical details": "Détails techniques",
-    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.": "La réponse vient de {{returned}}, et non de {{requested}} que vous avez demandé. Le contrôle de sécurité d'Anthropic peut rediriger une requête, puis le reste de la conversation pendant environ une heure, vers un autre modèle. CoreCode n'a pas changé le modèle.",
+    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.": "La réponse vient de {{returned}}, et non de {{requested}} que vous avez demandé. Le contrôle de sécurité d'Anthropic peut rediriger une requête, puis le reste de la conversation pendant environ une heure, vers un autre modèle. {{site}} n'a pas changé le modèle.",
     "View billing details": "Voir le détail de la facturation",
     "Want a 5-minute cache instead? Request header:": "Préférez un cache de 5 minutes ? En-tête de requête :",
     "Why this happens": "Pourquoi cela arrive",
@@ -10362,7 +10362,11 @@
     "Wallet consumption": "Wallet consumption",
     "Net inflow": "Net inflow",
     "Balances owed, change": "Balances owed, change",
-    "Paid by plans": "Paid by plans"
+    "Paid by plans": "Paid by plans",
+    "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ rechargés donnent 1 $ de crédit",
+    "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ rechargés donnent 1 $ de crédit ; le taux de référence est 1 $ = {{rate}} ₽.",
+    "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Le prix officiel de ce modèle est le tarif du fournisseur en roubles ; cette étape annule donc la conversion en dollars.",
+    "Official ruble price": "Prix officiel en roubles"
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

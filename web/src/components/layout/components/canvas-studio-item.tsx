@@ -24,8 +24,10 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { canvasOrigin } from '@/features/canvas-studio/lib/canvas-link'
 import { openPendingTab } from '@/features/canvas-studio/lib/canvas-tab'
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
+import { useStatus } from '@/hooks/use-status'
 
 import type { NavCanvasStudio } from '../types'
 
@@ -43,6 +45,7 @@ const CanvasKeyDialog = lazy(() =>
  */
 export function CanvasStudioItem({ item }: { item: NavCanvasStudio }) {
   const { serverAddress } = useChatPresets()
+  const { status } = useStatus()
   const { setOpenMobile } = useSidebar()
   const [busy, setBusy] = useState(false)
   const [needsKey, setNeedsKey] = useState(false)
@@ -57,7 +60,12 @@ export function CanvasStudioItem({ item }: { item: NavCanvasStudio }) {
     try {
       const { openCanvasStudio } =
         await import('@/features/canvas-studio/lib/open-canvas')
-      const result = await openCanvasStudio(tab, serverAddress, mode)
+      const result = await openCanvasStudio(
+        tab,
+        serverAddress,
+        mode,
+        canvasOrigin(status)
+      )
       // On mobile the dialog lives in the sidebar sheet, so close it only once
       // the canvas has opened.
       if (result === 'opened') setOpenMobile(false)

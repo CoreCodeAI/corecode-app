@@ -22,6 +22,7 @@ import { useMemo } from 'react'
 import { useStatus } from '@/hooks/use-status'
 
 import { pricingQueryOptions } from '../api'
+import { configuredPriceCurrencies } from '../lib/price-currency'
 
 export function usePricingData(enabled = true) {
   const { status } = useStatus()
@@ -39,6 +40,11 @@ export function usePricingData(enabled = true) {
   const usdExchangeRate = useMemo(
     () => Math.max((status?.usd_exchange_rate as number) ?? priceRate, 0.001),
     [status?.usd_exchange_rate, priceRate]
+  )
+  // CoreCode fork: the currencies this site offers (lib/price-currency.ts).
+  const priceCurrencies = useMemo(
+    () => configuredPriceCurrencies(status?.price_board_currencies),
+    [status?.price_board_currencies]
   )
 
   const models = useMemo(() => {
@@ -69,6 +75,7 @@ export function usePricingData(enabled = true) {
     endpointMap: data?.supported_endpoint ?? {},
     autoGroups: data?.auto_groups ?? [],
     hkdPerCny: data?.hkd_per_cny ?? 0,
+    priceCurrencies,
     modelOrder: data?.model_order,
     isLoading,
     error,

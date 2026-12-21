@@ -361,6 +361,17 @@ export function PriceBoard(props: {
       </>
     )
   }
+  // The base currency names the vendor's list price: a markup equal to the
+  // exchange rate means the official figure is the vendor's own CNY price on
+  // CoreCode and its own ruble price on Iskra.
+  const listedText =
+    money.base === 'rub'
+      ? t(
+          "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion."
+        )
+      : t(
+          "This model's official price is the vendor's own CNY list price, so this step undoes the dollar conversion."
+        )
   const savingChip = (markup: number) => {
     const modelCombined = combined * markup
     const chip =
@@ -397,9 +408,7 @@ export function PriceBoard(props: {
           className='text-muted-foreground w-auto max-w-64 p-3 text-xs leading-relaxed'
         >
           {isCnyListed(markup, props.usdExchangeRate)
-            ? t(
-                "This model's official price is the vendor's own CNY list price, so this step undoes the dollar conversion."
-              )
+            ? listedText
             : t(
                 'This model costs more to serve, so it is priced at {{markup}}× the official price before the group discount.',
                 { markup: trimNumber(markup, 2) }
@@ -559,9 +568,13 @@ export function PriceBoard(props: {
           )}
         </span>
         <span className='text-muted-foreground'>
-          {t('¥{{price}} recharged buys $1 of credit', {
-            price: trimNumber(props.priceRate, 2),
-          })}
+          {money.base === 'rub'
+            ? t('₽{{price}} recharged buys $1 of credit', {
+                price: trimNumber(props.priceRate, 2),
+              })
+            : t('¥{{price}} recharged buys $1 of credit', {
+                price: trimNumber(props.priceRate, 2),
+              })}
         </span>
         <span className='ml-auto'>
           <BillingExplainer
@@ -569,6 +582,7 @@ export function PriceBoard(props: {
             priceRate={props.priceRate}
             usdExchangeRate={props.usdExchangeRate}
             selectedGroup={group}
+            base={money.base}
           />
         </span>
       </section>

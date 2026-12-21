@@ -59,6 +59,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   localStorage.clear()
   document.documentElement.classList.remove('light', 'dark')
+  document.documentElement.removeAttribute('data-site-theme')
 })
 
 describe('index.html theme boot script', () => {
@@ -101,5 +102,18 @@ describe('index.html theme boot script', () => {
 
     expect(document.documentElement).toHaveClass('light')
     expect(color.content).toBe('#faf9f5')
+  })
+
+  it('is dark under a site theme whatever was saved, and leaves its theme-color', () => {
+    mockSystemDarkMode(false)
+    localStorage.setItem(THEME_STORAGE_KEYS.mode, 'light')
+    document.documentElement.setAttribute('data-site-theme', 'iskra')
+    color.content = '#0b0b12'
+
+    runBootScript()
+
+    expect(document.documentElement).toHaveClass('dark')
+    expect(document.documentElement).not.toHaveClass('light')
+    expect(color.content).toBe('#0b0b12')
   })
 })

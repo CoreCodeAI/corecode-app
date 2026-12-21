@@ -52,7 +52,10 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
-import { buildCanvasUrl } from '@/features/canvas-studio/lib/canvas-link'
+import {
+  buildCanvasUrl,
+  canvasOrigin,
+} from '@/features/canvas-studio/lib/canvas-link'
 import { openPendingTab } from '@/features/canvas-studio/lib/canvas-tab'
 import { useChatPresets } from '@/features/chat/hooks/use-chat-presets'
 import { resolveChatUrl, type ChatPreset } from '@/features/chat/lib/chat-links'
@@ -180,7 +183,7 @@ export function DataTableRowActions<TData>({
       tab.close()
       return
     }
-    tab.navigate(buildCanvasUrl(serverAddress, realKey))
+    tab.navigate(buildCanvasUrl(serverAddress, realKey, canvasOrigin(status)))
   }
 
   const setStatus = async (newStatus: number) => {

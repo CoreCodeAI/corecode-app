@@ -19,7 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { CANVAS_ORIGIN } from '@/features/canvas-studio/lib/canvas-link'
+import { canvasOrigin } from '@/features/canvas-studio/lib/canvas-link'
 import { useStatus } from '@/hooks/use-status'
 import { parseHeaderNavModulesFromStatus } from '@/lib/nav-modules'
 import { ROLE } from '@/lib/roles'
@@ -77,12 +77,13 @@ export function useTopNavLinks(): TopNavLink[] {
     links.push({ title: t('Console'), href: '/dashboard' })
   }
 
-  // Creation Studio. It is its own site at canvas.corecode.live, so it opens
-  // outside the router like the other external links.
+  // Creation Studio. It is its own site (canvas.corecode.live unless
+  // `canvas_studio_url` names another), so it opens outside the router like
+  // the other external links.
   if (modules?.canvas !== false) {
     links.push({
       title: t('Creation Studio'),
-      href: `${CANVAS_ORIGIN}/`,
+      href: `${canvasOrigin(status as Record<string, unknown> | null)}/`,
       external: true,
     })
   }

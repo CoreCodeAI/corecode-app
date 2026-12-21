@@ -25,6 +25,7 @@ import {
   getModelCategory,
 } from '@/features/channels/lib/model-categories'
 import { getLobeIconNames } from '@/lib/lobe-icon'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { ModelBadge } from '../model-badge'
 
@@ -488,4 +489,35 @@ it('keeps the hedged wording for a mismatch that is not a Claude fallback', asyn
   expect(
     screen.queryByRole('link', { name: 'Why this happens' })
   ).not.toBeInTheDocument()
+})
+
+it("names the site and drops CoreCode's guide on a site that hides it", async () => {
+  const before = useSystemConfigStore.getState().config
+  useSystemConfigStore.getState().setConfig({
+    systemName: 'ISKRA',
+    hiddenSurfaces: ['corecode_docs'],
+  })
+  try {
+    const user = userEvent.setup()
+    render(
+      <ModelBadge
+        modelName='claude-opus-5-5'
+        responseModel={{
+          requested_model: 'claude-opus-5-5',
+          upstream_model: 'claude-opus-5-5',
+          returned_model: 'claude-opus-4-8',
+        }}
+      />
+    )
+    await user.tab()
+    await user.keyboard('{Enter}')
+    expect(
+      await screen.findByText(/ISKRA did not change the model/)
+    ).toBeVisible()
+    expect(
+      screen.queryByRole('link', { name: 'Why this happens' })
+    ).not.toBeInTheDocument()
+  } finally {
+    useSystemConfigStore.getState().setConfig(before)
+  }
 })

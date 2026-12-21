@@ -96,6 +96,7 @@ import {
 import { formatFixedPrice, formatGroupPrice } from '../lib/price'
 import {
   defaultPriceCurrency,
+  priceBase,
   priceMoney,
   readStoredPriceCurrency,
   type PriceMoney,
@@ -1696,13 +1697,13 @@ export function ModelDetails() {
     priceRate,
     usdExchangeRate,
     hkdPerCny,
+    priceCurrencies,
   } = usePricingData()
+  const rates = { usdExchangeRate, hkdPerCny, configured: priceCurrencies }
   const money = priceMoney(
-    readStoredPriceCurrency() ??
-      defaultPriceCurrency(i18n.resolvedLanguage ?? i18n.language, {
-        hkdPerCny,
-      }),
-    { usdExchangeRate, hkdPerCny }
+    readStoredPriceCurrency(priceBase(rates)) ??
+      defaultPriceCurrency(i18n.resolvedLanguage ?? i18n.language, rates),
+    rates
   )
 
   const tokenUnit: TokenUnit =

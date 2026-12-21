@@ -31,7 +31,9 @@ import { cn } from '@/lib/utils'
 
 export function ThemeSwitch() {
   const { t } = useTranslation()
-  const { theme, setTheme } = useTheme()
+  const { darkOnly, theme, setTheme } = useTheme()
+  // A site theme (Iskra's) is dark-only, so there is nothing to pick.
+  if (darkOnly) return null
 
   return (
     <DropdownMenu modal={false}>

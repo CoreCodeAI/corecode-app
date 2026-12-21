@@ -28,6 +28,7 @@ import {
 import {
   defaultPriceCurrency,
   parsePriceCurrency,
+  priceBase,
   readStoredPriceCurrency,
   storePriceCurrency,
   type PriceCurrency,
@@ -47,7 +48,9 @@ const route = getRouteApi('/pricing/')
  * a model adds a history entry, so Back closes its drawer; a visitor who landed
  * on a link with `model` already set closes it without leaving the page.
  */
-export function usePricingUrlState(rates: Pick<PriceRates, 'hkdPerCny'> = {}) {
+export function usePricingUrlState(
+  rates: Pick<PriceRates, 'hkdPerCny' | 'configured'> = {}
+) {
   const { i18n } = useTranslation()
   const search = route.useSearch()
   const navigate = route.useNavigate()
@@ -106,9 +109,10 @@ export function usePricingUrlState(rates: Pick<PriceRates, 'hkdPerCny'> = {}) {
     [navigate]
   )
 
+  const base = priceBase(rates)
   const setCurrency = useCallback(
     (value: PriceCurrency) => {
-      storePriceCurrency(value)
+      storePriceCurrency(value, base)
       void navigate({
         search: (prev) => ({
           ...prev,
@@ -118,7 +122,7 @@ export function usePricingUrlState(rates: Pick<PriceRates, 'hkdPerCny'> = {}) {
         resetScroll: false,
       })
     },
-    [navigate]
+    [base, navigate]
   )
 
   const openModel = useCallback(
@@ -151,12 +155,18 @@ export function usePricingUrlState(rates: Pick<PriceRates, 'hkdPerCny'> = {}) {
     })
   }, [navigate, router])
 
+  // A currency the other site's base implies (a ruble link on corecode.live,
+  // a yuan or HKD one on iskraapi.com) reads as no pick at all.
+  const otherBase: readonly PriceCurrency[] =
+    base === 'rub' ? ['cny', 'hkd'] : ['rub']
+  const pick = (value: PriceCurrency | null) =>
+    value && !otherBase.includes(value) ? value : null
   return {
     search: search.search ?? '',
     sort: parseBoardSort(search.sort),
     currency:
-      parsePriceCurrency(search.currency) ??
-      readStoredPriceCurrency() ??
+      pick(parsePriceCurrency(search.currency)) ??
+      pick(readStoredPriceCurrency(base)) ??
       defaultPriceCurrency(i18n.resolvedLanguage ?? i18n.language, rates),
     model: search.model ?? null,
     setSearch,

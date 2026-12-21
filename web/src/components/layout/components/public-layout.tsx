@@ -16,6 +16,9 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { IskraAttribution } from '@/components/iskra/lazy'
+import { isIskraSite } from '@/lib/site'
+
 import type { TopNavLink } from '../types'
 import { PublicHeader, type PublicHeaderProps } from './public-header'
 
@@ -52,6 +55,12 @@ export function PublicLayout(props: PublicLayoutProps) {
         </main>
       ) : (
         props.children
+      )}
+      {/* CoreCode fork: Iskra's AGPLv3 §7 attribution and §13 source link. */}
+      {isIskraSite() && (
+        <footer className='px-4 pt-6 pb-8 text-center'>
+          <IskraAttribution />
+        </footer>
       )}
     </div>
   )

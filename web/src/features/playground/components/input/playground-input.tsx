@@ -25,7 +25,12 @@ import {
   PromptInputTextarea,
   type PromptInputMessage,
 } from '@/components/ai-elements/prompt-input'
-import { formatYuan } from '@/features/pricing/lib/unit-prices'
+import {
+  configuredPriceCurrencies,
+  priceBase,
+} from '@/features/pricing/lib/price-currency'
+import { formatRubles, formatYuan } from '@/features/pricing/lib/unit-prices'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { getSubmittableInputText, type ModelPriceSummary } from '../../lib'
 import type {
@@ -88,6 +93,14 @@ export function PlaygroundInput({
   modelPrice = null,
 }: PlaygroundInputProps) {
   const { t } = useTranslation()
+  const currencies = useSystemConfigStore(
+    (state) => state.config.priceBoardCurrencies
+  )
+  // The price is in the site's base currency: rubles on a site that offers them.
+  const formatPrice =
+    priceBase({ configured: configuredPriceCurrencies(currencies) }) === 'rub'
+      ? formatRubles
+      : formatYuan
   const [text, setText] = useState('')
 
   const handleSubmit = (message: PromptInputMessage) => {
@@ -152,8 +165,8 @@ export function PlaygroundInput({
         <p className='text-muted-foreground -mt-2 px-2 text-center text-xs'>
           {t('{{model}}: input {{input}} · output {{output}} per 1M tokens', {
             model: modelValue,
-            input: formatYuan(modelPrice.input),
-            output: formatYuan(modelPrice.output),
+            input: formatPrice(modelPrice.input),
+            output: formatPrice(modelPrice.output),
           })}
         </p>
       )}

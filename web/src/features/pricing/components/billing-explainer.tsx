@@ -53,6 +53,7 @@ import {
   isTokenBasedModel,
 } from '../lib/model-helpers'
 import { calculateTokenPrice } from '../lib/price'
+import type { PriceBase } from '../lib/price-currency'
 import type { PricingModel, PriceType } from '../types'
 
 const PRICE = { digitsLarge: 4, digitsSmall: 6, abbreviate: false }
@@ -106,6 +107,8 @@ export function BillingExplainer(props: {
   priceRate: number
   usdExchangeRate: number
   selectedGroup?: string
+  /** The currency the recharge price is in; CNY when absent. */
+  base?: PriceBase
 }) {
   const { t } = useTranslation()
   const models = props.models.filter(isTokenBasedModel)
@@ -134,6 +137,17 @@ export function BillingExplainer(props: {
   })
   const kind = getDiscountKind(discount.combined)
   const cnyListed = isCnyListed(discount.markup, props.usdExchangeRate)
+  const rubleBase = props.base === 'rub'
+  const listedTitle = rubleBase
+    ? t('Official ruble price')
+    : t('Official CNY price')
+  const listedText = rubleBase
+    ? t(
+        "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion."
+      )
+    : t(
+        "This model's official price is the vendor's own CNY list price, so this step undoes the dollar conversion."
+      )
   const price = trimNumber(props.priceRate, 2)
   const rate = trimNumber(props.usdExchangeRate, 2)
   const verdicts = {
@@ -185,10 +199,15 @@ export function BillingExplainer(props: {
                 value={t('Recharge price ÷ exchange rate')}
               />
               <p className='text-muted-foreground mt-2 text-pretty'>
-                {t(
-                  '¥{{price}} recharged buys $1 of credit; the reference rate is $1 = ¥{{rate}}.',
-                  { price, rate }
-                )}
+                {rubleBase
+                  ? t(
+                      '₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.',
+                      { price, rate }
+                    )
+                  : t(
+                      '¥{{price}} recharged buys $1 of credit; the reference rate is $1 = ¥{{rate}}.',
+                      { price, rate }
+                    )}
               </p>
             </div>
             <div className='bg-muted/40 rounded-xl border p-4'>
@@ -320,16 +339,12 @@ export function BillingExplainer(props: {
                   <div>
                     <StepLabel
                       index={3}
-                      title={
-                        cnyListed ? t('Official CNY price') : t('Model markup')
-                      }
+                      title={cnyListed ? listedTitle : t('Model markup')}
                       value={`× ${trimNumber(discount.markup, 2)}`}
                     />
                     <p className='text-muted-foreground mt-1 pl-7 text-xs text-pretty'>
                       {cnyListed
-                        ? t(
-                            "This model's official price is the vendor's own CNY list price, so this step undoes the dollar conversion."
-                          )
+                        ? listedText
                         : t(
                             'This model costs more to serve, so it is priced at {{markup}}× the official price before the group discount.',
                             { markup: trimNumber(discount.markup, 2) }

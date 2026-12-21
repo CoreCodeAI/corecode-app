@@ -38,7 +38,8 @@ export type CanvasOpenResult = 'opened' | 'needs-key' | 'failed'
 export async function openCanvasStudio(
   tab: PendingTab,
   serverAddress: string,
-  mode: 'find' | 'create'
+  mode: 'find' | 'create',
+  origin?: string
 ): Promise<CanvasOpenResult> {
   try {
     const key = await (mode === 'create' ? createCanvasKey() : findCanvasKey())
@@ -46,7 +47,7 @@ export async function openCanvasStudio(
       tab.close()
       return 'needs-key'
     }
-    tab.navigate(buildCanvasUrl(serverAddress, key))
+    tab.navigate(buildCanvasUrl(serverAddress, key, origin))
     return 'opened'
   } catch (error) {
     tab.close()

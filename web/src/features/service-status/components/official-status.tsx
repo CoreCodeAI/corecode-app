@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 import { StatusBadge, type StatusVariant } from '@/components/status-badge'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import type { OfficialComponentStatus, OfficialStatus } from '../types'
 
@@ -75,6 +76,7 @@ export function OfficialStatusPanel(props: {
   vendor: string | null
 }) {
   const { t } = useTranslation()
+  const systemName = useSystemConfigStore((state) => state.config.systemName)
   const entries = props.entries.filter(
     (entry) => OFFICIAL_VENDOR[entry.vendor] && STATE_VARIANT[entry.state]
   )
@@ -134,8 +136,8 @@ export function OfficialStatusPanel(props: {
                 <p className='min-w-0 flex-1 basis-60 text-sm leading-relaxed'>
                   <span className='font-semibold'>
                     {t(
-                      '{{vendor}} official status is abnormal (not a CoreCode issue):',
-                      { vendor: entry.name }
+                      '{{vendor}} official status is abnormal (not a {{site}} issue):',
+                      { vendor: entry.name, site: systemName }
                     )}
                   </span>{' '}
                   <span className='text-foreground/80'>{detail}</span>
