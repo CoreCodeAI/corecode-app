@@ -76,6 +76,137 @@ func TestConvertClaudeRequestPreservesNativeClaudeCodeThinking(t *testing.T) {
 	assert.Empty(t, info.ConversionDiagnostics())
 }
 
+// Opus 5.5 and Sonnet 5.5 refuse thinking.type "enabled" on every upstream,
+// so a native request carrying it is rendered as adaptive instead of being
+// forwarded to a certain 400. The budget picks the effort unless the request
+// already names one.
+func TestConvertClaudeRequestRendersManualThinkingAsAdaptiveWhereRefused(t *testing.T) {
+	cases := []struct {
+		name         string
+		model        string
+		budget       int
+		outputConfig string
+		wantEffort   string
+	}{
+		{name: "opus 5.5 budget picks effort", model: "claude-opus-5-5", budget: 4096, wantEffort: "medium"},
+		{name: "opus 5.5 large budget", model: "claude-opus-5-5", budget: 32000, wantEffort: "high"},
+		{name: "client effort wins", model: "claude-opus-5-5", budget: 1024, outputConfig: `{"effort":"xhigh"}`, wantEffort: "xhigh"},
+		{name: "sonnet 5.5", model: "claude-sonnet-5-5", budget: 512, wantEffort: "low"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			budget := tc.budget
+			maxTokens := uint(64000)
+			temperature := 1.0
+			req := &dto.ClaudeRequest{
+				Model:       tc.model,
+				MaxTokens:   &maxTokens,
+				Temperature: &temperature,
+				Thinking: &dto.Thinking{
+					Type:         "enabled",
+					BudgetTokens: &budget,
+					BlockBinding: json.RawMessage(`{"prefix_mismatch_behavior":"drop_block"}`),
+				},
+				Messages: []dto.ClaudeMessage{{Role: "user", Content: "hello"}},
+			}
+			if tc.outputConfig != "" {
+				req.OutputConfig = []byte(tc.outputConfig)
+			}
+			info := &relaycommon.RelayInfo{
+				OriginModelName: req.Model,
+				Request:         req,
+				ChannelMeta:     &relaycommon.ChannelMeta{UpstreamModelName: req.Model},
+			}
+
+			out, err := (&Adaptor{}).ConvertClaudeRequest(nil, info, req)
+			require.NoError(t, err)
+			encoded, err := common.Marshal(out)
+			require.NoError(t, err)
+			var upstream map[string]any
+			require.NoError(t, common.Unmarshal(encoded, &upstream))
+
+			assert.Equal(t, map[string]any{
+				"type":          "adaptive",
+				"block_binding": map[string]any{"prefix_mismatch_behavior": "drop_block"},
+			}, upstream["thinking"])
+			assert.Equal(t, map[string]any{"effort": tc.wantEffort}, upstream["output_config"])
+			assert.NotContains(t, upstream, "temperature")
+			assert.EqualValues(t, maxTokens, upstream["max_tokens"])
+			codes := make([]string, 0)
+			for _, d := range info.ConversionDiagnostics() {
+				codes = append(codes, d.Code)
+			}
+			assert.Contains(t, codes, "claude_budget_to_adaptive")
+		})
+	}
+}
+
+// A model mapping can send a refused model under another name; the origin
+// model still decides.
+func TestConvertClaudeRequestRendersManualThinkingAsAdaptiveForMappedModel(t *testing.T) {
+	budget := 10000
+	req := &dto.ClaudeRequest{
+		Model:    "opus-latest",
+		Thinking: &dto.Thinking{Type: "enabled", BudgetTokens: &budget},
+		Messages: []dto.ClaudeMessage{{Role: "user", Content: "hello"}},
+	}
+	info := &relaycommon.RelayInfo{
+		OriginModelName: "claude-opus-5-5",
+		ChannelMeta:     &relaycommon.ChannelMeta{UpstreamModelName: req.Model},
+	}
+
+	out, err := (&Adaptor{}).ConvertClaudeRequest(nil, info, req)
+	require.NoError(t, err)
+	converted := out.(*dto.ClaudeRequest)
+	require.NotNil(t, converted.Thinking)
+	assert.Equal(t, "adaptive", converted.Thinking.Type)
+	assert.Nil(t, converted.Thinking.BudgetTokens)
+	assert.Equal(t, "opus-latest", converted.Model)
+}
+
+// Adaptive thinking and models that still take the manual form keep the
+// native passthrough byte for byte.
+func TestConvertClaudeRequestKeepsNativeThinkingWhereAccepted(t *testing.T) {
+	temperature := 0.5
+	adaptive := &dto.ClaudeRequest{
+		Model:        "claude-opus-5-5",
+		Temperature:  &temperature,
+		Thinking:     &dto.Thinking{Type: "adaptive"},
+		OutputConfig: []byte(`{"effort":"max"}`),
+		Messages:     []dto.ClaudeMessage{{Role: "user", Content: "hello"}},
+	}
+	info := &relaycommon.RelayInfo{
+		OriginModelName: adaptive.Model,
+		ChannelMeta:     &relaycommon.ChannelMeta{UpstreamModelName: adaptive.Model},
+	}
+	out, err := (&Adaptor{}).ConvertClaudeRequest(nil, info, adaptive)
+	require.NoError(t, err)
+	converted := out.(*dto.ClaudeRequest)
+	assert.Equal(t, "adaptive", converted.Thinking.Type)
+	assert.JSONEq(t, `{"effort":"max"}`, string(converted.OutputConfig))
+	require.NotNil(t, converted.Temperature)
+	assert.Empty(t, info.ConversionDiagnostics())
+
+	for _, model := range []string{"claude-opus-5", "claude-sonnet-5", "claude-opus-4-7"} {
+		budget := 2048
+		req := &dto.ClaudeRequest{
+			Model:    model,
+			Thinking: &dto.Thinking{Type: "enabled", BudgetTokens: &budget},
+			Messages: []dto.ClaudeMessage{{Role: "user", Content: "hello"}},
+		}
+		info := &relaycommon.RelayInfo{
+			OriginModelName: model,
+			ChannelMeta:     &relaycommon.ChannelMeta{UpstreamModelName: model},
+		}
+		out, err := (&Adaptor{}).ConvertClaudeRequest(nil, info, req)
+		require.NoError(t, err, model)
+		converted := out.(*dto.ClaudeRequest)
+		assert.Equal(t, "enabled", converted.Thinking.Type, model)
+		require.NotNil(t, converted.Thinking.BudgetTokens, model)
+		assert.Equal(t, budget, *converted.Thinking.BudgetTokens, model)
+	}
+}
+
 func TestConvertClaudeRequestPreservesMessageOutputConfig(t *testing.T) {
 	body := `{"model":"claude-opus-5-5","max_tokens":64,"output_config":{"effort":"medium"},"messages":[` +
 		`{"role":"user","content":"summary"},` +
