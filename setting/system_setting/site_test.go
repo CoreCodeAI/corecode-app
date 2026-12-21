@@ -55,7 +55,8 @@ func TestRenderSiteBrandWritesTheIskraBrand(t *testing.T) {
 	assert.Contains(t, out, `content="Личный кабинет &#34;Искра&#34; &amp; $1"`)
 	assert.Contains(t, out, `<meta name="theme-color" content="#07060a" />`)
 	assert.NotContains(t, out, "<title>CoreCode</title>")
-	assert.Equal(t, 1, strings.Count(out, "<html"))
+	// Only the page's own tag is marked, whatever its comments say about <html>.
+	assert.Equal(t, 1, strings.Count(out, `data-site-theme="iskra"`))
 }
 
 // The console's theme boot script mentions "<html>" in a comment; only the
