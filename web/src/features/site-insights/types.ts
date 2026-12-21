@@ -784,6 +784,9 @@ export type FinanceInsights = StaleHours & {
     topup: number
     subscription: number
     consumption_usd: number
+    /** The part of consumption_usd wallets paid, which draws down liability_usd; absent before the server's release. */
+    wallet_consumption_usd?: number
+    /** Customers' positive balances at the day's last hourly sample. */
     liability_usd?: number
     recognized_revenue?: number
     claude_usd: number

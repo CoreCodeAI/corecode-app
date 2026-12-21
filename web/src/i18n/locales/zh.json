@@ -10354,7 +10354,15 @@
     "{{count}} hours are on an older rollup and are left out.": "{{count}} 个小时仍是旧版汇总，未计入。",
     "{{count}} channels": "{{count}} 个渠道",
     "{{name}} cache rate": "{{name}} 缓存率",
-    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "计数窗口内的违规达到这个次数时，暂停该客户的 API 访问；在此之前的违规只封锁对应的会话。0 和 1 都在第一次违规时暂停。"
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "计数窗口内的违规达到这个次数时，暂停该客户的 API 访问；在此之前的违规只封锁对应的会话。0 和 1 都在第一次违规时暂停。",
+    "Top-ups, consumption and balances owed": "充值、消耗与客户负债",
+    "Balances owed {{owed}}, {{change}} since the end of {{day}}; top-ups {{topup}}, wallet consumption {{spent}} in between.": "用户余额负债 {{owed}}，较 {{day}} 日末 {{change}}；其间充值 {{topup}}，钱包消耗 {{spent}}。",
+    "Bars: each day’s top-ups paid, and what customers’ wallets spent at list price, in yuan. Line: the balances customers hold at the end of each day, on its own scale at the right. Top-ups, bonuses, codes and adjustments raise the balances; wallet spending lowers them. Plan usage does not touch them, so it is left out of the bars.": "柱：每天的充值实付金额，以及客户钱包按标价消耗的金额，单位元。线：每天结束时客户持有的余额（即对客户的负债），按右侧独立刻度绘制。充值、赠送、兑换码和人工调整会让余额上升，钱包消耗让余额下降；套餐用量不动余额，所以不计入柱。",
+    "Daily top-ups, consumption and balances owed": "每日充值、消耗与客户负债",
+    "Wallet consumption": "钱包消耗",
+    "Net inflow": "净流入",
+    "Balances owed, change": "负债较前一日",
+    "Paid by plans": "套餐支付"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

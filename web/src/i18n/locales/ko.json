@@ -10354,7 +10354,15 @@
     "{{count}} hours are on an older rollup and are left out.": "{{count}}시간은 이전 집계 버전이라 제외되었습니다.",
     "{{count}} channels": "채널 {{count}}개",
     "{{name}} cache rate": "{{name}} 캐시율",
-    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "집계 기간 내 위반이 이 횟수에 이르면 고객 API 접근을 일시 중단합니다. 그 전의 위반은 해당 대화만 차단합니다. 0과 1은 첫 위반에서 일시 중단합니다."
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "집계 기간 내 위반이 이 횟수에 이르면 고객 API 접근을 일시 중단합니다. 그 전의 위반은 해당 대화만 차단합니다. 0과 1은 첫 위반에서 일시 중단합니다.",
+    "Top-ups, consumption and balances owed": "충전, 소비 및 미수 잔액",
+    "Balances owed {{owed}}, {{change}} since the end of {{day}}; top-ups {{topup}}, wallet consumption {{spent}} in between.": "미수 잔액 {{owed}}, {{day}} 종료 시점 대비 {{change}}; 그 사이 충전 {{topup}}, 지갑 소비 {{spent}}.",
+    "Bars: each day’s top-ups paid, and what customers’ wallets spent at list price, in yuan. Line: the balances customers hold at the end of each day, on its own scale at the right. Top-ups, bonuses, codes and adjustments raise the balances; wallet spending lowers them. Plan usage does not touch them, so it is left out of the bars.": "막대: 매일의 충전 결제액과 고객 지갑이 정가로 소비한 금액(위안). 선: 매일 종료 시 고객이 보유한 잔액(오른쪽 별도 눈금). 충전, 보너스, 코드, 조정은 잔액을 늘리고 지갑 소비는 줄입니다. 플랜 사용량은 잔액에 영향을 주지 않으므로 막대에서 제외합니다.",
+    "Daily top-ups, consumption and balances owed": "일별 충전, 소비 및 미수 잔액",
+    "Wallet consumption": "지갑 소비",
+    "Net inflow": "순유입",
+    "Balances owed, change": "미수 잔액 변화",
+    "Paid by plans": "플랜 결제"
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

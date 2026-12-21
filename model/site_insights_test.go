@@ -145,7 +145,7 @@ func TestSiteInsightsDatabaseMatrix(t *testing.T) {
 			assert.Equal(t, 10.0, finance.AdjustmentNetUSD)
 			require.Len(t, finance.Daily, 2)
 			assert.Equal(t, FinanceDay{
-				Day: day1, Topup: 50, Subscription: 9.9, ConsumptionUSD: 3, RecognizedRevenue: 1.65, ClaudeUSD: 1,
+				Day: day1, Topup: 50, Subscription: 9.9, ConsumptionUSD: 3, WalletConsumptionUSD: 3, RecognizedRevenue: 1.65, ClaudeUSD: 1,
 				VendorUSD: map[string]float64{VendorOther: 2, VendorClaude: 1},
 			}, finance.Daily[0], "alice's two dollars at 70 paid for 85 credited")
 			assert.Equal(t, []VendorModel{
@@ -481,8 +481,10 @@ func TestFinanceRecognizesRevenueAsItIsEarned(t *testing.T) {
 			assert.Equal(t, 0.56, finance.RevenuePerUSD)
 			assert.Equal(t, 40.0, finance.LiabilityPaidValue, "the payer's $50 at 0.8")
 			require.Len(t, finance.Daily, 2)
-			assert.Equal(t, FinanceDay{Day: day1, Subscription: 14, ConsumptionUSD: 16, RecognizedRevenue: 10.8, ClaudeUSD: 30, RootConsumptionUSD: 30, VendorUSD: map[string]float64{VendorClaude: 30}}, finance.Daily[0])
-			assert.Equal(t, FinanceDay{Day: day1 + 86400, ConsumptionUSD: 9, RecognizedRevenue: 6.8, VendorUSD: map[string]float64{VendorCodex: 4}}, finance.Daily[1],
+			assert.Equal(t, FinanceDay{Day: day1, Subscription: 14, ConsumptionUSD: 16, WalletConsumptionUSD: 11, RecognizedRevenue: 10.8, ClaudeUSD: 30, RootConsumptionUSD: 30, VendorUSD: map[string]float64{VendorClaude: 30}}, finance.Daily[0])
+			assert.InDelta(t, 16, finance.Daily[0].WalletConsumptionUSD+finance.Daily[1].WalletConsumptionUSD, 1e-9,
+				"the wallets paid the payer's 15 and the buyer's dollar; plans paid the rest")
+			assert.Equal(t, FinanceDay{Day: day1 + 86400, ConsumptionUSD: 9, WalletConsumptionUSD: 5, RecognizedRevenue: 6.8, VendorUSD: map[string]float64{VendorCodex: 4}}, finance.Daily[1],
 				"the charge by vendor keeps root, as the Claude charge does")
 			assert.Equal(t, []VendorModel{
 				{Vendor: VendorClaude, Model: "claude-opus-5-5", USD: 30, Requests: 1},

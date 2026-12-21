@@ -1133,6 +1133,11 @@ export function BarSeries(props: {
   grouped?: boolean
   /** A level to read the bars against, such as the pool's slots: a dashed line, listed in each bar's readout. */
   reference?: { value: number; label: string }
+  /**
+   * Scales the line from just under its lowest value rather than from zero,
+   * so a large level's daily moves show.
+   */
+  lineFit?: boolean
 }) {
   const { t } = useTranslation()
   const fmt = useInsightsFormat()
@@ -1222,14 +1227,29 @@ export function BarSeries(props: {
     ? props.points.map((point) => (point.missing ? undefined : point.lineValue))
     : []
   const showLine = lineValues.some((value) => value != null)
-  const lineMax = Math.max(0, ...lineValues.map((value) => value ?? 0))
-  const lineStep = niceStep(lineMax / 4)
-  const lineTop = lineMax > 0 ? Math.ceil(lineMax / lineStep) * lineStep : 1
+  const drawn = lineValues.filter((value): value is number => value != null)
+  const lineMax = Math.max(0, ...drawn)
+  const lineMin = props.lineFit && drawn.length ? Math.min(...drawn) : 0
+  // A flat fitted line still gets a step, so it sits inside the plot.
+  const lineStep = niceStep(
+    (lineMax - lineMin || (props.lineFit ? lineMax / 10 : 0)) / 4
+  )
+  const lineBottom =
+    lineMin > 0 ? Math.max(0, Math.floor(lineMin / lineStep) * lineStep) : 0
+  const lineTop =
+    lineMax > 0
+      ? Math.max(
+          Math.ceil(lineMax / lineStep) * lineStep,
+          lineBottom + lineStep
+        )
+      : 1
+  const lineAt = (value: number) =>
+    ((value - lineBottom) / (lineTop - lineBottom)) * 100
   const linePath = lineValues
     .map((value, index) => {
       if (value == null) return ''
       const command = lineValues[index - 1] == null ? 'M' : 'L'
-      return `${command}${centreOf(index)},${100 - (value / lineTop) * 100}`
+      return `${command}${centreOf(index)},${100 - lineAt(value)}`
     })
     .join(' ')
   let referenceSolid = ''
@@ -1639,7 +1659,7 @@ export function BarSeries(props: {
                       className='absolute size-1.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-current'
                       style={{
                         left: `${centreOf(index)}%`,
-                        bottom: `${(value / lineTop) * 100}%`,
+                        bottom: `${lineAt(value)}%`,
                       }}
                     />
                   )
@@ -1656,8 +1676,8 @@ export function BarSeries(props: {
             )}
           >
             <span className='-translate-y-1/2'>{axisFormat(lineTop)}</span>
-            <span>{axisFormat(lineTop / 2)}</span>
-            <span className='translate-y-1/2'>{axisFormat(0)}</span>
+            <span>{axisFormat((lineTop + lineBottom) / 2)}</span>
+            <span className='translate-y-1/2'>{axisFormat(lineBottom)}</span>
           </div>
         )}
         <span aria-hidden />

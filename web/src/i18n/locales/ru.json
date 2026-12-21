@@ -10354,7 +10354,15 @@
     "{{count}} hours are on an older rollup and are left out.": "{{count}} ч. остались на старой сводке и не учтены.",
     "{{count}} channels": "Каналов: {{count}}",
     "{{name}} cache rate": "Кэш-рейт {{name}}",
-    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "Доступ клиента к API приостанавливается, когда число нарушений в окне подсчёта достигает этого значения; более раннее нарушение блокирует только свой диалог. 0 и 1 приостанавливают при первом нарушении."
+    "Suspend the customer API access at this many violations within the counting window; an earlier violation only blocks its conversation. 0 and 1 suspend at the first violation.": "Доступ клиента к API приостанавливается, когда число нарушений в окне подсчёта достигает этого значения; более раннее нарушение блокирует только свой диалог. 0 и 1 приостанавливают при первом нарушении.",
+    "Top-ups, consumption and balances owed": "Пополнения, расход и задолженности",
+    "Balances owed {{owed}}, {{change}} since the end of {{day}}; top-ups {{topup}}, wallet consumption {{spent}} in between.": "Задолженности {{owed}}, {{change}} с конца {{day}}; за это время пополнения {{topup}}, расход из кошельков {{spent}}.",
+    "Bars: each day’s top-ups paid, and what customers’ wallets spent at list price, in yuan. Line: the balances customers hold at the end of each day, on its own scale at the right. Top-ups, bonuses, codes and adjustments raise the balances; wallet spending lowers them. Plan usage does not touch them, so it is left out of the bars.": "Столбцы: оплаченные пополнения за день и расход кошельков клиентов по прейскуранту, в юанях. Линия: балансы клиентов на конец дня, по своей шкале справа. Пополнения, бонусы, коды и корректировки увеличивают балансы, расход из кошельков уменьшает. Использование тарифов балансы не меняет и в столбцы не входит.",
+    "Daily top-ups, consumption and balances owed": "Пополнения, расход и задолженности по дням",
+    "Wallet consumption": "Расход из кошельков",
+    "Net inflow": "Чистый приток",
+    "Balances owed, change": "Изменение задолженностей",
+    "Paid by plans": "Оплачено тарифами"
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

@@ -193,10 +193,12 @@ describe('cash and credit at the head of the funds view', () => {
       { ...second, day: day(3), liability_usd: 500 },
     ]
     render(<FinanceTab data={data} />)
-    const chart = screen.getByRole('list', { name: 'Daily revenue' })
+    const chart = screen.getByRole('list', {
+      name: 'Daily top-ups, consumption and balances owed',
+    })
     const bars = chart.querySelectorAll('[tabindex="0"]')
     expect(bars[1]).toHaveAccessibleName(/Balances owed ¥0/)
-    expect(bars[2]).not.toHaveAccessibleName(/Balances owed/)
+    expect(bars[2]).not.toHaveAccessibleName(/Balances owed ¥/)
     expect(bars[3]).toHaveAccessibleName(/Balances owed ¥500/)
     const path = chart.parentElement?.querySelector(
       '[data-line="Balances owed"]'
@@ -204,6 +206,60 @@ describe('cash and credit at the head of the funds view', () => {
     expect(path?.getAttribute('d')?.trim()).toMatch(
       /^M12\.5,\S+ L37\.5,100\s+M87\.5,\S+$/
     )
+    // The revenue chart no longer carries the line.
+    const revenue = screen.getByRole('list', { name: 'Daily revenue' })
+    expect(
+      revenue.parentElement?.querySelector('[data-line]')
+    ).not.toBeInTheDocument()
+  })
+
+  it('reads top-ups against wallet spending and the move in balances owed', () => {
+    const data = earned()
+    const [first, second] = data.daily
+    data.daily = [
+      { ...first, topup: 0, wallet_consumption_usd: 10, liability_usd: 30000 },
+      {
+        ...second,
+        topup: 500,
+        consumption_usd: 300,
+        wallet_consumption_usd: 200,
+        liability_usd: 30310,
+      },
+    ]
+    render(<FinanceTab data={data} />)
+    const chart = screen.getByRole('list', {
+      name: 'Daily top-ups, consumption and balances owed',
+    })
+    const bars = chart.querySelectorAll('[tabindex="0"]')
+    expect(bars[1].getAttribute('aria-label')).toMatch(
+      /Top-ups ¥500, Wallet consumption ¥200, Balances owed ¥30,310.*Net inflow \+¥300, Balances owed, change \+¥310, Paid by plans ¥100/
+    )
+    expect(bars[0].getAttribute('aria-label')).not.toMatch(/change/)
+    expect(
+      screen.getByText(
+        /^Balances owed ¥30,310, \+¥310 since the end of .+; top-ups ¥500, wallet consumption ¥200 in between\.$/
+      )
+    ).toBeInTheDocument()
+    // Fitted, the line spans the plot instead of hugging its top.
+    const path = chart.parentElement?.querySelector(
+      '[data-line="Balances owed"]'
+    )
+    const ys = [...(path?.getAttribute('d') ?? '').matchAll(/,(\S+)/g)].map(
+      (match) => Number(match[1])
+    )
+    expect(ys[0] - ys[1]).toBeGreaterThan(50)
+  })
+
+  it('falls back to all consumption on a server without wallet consumption', () => {
+    render(<FinanceTab data={earned()} />)
+    const chart = screen.getByRole('list', {
+      name: 'Daily top-ups, consumption and balances owed',
+    })
+    const bars = chart.querySelectorAll('[tabindex="0"]')
+    expect(bars[0].getAttribute('aria-label')).toMatch(
+      /Top-ups ¥0, Consumed at list price ¥16,.*Net inflow -¥16/
+    )
+    expect(bars[0].getAttribute('aria-label')).not.toMatch(/Paid by plans/)
   })
 
   it('reads out each day’s revenue earned beside what was consumed', () => {

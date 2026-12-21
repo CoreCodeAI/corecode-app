@@ -1123,3 +1123,35 @@ export function spendConcentration(
     return { top, amount, share: Math.min(1, amount / total) }
   })
 }
+
+type FinanceDay = FinanceInsights['daily'][number]
+
+/**
+ * What a wallet day spent: the wallet part where the server reports it,
+ * else all consumption, plans included.
+ */
+export function walletSpent(day: FinanceDay) {
+  return day.wallet_consumption_usd ?? day.consumption_usd
+}
+
+/**
+ * The range's move in balances owed, from the end of the first day with a
+ * balance to the end of the last, beside the top-ups and spending of the
+ * days in between: the days that moved it.
+ */
+export function balanceMove(daily: FinanceDay[]) {
+  const sampled = daily.flatMap((day, index) =>
+    day.liability_usd == null ? [] : [index]
+  )
+  if (sampled.length < 2) return undefined
+  const from = sampled[0]
+  const to = sampled.at(-1) ?? from
+  const between = daily.slice(from + 1, to + 1)
+  return {
+    fromDay: daily[from].day,
+    owed: daily[to].liability_usd ?? 0,
+    change: (daily[to].liability_usd ?? 0) - (daily[from].liability_usd ?? 0),
+    topup: between.reduce((sum, day) => sum + day.topup, 0),
+    spent: between.reduce((sum, day) => sum + walletSpent(day), 0),
+  }
+}
