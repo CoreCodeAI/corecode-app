@@ -20,6 +20,7 @@ import { describe, expect, test } from 'vitest'
 
 import type { ChainDepositNetwork, ChainDepositTransfer } from '../types'
 import {
+  chainDepositAddressGroups,
   chainDepositSteps,
   chainDepositTokenUrl,
   chainDepositTxUrl,
@@ -49,6 +50,9 @@ describe('chain deposit helpers', () => {
     expect(chainDepositTokenUrl(42161, '0xaf88')).toBe(
       'https://arbiscan.io/token/0xaf88'
     )
+    expect(chainDepositTokenUrl(728126428, 'TR7NHq')).toBe(
+      'https://tronscan.org/#/token20/TR7NHq'
+    )
     expect(chainDepositTokenUrl(8453, '0x1')).toBeNull()
   })
 
@@ -56,7 +60,43 @@ describe('chain deposit helpers', () => {
     expect(chainDepositTxUrl(56, '0x81b4')).toBe(
       'https://bscscan.com/tx/0x81b4'
     )
+    expect(chainDepositTxUrl(728126428, 'a1b2')).toBe(
+      'https://tronscan.org/#/transaction/a1b2'
+    )
     expect(chainDepositTxUrl(8453, '0x1')).toBeNull()
+  })
+
+  test('shows the EVM address with its networks, then TRON with its own address', () => {
+    const arbitrum: ChainDepositNetwork = {
+      ...bsc,
+      network: 'arbitrum',
+      name: 'Arbitrum One',
+      chain_id: 42161,
+    }
+    const tron: ChainDepositNetwork = {
+      network: 'tron',
+      name: 'TRON (TRC-20)',
+      chain_id: 728126428,
+      address: 'TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6',
+      tokens: [{ symbol: 'USDT', contract: 'TR7NHq', decimals: 6 }],
+    }
+    const deposit = {
+      user_id: 1,
+      address: '0xf39F',
+      networks: [bsc, tron, arbitrum],
+    }
+    expect(chainDepositAddressGroups(deposit)).toEqual([
+      { key: 'evm', address: '0xf39F', networks: [bsc, arbitrum] },
+      { key: 'tron', address: tron.address, networks: [tron] },
+    ])
+  })
+
+  test('shows only the EVM address when the service offers no TRON', () => {
+    const deposit = { user_id: 1, address: '0xf39F', networks: [bsc] }
+    expect(chainDepositAddressGroups(deposit)).toEqual([
+      { key: 'evm', address: '0xf39F', networks: [bsc] },
+    ])
+    expect(chainDepositAddressGroups(undefined)).toEqual([])
   })
 
   test('walks a transfer through its three steps', () => {

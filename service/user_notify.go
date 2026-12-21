@@ -46,6 +46,19 @@ func NotifyEnterpriseApplicationWatchers(applicationId int, render func(lang str
 	}, render)
 }
 
+// NotifyChainDepositWatchers sends an on-chain deposit notice (a credit, or an
+// alert from the deposit service) to the root user through their notification
+// channel, and writes it to the system log either way. It is the channel of a
+// deployment with no Feishu webhook for these notices.
+func NotifyChainDepositWatchers(subject string, content string) {
+	common.SysLog(common.LogText("chain deposit notice: %s: %s", subject, content))
+	notifyAdmins("chain_deposit", func(role int, _ dto.UserSetting) bool {
+		return role == common.RoleRootUser
+	}, func(string) (string, string) {
+		return subject, content
+	})
+}
+
 // notifyAdmins sends a notice to each enabled administrator for whom receives
 // returns true, and returns how many notices it sent.
 func notifyAdmins(notifyType string, receives func(role int, setting dto.UserSetting) bool, render func(lang string) (subject string, content string)) int {

@@ -162,8 +162,14 @@ func GetTopUpInfo(c *gin.Context) {
 
 	// userConcurrencyInfo reads the paid total afresh; the level reads it after.
 	concurrency := userConcurrencyInfo(c.GetInt("id"), c.GetString("group"))
+	// With chain_deposit_amount_options set, a wallet whose only way to add
+	// funds is the on-chain deposit takes an amount in the display currency,
+	// and chain_deposit_bonus_tiers (ChainDepositBonusTiers) are the tiers its
+	// credits are read in. Both are null while unset.
 	data := gin.H{
 		"chain_deposit_available":          chainDepositAvailable,
+		"chain_deposit_amount_options":     setting.ChainDepositAmountOptions,
+		"chain_deposit_bonus_tiers":        setting.ChainDepositBonusTiers,
 		"enable_online_topup":              isEpayTopUpEnabled(),
 		"enable_stripe_topup":              isStripeTopUpEnabled(),
 		"enable_creem_topup":               isCreemTopUpEnabled(),

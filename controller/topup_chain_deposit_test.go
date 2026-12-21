@@ -50,6 +50,8 @@ type chainDepositStub struct {
 	totals    []map[string]any
 	// responseMode is "", "unsigned", "wrong" or "request-signature".
 	responseMode string
+	// tron adds a TRON network, with its own address, to /v1/addresses.
+	tron bool
 }
 
 func (s *chainDepositStub) mac(parts ...string) string {
@@ -85,7 +87,11 @@ func (s *chainDepositStub) handle(w http.ResponseWriter, r *http.Request) {
 			UserID int `json:"user_id"`
 		}
 		require.NoError(s.t, common.Unmarshal(body, &request))
-		answer = `{"user_id":` + strconv.Itoa(request.UserID) + `,"address":"0xAbC0000000000000000000000000000000000001","networks":[{"network":"bsc","name":"BNB Smart Chain","chain_id":56,"tokens":[{"symbol":"USDT","contract":"0x55d398326f99059fF775485246999027B3197955","decimals":18}]}]}`
+		networks := `{"network":"bsc","name":"BNB Smart Chain","chain_id":56,"tokens":[{"symbol":"USDT","contract":"0x55d398326f99059fF775485246999027B3197955","decimals":18}]}`
+		if s.tron {
+			networks += `,{"network":"tron","name":"TRON (TRC-20)","chain_id":728126428,"address":"TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6","tokens":[{"symbol":"USDT","contract":"TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t","decimals":6}]}`
+		}
+		answer = `{"user_id":` + strconv.Itoa(request.UserID) + `,"address":"0xAbC0000000000000000000000000000000000001","networks":[` + networks + `]}`
 	case r.URL.Path == "/v1/check":
 		if s.checkCode != 0 {
 			w.WriteHeader(s.checkCode)
@@ -509,7 +515,7 @@ func TestChainDepositEarnsTheContractRateAndTheOnChainBonus(t *testing.T) {
 	require.Len(t, topUps, 2)
 	assert.EqualValues(t, 1937500, topUps[1].BonusQuota)
 
-	tiers, err := model.TopUpBonusTiersFor(user.Id)
+	tiers, err := chainDepositTiersFor(user.Id)
 	require.NoError(t, err)
 	quote, err := chainDepositQuote(tiers, 20)
 	require.NoError(t, err)
@@ -742,12 +748,12 @@ func TestChainDepositEarnsTheOnChainBonusOnTopOfTheTier(t *testing.T) {
 	assert.Equal(t, 2500000+25000+6250000+1312500, chainDepositQuota(t, db, user.Id))
 
 	// The quote names the same rates.
-	q, err := chainDepositQuote(operation_setting.GetPaymentSetting().AmountBonus, 5)
+	q, err := chainDepositQuote(chainDepositTiers{tiers: operation_setting.GetPaymentSetting().AmountBonus}, 5)
 	require.NoError(t, err)
 	assert.Equal(t, 0.01, q.BonusRate)
 	assert.Equal(t, 0.01, q.ChainRate)
 	assert.Empty(t, q.BonusUSD)
-	q, err = chainDepositQuote(operation_setting.GetPaymentSetting().AmountBonus, 20)
+	q, err = chainDepositQuote(chainDepositTiers{tiers: operation_setting.GetPaymentSetting().AmountBonus}, 20)
 	require.NoError(t, err)
 	assert.Equal(t, 0.21, q.BonusRate)
 	assert.Equal(t, 0.01, q.LowerRate)
@@ -916,7 +922,7 @@ func TestChainDepositQuoteIsTheLeastTransferThatKeepsTheTier(t *testing.T) {
 	operation_setting.GetPaymentSetting().AmountBonus = map[int]float64{300: 0.03, 1000: 0.05, 5000: 0.07, 10000: 0.1}
 
 	quote := func(amount int64) *ChainDepositQuote {
-		q, err := chainDepositQuote(operation_setting.GetPaymentSetting().AmountBonus, amount)
+		q, err := chainDepositQuote(chainDepositTiers{tiers: operation_setting.GetPaymentSetting().AmountBonus}, amount)
 		require.NoError(t, err)
 		return q
 	}
@@ -946,7 +952,7 @@ func TestChainDepositQuoteIsTheLeastTransferThatKeepsTheTier(t *testing.T) {
 	for _, amount := range []int64{10, 50, 300, 999, 1000, 5000, 10000, 123457} {
 		q := quote(amount)
 		usd := decimal.RequireFromString(q.USD)
-		price, err := chainDepositPrice(operation_setting.GetPaymentSetting().AmountBonus, usd)
+		price, err := chainDepositPrice(chainDepositTiers{tiers: operation_setting.GetPaymentSetting().AmountBonus}, usd)
 		require.NoError(t, err)
 		assert.GreaterOrEqual(t, price.Quota, int(amount)*500000-1, "amount %d", amount)
 		assert.Equal(t, int64(math.Floor(float64(price.Quota)*operation_setting.TopUpBonusRate(amount))), price.BonusQuota, "amount %d", amount)
@@ -1068,4 +1074,223 @@ func TestChainDepositActivityShowsCreditingWhenThePassCannotCredit(t *testing.T)
 	assert.Equal(t, "crediting", stages[0]["stage"])
 	assert.Equal(t, "USDT", stages[0]["token"])
 	assert.Equal(t, "3.25", stages[0]["amount"])
+}
+
+// useIskraWallet sets the options iskraapi.com runs with
+// (iskra deploy/new-api/options.json, RUB_PER_USD 82): rubles at 82 per
+// dollar for display, for the epay price and as the reference rate, the
+// on-chain tiers in rubles, and no on-chain bonus on top.
+func useIskraWallet(t *testing.T) {
+	t.Helper()
+	general := operation_setting.GetGeneralSetting()
+	previous := struct {
+		displayType             string
+		customRate, price, rate float64
+		chainRate               float64
+		chainTiers              map[int]float64
+		amountOptions           []int
+	}{general.QuotaDisplayType, general.CustomCurrencyExchangeRate, operation_setting.Price, operation_setting.USDExchangeRate,
+		setting.ChainDepositBonusRate, setting.ChainDepositBonusTiers, setting.ChainDepositAmountOptions}
+	t.Cleanup(func() {
+		general.QuotaDisplayType, general.CustomCurrencyExchangeRate = previous.displayType, previous.customRate
+		operation_setting.Price, operation_setting.USDExchangeRate = previous.price, previous.rate
+		setting.ChainDepositBonusRate, setting.ChainDepositBonusTiers = previous.chainRate, previous.chainTiers
+		setting.ChainDepositAmountOptions = previous.amountOptions
+	})
+	general.QuotaDisplayType = operation_setting.QuotaDisplayTypeCustom
+	general.CustomCurrencyExchangeRate = 82
+	operation_setting.Price, operation_setting.USDExchangeRate = 82, 82
+	setting.ChainDepositBonusRate = 0
+	setting.ChainDepositBonusTiers = map[int]float64{10000: 0.02, 50000: 0.03, 100000: 0.05}
+	setting.ChainDepositAmountOptions = []int{500, 1000, 3000, 10000, 50000, 100000}
+}
+
+// iskraChainDepositCredit is how Iskra's own fork priced a credit
+// (model.ChainDepositQuota and ChainDepositBonusQuota there): one dollar of
+// balance per dollar, and the bonus of the tier the credit reaches in rubles.
+func iskraChainDepositCredit(dollars decimal.Decimal) (quota int64, bonus int64) {
+	quota = dollars.Mul(decimal.NewFromFloat(common.QuotaPerUnit)).Floor().IntPart()
+	rubles := dollars.Mul(decimal.NewFromFloat(82)).Floor().IntPart()
+	_, rate := operation_setting.BonusTierIn(map[int]float64{10000: 0.02, 50000: 0.03, 100000: 0.05}, rubles)
+	if rate > 0 {
+		bonus = decimal.NewFromInt(quota).Mul(decimal.NewFromFloat(rate)).Floor().IntPart()
+	}
+	return quota, bonus
+}
+
+func TestChainDepositPricesIskrasCreditsAsIskraDid(t *testing.T) {
+	_, _, db := setupChainDeposit(t)
+	useIskraWallet(t)
+	user := chainDepositTestUser(t, db, "iskra_price", common.RoleCommonUser)
+	tiers, err := chainDepositTiersFor(user.Id)
+	require.NoError(t, err)
+	require.True(t, tiers.inDisplayCurrency)
+
+	// Each tier's edge in rubles, a cent either side, and amounts between.
+	for _, usd := range []string{"1", "6.09", "100", "121.95", "121.96", "300", "609.75", "609.76", "1000", "1219.51", "1219.52", "5000.37"} {
+		dollars := decimal.RequireFromString(usd)
+		price, err := chainDepositPrice(tiers, dollars)
+		require.NoError(t, err, usd)
+		quota, bonus := iskraChainDepositCredit(dollars)
+		assert.EqualValues(t, quota, price.Quota, "quota of %s USD", usd)
+		assert.EqualValues(t, bonus, price.BonusQuota, "bonus of %s USD", usd)
+	}
+}
+
+func TestChainDepositCoreCodeKeepsTheSiteTiersInAnyDisplay(t *testing.T) {
+	_, _, db := setupChainDeposit(t)
+	setting.ChainDepositBonusRate = 0.01
+	user := chainDepositTestUser(t, db, "corecode_price", common.RoleCommonUser)
+	general := operation_setting.GetGeneralSetting()
+	previousType, previousRate := general.QuotaDisplayType, general.CustomCurrencyExchangeRate
+	t.Cleanup(func() { general.QuotaDisplayType, general.CustomCurrencyExchangeRate = previousType, previousRate })
+
+	// With no ChainDepositBonusTiers, every display type reads the site's
+	// tiers in the amount a customer types: 20% from 10 units, plus 1%.
+	for _, display := range []string{operation_setting.QuotaDisplayTypeCNY, operation_setting.QuotaDisplayTypeUSD, operation_setting.QuotaDisplayTypeCustom} {
+		general.QuotaDisplayType, general.CustomCurrencyExchangeRate = display, 0.1
+		tiers, err := chainDepositTiersFor(user.Id)
+		require.NoError(t, err)
+		assert.False(t, tiers.inDisplayCurrency, display)
+		assert.Equal(t, map[int]float64{10: 0.2}, tiers.tiers, display)
+		for _, c := range []struct {
+			usd          string
+			quota, bonus int
+		}{{"5", 2500000, 25000}, {"9.99", 4995000, 49950}, {"10", 5000000, 1050000}, {"17.5", 8750000, 1837500}} {
+			price, err := chainDepositPrice(tiers, decimal.RequireFromString(c.usd))
+			require.NoError(t, err)
+			assert.Equal(t, c.quota, price.Quota, "%s %s USD", display, c.usd)
+			assert.EqualValues(t, c.bonus, price.BonusQuota, "%s %s USD", display, c.usd)
+		}
+	}
+}
+
+func TestChainDepositIskraCreditsTronInRubleTiers(t *testing.T) {
+	stub, feishu, db := setupChainDeposit(t)
+	useIskraWallet(t)
+	user := chainDepositTestUser(t, db, "iskra_tron", common.RoleCommonUser)
+
+	// 121.95 USDT is 9,999.90 rubles: under the first tier, no bonus.
+	stub.setItems(chainTotal(1, user.Id, "tron", "USDT", 6, "121950000"))
+	require.NoError(t, RunChainDepositPass(context.Background()))
+	assert.Equal(t, 60975000, chainDepositQuota(t, db, user.Id))
+
+	// 121.96 more is 10,000.72 rubles: 2% of its quota on top, read on this
+	// credit alone.
+	stub.setItems(chainTotal(2, user.Id, "tron", "USDT", 6, "243910000"))
+	require.NoError(t, RunChainDepositPass(context.Background()))
+	assert.Equal(t, 60975000+60980000+1219600, chainDepositQuota(t, db, user.Id))
+
+	// 1,220 more is 100,040 rubles: the 5% tier.
+	stub.setItems(chainTotal(3, user.Id, "tron", "USDT", 6, "1463910000"))
+	require.NoError(t, RunChainDepositPass(context.Background()))
+	assert.Equal(t, 60975000+60980000+1219600+610000000+30500000, chainDepositQuota(t, db, user.Id))
+
+	parts := chainDepositLogParts(t, db, user.Id)
+	require.Len(t, parts, 3)
+	assert.Equal(t, "121.96 USDT (TRON)", parts[1].Params["amount"])
+	assert.Equal(t, 3, feishu.count("链上充值到账"))
+
+	// TRON takes USDT at 6 decimals only.
+	_, err := chainDepositTotalToModel(chainDepositItemFor(user.Id, "tron", "USDT", 18, "1"))
+	assert.ErrorIs(t, err, model.ErrChainDepositInvalidTotal)
+	_, err = chainDepositTotalToModel(chainDepositItemFor(user.Id, "tron", "USDC", 6, "1"))
+	assert.ErrorIs(t, err, model.ErrChainDepositInvalidTotal)
+}
+
+func TestChainDepositIskraQuoteNamesTheRubleTier(t *testing.T) {
+	_, _, db := setupChainDeposit(t)
+	useIskraWallet(t)
+	user := chainDepositTestUser(t, db, "iskra_quote", common.RoleCommonUser)
+	tiers, err := chainDepositTiersFor(user.Id)
+	require.NoError(t, err)
+
+	// 200 units is 200 USD, 16,400 rubles: the 2% tier from 10,000 rubles,
+	// which 121.96 USD is the least transfer to reach.
+	quote, err := chainDepositQuote(tiers, 200)
+	require.NoError(t, err)
+	assert.Equal(t, "200.00", quote.USD)
+	assert.Equal(t, 0.02, quote.BonusRate)
+	assert.Equal(t, "121.96", quote.BonusUSD)
+	assert.Zero(t, quote.LowerRate)
+
+	// A contract rate still beats a lower tier.
+	_, err = model.SetContractBonusRate(user.Id, 0.04, 1)
+	require.NoError(t, err)
+	tiers, err = chainDepositTiersFor(user.Id)
+	require.NoError(t, err)
+	price, err := chainDepositPrice(tiers, decimal.RequireFromString("10"))
+	require.NoError(t, err)
+	assert.EqualValues(t, 200000, price.BonusQuota, "4% of 5,000,000")
+	price, err = chainDepositPrice(tiers, decimal.RequireFromString("1219.52"))
+	require.NoError(t, err)
+	assert.EqualValues(t, 30488000, price.BonusQuota, "the 5% tier is higher")
+}
+
+func TestChainDepositShowsTronAndIskraWalletOptions(t *testing.T) {
+	stub, _, db := setupChainDeposit(t)
+	admin := chainDepositTestUser(t, db, "chain_tron_admin", common.RoleAdminUser)
+
+	// CoreCode's service lists no TRON: the answer has no network address,
+	// and the wallet carries no presets or tiers of its own.
+	body := callChainDeposit(RequestChainDepositAddress, admin, "/api/user/chain-deposit/address")
+	require.Equal(t, true, body["success"], "%v", body)
+	networks := body["data"].(map[string]any)["networks"].([]any)
+	require.Len(t, networks, 1)
+	assert.NotContains(t, networks[0].(map[string]any), "address")
+	info := callChainDeposit(GetTopUpInfo, admin, "/api/user/topup/info")
+	require.Equal(t, true, info["success"], "%v", info)
+	assert.Nil(t, info["data"].(map[string]any)["chain_deposit_amount_options"])
+	assert.Nil(t, info["data"].(map[string]any)["chain_deposit_bonus_tiers"])
+
+	stub.mu.Lock()
+	stub.tron = true
+	stub.mu.Unlock()
+	useIskraWallet(t)
+	body = callChainDeposit(RequestChainDepositAddress, admin, "/api/user/chain-deposit/address")
+	networks = body["data"].(map[string]any)["networks"].([]any)
+	require.Len(t, networks, 2)
+	assert.Equal(t, "TWer2Ygk5TEheHp3TPuYeqxmB6SsGZmaL6", networks[1].(map[string]any)["address"], "TRON carries its own address")
+	info = callChainDeposit(GetTopUpInfo, admin, "/api/user/topup/info")
+	data := info["data"].(map[string]any)
+	assert.Equal(t, []any{500.0, 1000.0, 3000.0, 10000.0, 50000.0, 100000.0}, data["chain_deposit_amount_options"])
+	assert.Equal(t, map[string]any{"10000": 0.02, "50000": 0.03, "100000": 0.05}, data["chain_deposit_bonus_tiers"])
+}
+
+func TestChainDepositNoticesGoToRootWithoutAFeishuWebhook(t *testing.T) {
+	_, feishu, _ := setupChainDeposit(t)
+	var rootNotices []string
+	previous := sendChainDepositRootNotice
+	sendChainDepositRootNotice = func(text string) { rootNotices = append(rootNotices, text) }
+	t.Cleanup(func() { sendChainDepositRootNotice = previous })
+
+	// With the webhook, Feishu alone hears of it.
+	sendChainDepositFeishu("⚠️ 链上充值告警: one")
+	assert.Equal(t, []string{"⚠️ 链上充值告警: one"}, feishu.all())
+	assert.Empty(t, rootNotices)
+
+	setting.NowPaymentsFeishuWebhook = ""
+	sendChainDepositFeishu("⚠️ 链上充值告警: two")
+	assert.Equal(t, []string{"⚠️ 链上充值告警: one"}, feishu.all())
+	assert.Equal(t, []string{"⚠️ 链上充值告警: two"}, rootNotices)
+}
+
+func TestChainDepositWalletOptionsRefuseWhatCannotPrice(t *testing.T) {
+	tiers, err := setting.ParseChainDepositBonusTiers(`{"10000":0.02,"100000":0.05}`)
+	require.NoError(t, err)
+	assert.Equal(t, map[int]float64{10000: 0.02, 100000: 0.05}, tiers)
+	empty, err := setting.ParseChainDepositBonusTiers(`{}`)
+	require.NoError(t, err)
+	assert.Empty(t, empty)
+	for _, bad := range []string{``, `null`, `[]`, `{"0":0.1}`, `{"1.5":0.1}`, `{"100":0}`, `{"100":1.5}`, `{"abc":0.1}`} {
+		_, err := setting.ParseChainDepositBonusTiers(bad)
+		assert.Error(t, err, bad)
+	}
+	options, err := setting.ParseChainDepositAmountOptions(`[500,1000]`)
+	require.NoError(t, err)
+	assert.Equal(t, []int{500, 1000}, options)
+	for _, bad := range []string{``, `{}`, `[0]`, `[-5]`, `[1.5]`} {
+		_, err := setting.ParseChainDepositAmountOptions(bad)
+		assert.Error(t, err, bad)
+	}
 }

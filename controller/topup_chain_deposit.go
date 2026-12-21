@@ -19,6 +19,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 
@@ -51,13 +52,15 @@ const (
 // one dollar, with the decimals their contracts use. A total for any other
 // network, token or decimals is refused rather than priced: a service that
 // misreads a token, or runs on a testnet, cannot mint balance. USDC.e is
-// credited but never listed.
+// credited but never listed. TRON's USDT is Tether's TRC-20 USDT, which only
+// a deposit service that lists the tron network reports.
 var chainDepositDecimals = map[string]int{
 	"bsc/USDT":        18,
 	"bsc/USDC":        18,
 	"arbitrum/USDT0":  6,
 	"arbitrum/USDC":   6,
 	"arbitrum/USDC.e": 6,
+	"tron/USDT":       6,
 }
 
 // chainDepositKnownToken reports whether the app credits this network's token
@@ -150,9 +153,12 @@ type chainDepositToken struct {
 }
 
 type chainDepositNetwork struct {
-	Network string              `json:"network"`
-	Name    string              `json:"name"`
-	ChainID int64               `json:"chain_id"`
+	Network string `json:"network"`
+	Name    string `json:"name"`
+	ChainID int64  `json:"chain_id"`
+	// Address is set on a network whose address is not the user's EVM
+	// address: TRON.
+	Address string              `json:"address,omitempty"`
 	Tokens  []chainDepositToken `json:"tokens"`
 }
 
@@ -292,12 +298,40 @@ func chainDepositBonusRate(tierRate float64) decimal.Decimal {
 	return decimal.NewFromFloat(tierRate).Add(decimal.NewFromFloat(setting.ChainDepositBonusRate))
 }
 
+// chainDepositTiers are the bonus tiers a depositor's credits are read in.
+type chainDepositTiers struct {
+	tiers map[int]float64
+	// inDisplayCurrency is set when the tiers are ChainDepositBonusTiers,
+	// whose minimums are amounts of the display currency read off the dollars
+	// received. Otherwise they are the site's top-up tiers, read in the
+	// amount a customer types.
+	inDisplayCurrency bool
+}
+
+// chainDepositTiersFor returns the tiers a user's credits are read in, raised
+// to the user's contract rate where it is higher: ChainDepositBonusTiers when
+// any are set, the site's top-up tiers otherwise.
+func chainDepositTiersFor(userId int) (chainDepositTiers, error) {
+	if len(setting.ChainDepositBonusTiers) == 0 {
+		tiers, err := model.TopUpBonusTiersFor(userId)
+		return chainDepositTiers{tiers: tiers}, err
+	}
+	rate, err := model.GetContractBonusRate(userId)
+	if err != nil {
+		return chainDepositTiers{}, err
+	}
+	return chainDepositTiers{
+		tiers:             operation_setting.BonusTiersWithContractIn(setting.ChainDepositBonusTiers, rate),
+		inDisplayCurrency: true,
+	}, nil
+}
+
 // chainDepositPrice prices a credited difference like a NOWPayments order:
 // dollars become CNY money at USDExchangeRate, money becomes top-up units
 // through the epay price, and the bonus is the rate of that amount's tier in
-// tiers (the depositor's, model.TopUpBonusTiersFor) plus the on-chain bonus.
+// tiers (the depositor's, chainDepositTiersFor) plus the on-chain bonus.
 // It keeps the fraction of a unit, so a difference of 1.5 dollars credits 1.5.
-func chainDepositPrice(tiers map[int]float64, dollars decimal.Decimal) (model.ChainDepositPrice, error) {
+func chainDepositPrice(tiers chainDepositTiers, dollars decimal.Decimal) (model.ChainDepositPrice, error) {
 	exchangeRate := operation_setting.USDExchangeRate
 	price := operation_setting.Price
 	if exchangeRate <= 0 || price <= 0 || common.QuotaPerUnit <= 0 {
@@ -310,9 +344,12 @@ func chainDepositPrice(tiers map[int]float64, dollars decimal.Decimal) (model.Ch
 	if err != nil || quota <= 0 {
 		return model.ChainDepositPrice{}, model.ErrInvalidTopUpQuota
 	}
-	tierAmount := chainDepositTierAmount(units)
+	tierAmount := chainDepositTierAmount(units).Floor().IntPart()
+	if tiers.inDisplayCurrency {
+		tierAmount = chainDepositDisplayAmount(dollars)
+	}
 	bonus := 0
-	_, tierRate := operation_setting.BonusTierIn(tiers, tierAmount.Floor().IntPart())
+	_, tierRate := operation_setting.BonusTierIn(tiers.tiers, tierAmount)
 	if rate := chainDepositBonusRate(tierRate); rate.IsPositive() {
 		bonus, err = common.WalletQuotaFromDecimalStrict(decimal.NewFromInt(int64(quota)).Mul(rate).Floor())
 		if err != nil {
@@ -325,6 +362,42 @@ func chainDepositPrice(tiers map[int]float64, dollars decimal.Decimal) (model.Ch
 		Quota:      quota,
 		BonusQuota: int64(bonus),
 	}, nil
+}
+
+// chainDepositDisplayRate is the display currency per dollar: the custom or
+// CNY rate while the console shows a currency, 1 otherwise.
+func chainDepositDisplayRate() decimal.Decimal {
+	rate := 1.0
+	if operation_setting.IsCurrencyDisplay() {
+		rate = operation_setting.GetUsdToCurrencyRate(operation_setting.USDExchangeRate)
+	}
+	return decimal.NewFromFloat(rate)
+}
+
+// chainDepositDisplayAmount is dollars received in the display currency,
+// which ChainDepositBonusTiers are set in. It is rounded down, so a credit
+// reaches a tier only once it is worth it.
+func chainDepositDisplayAmount(dollars decimal.Decimal) int64 {
+	return dollars.Mul(chainDepositDisplayRate()).Floor().IntPart()
+}
+
+// chainDepositDollarsForDisplay is the least whole-cent dollar amount
+// chainDepositDisplayAmount reads as at least amount.
+func chainDepositDollarsForDisplay(amount int64) (decimal.Decimal, error) {
+	rate := chainDepositDisplayRate()
+	if !rate.IsPositive() {
+		return decimal.Zero, errors.New("the display exchange rate must be positive")
+	}
+	cent := decimal.New(1, -2)
+	dollars := decimal.NewFromInt(amount).Div(rate).Div(cent).Ceil().Mul(cent)
+	// Division rounds; step up a cent at a time until the amount reads it.
+	for range 3 {
+		if chainDepositDisplayAmount(dollars) >= amount {
+			return dollars, nil
+		}
+		dollars = dollars.Add(cent)
+	}
+	return decimal.Zero, fmt.Errorf("no cent amount reaches %d", amount)
 }
 
 // chainDepositTierAmount is a credit of units in the amount a customer types,
@@ -391,13 +464,17 @@ type ChainDepositQuote struct {
 	LowerRate float64 `json:"lower_rate"`
 }
 
-func chainDepositQuote(tiers map[int]float64, amount int64) (*ChainDepositQuote, error) {
+func chainDepositQuote(tiers chainDepositTiers, amount int64) (*ChainDepositQuote, error) {
 	dollars, err := chainDepositDollarsFor(amount)
 	if err != nil {
 		return nil, err
 	}
 	money := chainDepositUnitsFor(amount).Mul(decimal.NewFromFloat(operation_setting.Price)).Round(2)
-	tierMin, rate := operation_setting.BonusTierIn(tiers, amount)
+	tierAmount := amount
+	if tiers.inDisplayCurrency {
+		tierAmount = chainDepositDisplayAmount(dollars)
+	}
+	tierMin, rate := operation_setting.BonusTierIn(tiers.tiers, tierAmount)
 	quote := &ChainDepositQuote{
 		Amount:    amount,
 		Money:     money.InexactFloat64(),
@@ -408,12 +485,16 @@ func chainDepositQuote(tiers map[int]float64, amount int64) (*ChainDepositQuote,
 	// A contract rate's tier starts at 1: any transfer keeps it, so there is
 	// no least transfer to name.
 	if rate > 0 && tierMin > 1 {
-		tierDollars, err := chainDepositDollarsFor(tierMin)
+		dollarsFor := chainDepositDollarsFor
+		if tiers.inDisplayCurrency {
+			dollarsFor = chainDepositDollarsForDisplay
+		}
+		tierDollars, err := dollarsFor(tierMin)
 		if err != nil {
 			return nil, err
 		}
 		quote.BonusUSD = tierDollars.StringFixed(2)
-		_, lowerRate := operation_setting.BonusTierIn(tiers, tierMin-1)
+		_, lowerRate := operation_setting.BonusTierIn(tiers.tiers, tierMin-1)
 		quote.LowerRate = chainDepositBonusRate(lowerRate).InexactFloat64()
 	}
 	return quote, nil
@@ -434,7 +515,7 @@ func RequestChainDepositQuote(c *gin.Context) {
 		paymentError(c, common.NewMessage("Invalid parameters"))
 		return
 	}
-	tiers, err := model.TopUpBonusTiersFor(c.GetInt("id"))
+	tiers, err := chainDepositTiersFor(c.GetInt("id"))
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("chain deposit quote failed to read the contract bonus user_id=%d error=%q", c.GetInt("id"), err.Error()))
 		paymentError(c, common.NewMessage("Invalid parameters"))
@@ -459,15 +540,25 @@ func chainDepositTotalToModel(item *chainDepositTotalItem) (model.ChainDepositTo
 }
 
 // sendChainDepositFeishu posts to the operators' Feishu group, the NOWPayments
-// webhook. It sends in the caller's goroutine, which is a background pass.
+// webhook. A deployment without that webhook sends the notice to the root
+// user's notification channel instead. It sends in the caller's goroutine,
+// which is a background pass.
 func sendChainDepositFeishu(text string) {
 	webhook := strings.TrimSpace(setting.NowPaymentsFeishuWebhook)
 	if webhook == "" {
+		sendChainDepositRootNotice(text)
 		return
 	}
 	if err := sendNowPaymentsFeishu(webhook, setting.NowPaymentsFeishuSecret, text); err != nil {
 		common.SysError(common.LogText("chain deposit Feishu notice not sent error=%q", err.Error()))
 	}
+}
+
+// sendChainDepositRootNotice sends a notice's first line as the subject and
+// the whole notice as the content. Tests replace it.
+var sendChainDepositRootNotice = func(text string) {
+	subject, _, _ := strings.Cut(text, "\n")
+	service.NotifyChainDepositWatchers(subject, text)
 }
 
 // chainDepositCreditedText describes a credit for the Feishu group.
@@ -501,7 +592,7 @@ func applyChainDepositTotal(item *chainDepositTotalItem) (alert string, err erro
 	}
 	// The depositor's contract rate is read before the credit; one set while
 	// a deposit is credited applies from the next one.
-	tiers, err := model.TopUpBonusTiersFor(total.UserId)
+	tiers, err := chainDepositTiersFor(total.UserId)
 	if err != nil {
 		return "", err
 	}

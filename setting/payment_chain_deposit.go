@@ -5,6 +5,8 @@ import (
 	"math"
 	"strconv"
 	"strings"
+
+	"github.com/QuantumNous/new-api/common"
 )
 
 // CoreCode addition: top-ups through a per-user on-chain deposit address.
@@ -39,3 +41,54 @@ var ChainDepositApiUrl = ""
 // ChainDepositHmacSecret signs every request to the deposit service and
 // verifies every response. It is never returned to the console.
 var ChainDepositHmacSecret = ""
+
+// ChainDepositAmountOptions are preset amounts, in the display currency, for a
+// wallet whose only way to add funds is the on-chain deposit: the add-funds
+// form then takes an amount in that currency and tells the customer how many
+// coins to send. The deposit itself takes any amount. Empty, the default,
+// leaves the wallet's form as it is.
+var ChainDepositAmountOptions []int
+
+// ChainDepositBonusTiers, when any are set, replace the site's top-up tiers
+// for on-chain deposits: a credit worth at least a key, in the display
+// currency, earns that key's fraction of its quota on top, plus
+// ChainDepositBonusRate. The highest key at or below the credit applies, and
+// each credit is read on its own. Empty, the default, keeps the site's tiers.
+var ChainDepositBonusTiers map[int]float64
+
+// ParseChainDepositAmountOptions reads a ChainDepositAmountOptions value: a
+// JSON array of positive whole amounts. No presets is "[]".
+func ParseChainDepositAmountOptions(value string) ([]int, error) {
+	var options []int
+	if err := common.UnmarshalJsonStr(value, &options); err != nil {
+		return nil, fmt.Errorf("Deposit amount options must be a JSON array of whole amounts")
+	}
+	for _, amount := range options {
+		if amount <= 0 {
+			return nil, fmt.Errorf("Deposit amount %d must be positive", amount)
+		}
+	}
+	return options, nil
+}
+
+// ParseChainDepositBonusTiers reads a ChainDepositBonusTiers value: a JSON
+// object of positive whole amounts to a fraction above 0 and at most 1. No
+// tiers is "{}".
+func ParseChainDepositBonusTiers(value string) (map[int]float64, error) {
+	var raw map[string]float64
+	if err := common.UnmarshalJsonStr(value, &raw); err != nil || raw == nil {
+		return nil, fmt.Errorf("Deposit bonus tiers must be a JSON object of amount to fraction")
+	}
+	tiers := make(map[int]float64, len(raw))
+	for key, rate := range raw {
+		amount, err := strconv.Atoi(key)
+		if err != nil || amount <= 0 {
+			return nil, fmt.Errorf("Deposit bonus amount %q must be a positive whole number", key)
+		}
+		if math.IsNaN(rate) || rate <= 0 || rate > 1 {
+			return nil, fmt.Errorf("Deposit bonus for %s must be above 0 and at most 1", key)
+		}
+		tiers[amount] = rate
+	}
+	return tiers, nil
+}

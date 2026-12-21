@@ -99,7 +99,12 @@ func BonusTierIn(tiers map[int]float64, amount int64) (minAmount int64, rate flo
 // out, so each tier's minimum is where its rate begins. A contract rate of 0
 // returns the site's tiers.
 func BonusTiersWithContract(contract float64) map[int]float64 {
-	site := paymentSetting.AmountBonus
+	return BonusTiersWithContractIn(paymentSetting.AmountBonus, contract)
+}
+
+// BonusTiersWithContractIn is BonusTiersWithContract over the given tiers
+// instead of the site's top-up tiers, such as the on-chain deposit's own.
+func BonusTiersWithContractIn(site map[int]float64, contract float64) map[int]float64 {
 	if contract <= 0 {
 		return site
 	}
