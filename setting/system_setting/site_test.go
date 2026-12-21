@@ -31,7 +31,7 @@ func TestRenderSiteBrandLeavesThePageUnchangedWithoutSiteOptions(t *testing.T) {
 		"SiteDescription":       "ignored without a theme",
 		"CanvasStudioUrl":       "https://canvas.example.com",
 		"PriceBoardCurrencies":  "RUB,USD",
-		"ConsoleHiddenSurfaces": "enterprise",
+		"ConsoleHiddenSurfaces": "corecode_docs",
 	})
 
 	assert.Equal(t, string(page), string(RenderSiteBrand(page, "CoreCode")))
@@ -56,6 +56,17 @@ func TestRenderSiteBrandWritesTheIskraBrand(t *testing.T) {
 	assert.Contains(t, out, `<meta name="theme-color" content="#07060a" />`)
 	assert.NotContains(t, out, "<title>CoreCode</title>")
 	assert.Equal(t, 1, strings.Count(out, "<html"))
+}
+
+// The console's theme boot script mentions "<html>" in a comment; only the
+// page's own tag is marked.
+func TestRenderSiteBrandMarksOnlyThePageTag(t *testing.T) {
+	page := []byte("<html lang=\"zh-CN\">\n<script>\n// A site theme the server writes on <html> (data-site-theme) is\n</script>")
+	setSiteOptions(t, map[string]string{"SiteTheme": "iskra"})
+
+	assert.Equal(t,
+		"<html lang=\"zh-CN\" data-site-theme=\"iskra\">\n<script>\n// A site theme the server writes on <html> (data-site-theme) is\n</script>",
+		string(RenderSiteBrand(page, "Iskra")))
 }
 
 // A language or cookie alone marks the <html> tag and leaves CoreCode's
@@ -93,8 +104,9 @@ func TestValidateSiteOption(t *testing.T) {
 		{"PriceBoardCurrencies", "RUB, usd", true},
 		{"PriceBoardCurrencies", ",", false},
 		{"PriceBoardCurrencies", "RUBLE", false},
-		{"ConsoleHiddenSurfaces", "claude_code_banner, enterprise", true},
-		{"ConsoleHiddenSurfaces", "Enterprise", false},
+		{"PriceBoardCurrencies", "RUB,EUR", false},
+		{"ConsoleHiddenSurfaces", "claude_code_banner, model_trace_banner,corecode_docs", true},
+		{"ConsoleHiddenSurfaces", "claude_code_banner,enterprise", false},
 		{"SystemName", "anything", true},
 	}
 	for _, tc := range cases {
@@ -112,7 +124,7 @@ func TestSiteListsAreTrimmedAndEmptyWhenUnset(t *testing.T) {
 	assert.Equal(t, []string{}, PriceBoardCurrencyList())
 	assert.Equal(t, []string{}, ConsoleHiddenSurfaceList())
 
-	setSiteOptions(t, map[string]string{"PriceBoardCurrencies": " rub ,USD,", "ConsoleHiddenSurfaces": " enterprise ,, claude_code_banner"})
+	setSiteOptions(t, map[string]string{"PriceBoardCurrencies": " rub ,USD,", "ConsoleHiddenSurfaces": " corecode_docs ,, claude_code_banner"})
 	assert.Equal(t, []string{"RUB", "USD"}, PriceBoardCurrencyList())
-	assert.Equal(t, []string{"enterprise", "claude_code_banner"}, ConsoleHiddenSurfaceList())
+	assert.Equal(t, []string{"corecode_docs", "claude_code_banner"}, ConsoleHiddenSurfaceList())
 }

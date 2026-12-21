@@ -5,6 +5,7 @@ import (
 	"html"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -21,8 +22,9 @@ import (
 var (
 	// SiteTheme is "" (CoreCode) or "iskra".
 	SiteTheme = ""
-	// SiteDefaultLanguage is the console language a visitor with no pick of
-	// their own sees, such as "ru"; "" keeps the browser's language.
+	// SiteDefaultLanguage, such as "ru", is the console language used when
+	// the site's language cookie, the visitor's stored pick and the browser's
+	// languages name none the console offers; "" leaves upstream's fallback.
 	SiteDefaultLanguage = ""
 	// SiteLanguageCookie names the cookie the marketing site writes with the
 	// visitor's language, read ahead of the console's own pick; "" reads none.
@@ -90,11 +92,15 @@ var siteLanguageHTMLCodes = map[string]string{
 	"vi":   "vi",
 }
 
-var (
-	siteCookieNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	siteCurrencyPattern   = regexp.MustCompile(`^[A-Z]{3}$`)
-	siteSurfacePattern    = regexp.MustCompile(`^[a-z0-9_-]{1,64}$`)
-)
+var siteCookieNamePattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+
+// sitePriceBoardCurrencies are the currencies the price board can show; it
+// drops any other code, and a list without RUB prices in yuan.
+var sitePriceBoardCurrencies = []string{"USD", "CNY", "HKD", "RUB"}
+
+// siteConsoleSurfaces are the ids the console's ConsoleSurface type defines
+// (web/src/lib/site.ts); an id it does not define would hide nothing.
+var siteConsoleSurfaces = []string{"claude_code_banner", "model_trace_banner", "corecode_docs"}
 
 // SetSiteOption stores one site option and reports whether key is one.
 func SetSiteOption(key string, value string) bool {
@@ -155,14 +161,14 @@ func ValidateSiteOption(key string, value string) error {
 			return fmt.Errorf("PriceBoardCurrencies must list currency codes such as RUB,USD")
 		}
 		for _, code := range codes {
-			if !siteCurrencyPattern.MatchString(strings.ToUpper(code)) {
-				return fmt.Errorf("PriceBoardCurrencies must list three-letter currency codes such as RUB,USD")
+			if !slices.Contains(sitePriceBoardCurrencies, strings.ToUpper(code)) {
+				return fmt.Errorf("PriceBoardCurrencies: %q is not one of %s", code, strings.Join(sitePriceBoardCurrencies, ", "))
 			}
 		}
 	case "ConsoleHiddenSurfaces":
 		for _, id := range splitSiteList(value) {
-			if !siteSurfacePattern.MatchString(id) {
-				return fmt.Errorf("ConsoleHiddenSurfaces must list ids of lowercase letters, digits, _ and -")
+			if !slices.Contains(siteConsoleSurfaces, id) {
+				return fmt.Errorf("ConsoleHiddenSurfaces: %q is not one of %s", id, strings.Join(siteConsoleSurfaces, ", "))
 			}
 		}
 	}
@@ -215,8 +221,11 @@ func RenderSiteBrand(page []byte, systemName string) []byte {
 	if theme == "" && language == "" && cookie == "" {
 		return page
 	}
-	out := htmlTagPattern.ReplaceAllFunc(page, func(tag []byte) []byte {
-		rendered := strings.TrimSuffix(string(tag), ">")
+	// Only the first match is the page's tag: a later "<html>" is text, such
+	// as a comment in the theme boot script.
+	out := page
+	if at := htmlTagPattern.FindIndex(page); at != nil {
+		rendered := strings.TrimSuffix(string(page[at[0]:at[1]]), ">")
 		if code, ok := siteLanguageHTMLCodes[language]; ok {
 			rendered = htmlLangPattern.ReplaceAllString(rendered, "")
 			rendered += ` lang="` + code + `"`
@@ -230,8 +239,8 @@ func RenderSiteBrand(page []byte, systemName string) []byte {
 				rendered += " " + attribute.name + `="` + html.EscapeString(attribute.value) + `"`
 			}
 		}
-		return []byte(rendered + ">")
-	})
+		out = slices.Concat(page[:at[0]], []byte(rendered+">"), page[at[1]:])
+	}
 	if theme == "" {
 		return out
 	}
