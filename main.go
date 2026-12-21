@@ -308,11 +308,11 @@ func main() {
 	common.SysLog(common.LogText("server exited"))
 }
 
-// renderIndexPage writes the analytics snippets into a console index.html. The
-// router calls it for every index request, so analytics_setting changes apply
-// without a restart.
+// renderIndexPage writes the analytics snippets and the site options into a
+// console index.html. The router calls it for every index request, so
+// analytics_setting and site option changes apply without a restart.
 func renderIndexPage(page []byte) []byte {
-	return InjectGoogleAnalytics(InjectUmamiAnalytics(page))
+	return system_setting.RenderSiteBrand(InjectGoogleAnalytics(InjectUmamiAnalytics(page)), common.SystemName)
 }
 
 func InjectUmamiAnalytics(indexPage []byte) []byte {

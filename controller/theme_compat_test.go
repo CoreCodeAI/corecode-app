@@ -45,3 +45,27 @@ func TestGetStatusAdvertisesDefaultDashboard(t *testing.T) {
 	assert.True(t, payload.Success)
 	assert.Equal(t, "default", payload.Data["theme"])
 }
+
+// A console released before the site options reads none of these fields; a
+// newer one reads an empty value or list as CoreCode's own console, so an
+// unset option must arrive as "" or [] and never as null.
+func TestGetStatusSendsUnsetSiteOptionsAsEmpty(t *testing.T) {
+	previousMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() { common.OptionMap = previousMap })
+	response := httptest.NewRecorder()
+	context, _ := gin.CreateTestContext(response)
+	context.Request = httptest.NewRequest(http.MethodGet, "/api/status", nil)
+
+	GetStatus(context)
+
+	var payload struct {
+		Data map[string]any `json:"data"`
+	}
+	require.NoError(t, common.Unmarshal(response.Body.Bytes(), &payload))
+	for _, key := range []string{"site_theme", "site_default_language", "site_language_cookie", "canvas_studio_url"} {
+		assert.Equal(t, "", payload.Data[key], key)
+	}
+	assert.Equal(t, []any{}, payload.Data["price_board_currencies"])
+	assert.Equal(t, []any{}, payload.Data["console_hidden_surfaces"])
+}

@@ -1282,7 +1282,7 @@ func (a *TaskAdaptor) ConvertToOpenAIVideo(task *model.Task) ([]byte, error) {
 	}
 	if task.Status == model.TaskStatusFailure {
 		video := task.ToOpenAIVideo()
-		video.Error = &kitdto.OpenAIVideoError{Message: service.PublicTaskFailure, Code: "task_failed"}
+		video.Error = &kitdto.OpenAIVideoError{Message: service.PublicTaskFailure(), Code: "task_failed"}
 		return common.Marshal(video)
 	}
 	view, err := service.BuildTaskPluginView(task)

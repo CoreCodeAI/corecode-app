@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/bytedance/gopkg/util/gopool"
 )
 
@@ -78,7 +79,9 @@ func StartUpstreamCostTask() {
 			ticker := time.NewTicker(upstreamCostTickInterval)
 			defer ticker.Stop()
 			for {
-				syncUpstreamCosts(context.Background())
+				if operation_setting.UpstreamCostSyncEnabled {
+					syncUpstreamCosts(context.Background())
+				}
 				<-ticker.C
 			}
 		})

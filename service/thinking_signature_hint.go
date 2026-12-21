@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/i18n"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 )
 
@@ -20,7 +21,7 @@ func withThinkingSignatureHint(c *gin.Context, message string) string {
 	if !invalidThinkingSignature(message) {
 		return message
 	}
-	if strings.Contains(message, "CoreCode 提示：") || strings.Contains(message, "CoreCode notice:") {
+	if name := system_setting.SiteName(); strings.Contains(message, name+" 提示：") || strings.Contains(message, name+" notice:") {
 		return message
 	}
 	return message + " " + i18n.TBilingual(c, i18n.MsgRelayThinkingSignatureHint)

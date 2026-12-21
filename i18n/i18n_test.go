@@ -14,6 +14,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -252,4 +253,34 @@ func TestQuotaRefusalLanguagePriority(t *testing.T) {
 		c.Request = httptest.NewRequest("POST", "/v1/messages", nil)
 		assert.Equal(t, "unable to parse model", T(c, MsgDistributorInvalidParseModel))
 	})
+}
+
+// Messages to AI clients name the service and link to its site. corecode.live
+// sets no SiteTheme and keeps its exact wording; another site's messages name
+// neither CoreCode nor corecode.live in any language.
+func TestMessagesNameTheSite(t *testing.T) {
+	require.NoError(t, Init())
+	assert.Equal(t, "CoreCode is temporarily unavailable. Please try again later.", Translate(LangEn, MsgRelayUnavailable))
+	assert.Contains(t, Translate(LangZhCN, MsgQuotaUserInsufficient, map[string]any{"Remaining": "$1"}), "https://corecode.live/wallet")
+
+	previousName, previousAddress := common.SystemName, system_setting.ServerAddress
+	common.SystemName, system_setting.ServerAddress = "Искра API", "https://iskraapi.com/"
+	system_setting.SiteTheme = "iskra"
+	t.Cleanup(func() {
+		common.SystemName, system_setting.ServerAddress = previousName, previousAddress
+		system_setting.SiteTheme = ""
+	})
+	assert.Equal(t, "Искра API is temporarily unavailable. Please try again later.", Translate(LangEn, MsgRelayUnavailable))
+	assert.Contains(t, Translate(LangEn, MsgQuotaUserInsufficient, map[string]any{"Remaining": "$1"}), "Top up: https://iskraapi.com/wallet")
+	for _, lang := range SupportedLanguages() {
+		data, err := localeFS.ReadFile("locales/" + lang + ".yaml")
+		require.NoError(t, err)
+		var messages map[string]string
+		require.NoError(t, yaml.Unmarshal(data, &messages))
+		for key := range messages {
+			text := Translate(lang, key, map[string]any{})
+			assert.NotContains(t, text, "CoreCode", "%s %s", lang, key)
+			assert.NotContains(t, text, "corecode.live", "%s %s", lang, key)
+		}
+	}
 }

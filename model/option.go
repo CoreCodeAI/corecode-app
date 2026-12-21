@@ -87,6 +87,9 @@ func InitOptionMap() {
 	common.OptionMap["Footer"] = common.Footer
 	common.OptionMap["SystemName"] = common.SystemName
 	common.OptionMap["Logo"] = common.Logo
+	for _, key := range system_setting.SiteOptionKeys {
+		common.OptionMap[key] = ""
+	}
 	common.OptionMap["ServerAddress"] = ""
 	common.OptionMap["TaskPublicAddress"] = system_setting.TaskPublicAddress
 	common.OptionMap["WorkerUrl"] = system_setting.WorkerUrl
@@ -95,6 +98,7 @@ func InitOptionMap() {
 	common.OptionMap["PayAddress"] = ""
 	common.OptionMap["EngineControlURL"] = ""
 	common.OptionMap["EngineControlKey"] = ""
+	common.OptionMap["UpstreamCostSyncEnabled"] = strconv.FormatBool(operation_setting.UpstreamCostSyncEnabled)
 	common.OptionMap["Sub2APIQuotaKey"] = ""
 	common.OptionMap["CustomCallbackAddress"] = ""
 	common.OptionMap["EpayId"] = ""
@@ -319,7 +323,7 @@ func validateOptionValue(key string, value string) error {
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
 	}
-	return nil
+	return system_setting.ValidateSiteOption(key, value)
 }
 
 func UpdateOption(key string, value string) error {
@@ -431,6 +435,10 @@ func updateOptionMap(key string, value string) (err error) {
 	defer common.OptionMapRWMutex.Unlock()
 	common.OptionMap[key] = value
 
+	if system_setting.SetSiteOption(key, value) {
+		return nil
+	}
+
 	// 检查是否是模型配置 - 使用更规范的方式处理
 	if handleConfigUpdate(key, value) {
 		return nil // 已由配置系统处理
@@ -453,6 +461,8 @@ func updateOptionMap(key string, value string) (err error) {
 	if strings.HasSuffix(key, "Enabled") || key == "DefaultCollapseSidebar" || key == "DefaultUseAutoGroup" || key == "SMTPForceAuthLogin" || key == "SMTPInsecureSkipVerify" {
 		boolValue := value == "true"
 		switch key {
+		case "UpstreamCostSyncEnabled":
+			operation_setting.UpstreamCostSyncEnabled = boolValue
 		case "PasswordRegisterEnabled":
 			common.PasswordRegisterEnabled = boolValue
 		case "MagicLinkLoginEnabled":

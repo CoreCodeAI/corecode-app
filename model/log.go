@@ -10,6 +10,7 @@ import (
 	"github.com/QuantumNous/new-api/logger"
 	kitutil "github.com/QuantumNous/new-api/relaykit/relayconvert/kitutil"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"github.com/QuantumNous/new-api/types"
 
 	"github.com/gin-gonic/gin"
@@ -124,7 +125,7 @@ func (log *Log) formatForUser() {
 	log.UpstreamRequestId = ""
 	if log.Type == LogTypeError {
 		log.ChannelId = 0
-		log.Content = "CoreCode could not complete this request."
+		log.Content = system_setting.SiteName() + " could not complete this request."
 		var public struct {
 			Path   string `json:"request_path,omitempty"`
 			Status int    `json:"status_code,omitempty"`
