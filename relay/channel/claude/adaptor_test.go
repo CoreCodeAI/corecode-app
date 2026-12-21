@@ -76,7 +76,7 @@ func TestConvertClaudeRequestPreservesNativeClaudeCodeThinking(t *testing.T) {
 	assert.Empty(t, info.ConversionDiagnostics())
 }
 
-// Opus 5.5 and Sonnet 5.5 refuse thinking.type "enabled" on every upstream,
+// The 5.5 and 5.6 Opus and Sonnet refuse thinking.type "enabled" on every upstream,
 // so a native request carrying it is rendered as adaptive instead of being
 // forwarded to a certain 400. The budget picks the effort unless the request
 // already names one.
@@ -92,6 +92,8 @@ func TestConvertClaudeRequestRendersManualThinkingAsAdaptiveWhereRefused(t *test
 		{name: "opus 5.5 large budget", model: "claude-opus-5-5", budget: 32000, wantEffort: "high"},
 		{name: "client effort wins", model: "claude-opus-5-5", budget: 1024, outputConfig: `{"effort":"xhigh"}`, wantEffort: "xhigh"},
 		{name: "sonnet 5.5", model: "claude-sonnet-5-5", budget: 512, wantEffort: "low"},
+		{name: "opus 5.6", model: "claude-opus-5-6", budget: 4096, wantEffort: "medium"},
+		{name: "sonnet 5.6", model: "claude-sonnet-5-6", budget: 512, wantEffort: "low"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -137,6 +139,43 @@ func TestConvertClaudeRequestRendersManualThinkingAsAdaptiveWhereRefused(t *test
 				codes = append(codes, d.Code)
 			}
 			assert.Contains(t, codes, "claude_budget_to_adaptive")
+		})
+	}
+}
+
+// The same models refuse thinking.type "disabled"; Sonnet 5.5 has between_tools
+// in its place. A model that takes "disabled" gets it unchanged.
+func TestConvertClaudeRequestRendersDisabledThinkingWhereRefused(t *testing.T) {
+	for model, want := range map[string]string{
+		"claude-opus-5-6":   `{"thinking":{"type":"adaptive"},"output_config":{"effort":"low"}}`,
+		"claude-sonnet-5-6": `{"thinking":{"type":"adaptive"},"output_config":{"effort":"low"}}`,
+		"claude-opus-5-5":   `{"thinking":{"type":"adaptive"},"output_config":{"effort":"low"}}`,
+		"claude-sonnet-5-5": `{"thinking":{"type":"between_tools"}}`,
+		"claude-opus-5":     `{"thinking":{"type":"disabled"}}`,
+	} {
+		t.Run(model, func(t *testing.T) {
+			req := &dto.ClaudeRequest{
+				Model:    model,
+				Thinking: &dto.Thinking{Type: "disabled"},
+				Messages: []dto.ClaudeMessage{{Role: "user", Content: "hello"}},
+			}
+			info := &relaycommon.RelayInfo{
+				OriginModelName: model,
+				Request:         req,
+				ChannelMeta:     &relaycommon.ChannelMeta{UpstreamModelName: model},
+			}
+			out, err := (&Adaptor{}).ConvertClaudeRequest(nil, info, req)
+			require.NoError(t, err)
+			encoded, err := common.Marshal(out)
+			require.NoError(t, err)
+			var upstream struct {
+				Thinking     json.RawMessage `json:"thinking,omitempty"`
+				OutputConfig json.RawMessage `json:"output_config,omitempty"`
+			}
+			require.NoError(t, common.Unmarshal(encoded, &upstream))
+			got, err := common.Marshal(upstream)
+			require.NoError(t, err)
+			assert.JSONEq(t, want, string(got))
 		})
 	}
 }

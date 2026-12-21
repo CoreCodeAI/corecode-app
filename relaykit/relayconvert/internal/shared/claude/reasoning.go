@@ -38,13 +38,14 @@ func ApplyReasoning(ctx context.Context, req *dto.ClaudeRequest, info convmeta.M
 	// accounting metadata, but do not run the capability renderer or rewrite
 	// provider-native controls.
 	//
-	// The exception is manual thinking sent to a model whose API refuses it:
-	// forwarding it unchanged can only fail, so it is rendered as adaptive
-	// like a cross-protocol request. Some resellers accept the old form, so a
+	// The exception is manual or disabled thinking sent to a model whose API
+	// refuses both: forwarding it unchanged can only fail, so it is rendered in
+	// the nearest mode the model takes, like a cross-protocol request. Some resellers accept the old form, so a
 	// client that sends it works on one channel and fails on the next.
-	manualRefused := req.Thinking != nil && req.Thinking.Type == "enabled" &&
+	thinkingRefused := req.Thinking != nil &&
+		(req.Thinking.Type == "enabled" || req.Thinking.Type == "disabled") &&
 		reasoning.ClaudeRejectsManualThinking(capabilityModel)
-	if !crossProtocol && source.IsEmpty() && suffix.IsEmpty() && !manualRefused {
+	if !crossProtocol && source.IsEmpty() && suffix.IsEmpty() && !thinkingRefused {
 		if info != nil {
 			effort := req.GetEfforts()
 			if effort == "" && req.Thinking != nil {
@@ -134,7 +135,7 @@ func ApplyReasoning(ctx context.Context, req *dto.ClaudeRequest, info convmeta.M
 	if rendered.Thinking != nil {
 		// block_binding is a conversation control, not a reasoning setting,
 		// so a refused manual block hands it to the adaptive one.
-		if manualRefused && rendered.Thinking.Type == "adaptive" && len(rendered.Thinking.BlockBinding) == 0 {
+		if thinkingRefused && rendered.Thinking.Type == "adaptive" && len(rendered.Thinking.BlockBinding) == 0 {
 			rendered.Thinking.BlockBinding = req.Thinking.BlockBinding
 		}
 		req.Thinking = rendered.Thinking
