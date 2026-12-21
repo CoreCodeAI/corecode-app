@@ -107,12 +107,15 @@ type VendorRevenue struct {
 // FinanceDay is one day of revenue, revenue earned and customers'
 // list-price consumption.
 type FinanceDay struct {
-	LiabilityUSD      *float64 `json:"liability_usd,omitempty"`
-	Day               int64    `json:"day"`
-	Topup             float64  `json:"topup"`
-	Subscription      float64  `json:"subscription"`
-	ConsumptionUSD    float64  `json:"consumption_usd"`
-	RecognizedRevenue float64  `json:"recognized_revenue"`
+	LiabilityUSD   *float64 `json:"liability_usd,omitempty"`
+	Day            int64    `json:"day"`
+	Topup          float64  `json:"topup"`
+	Subscription   float64  `json:"subscription"`
+	ConsumptionUSD float64  `json:"consumption_usd"`
+	// WalletConsumptionUSD is the part of ConsumptionUSD customers' wallets
+	// paid: what drew down LiabilityUSD, which plans do not.
+	WalletConsumptionUSD float64 `json:"wallet_consumption_usd"`
+	RecognizedRevenue    float64 `json:"recognized_revenue"`
 	// ClaudeUSD is what new-api charged for Claude models, staff included:
 	// corecode-engine's official-price cost it is compared with covers
 	// staff's requests too.
@@ -449,6 +452,7 @@ func financeInsightsAt(r InsightsRange, now int64) (*FinanceInsights, error) {
 			gift += float64(user.GiftQuota) + float64(user.WalletQuota)*(1-price.paidShare)
 			if day != nil {
 				day.ConsumptionUSD += float64(user.Quota) / common.QuotaPerUnit
+				day.WalletConsumptionUSD += float64(user.WalletQuota) / common.QuotaPerUnit
 				day.RecognizedRevenue += earned
 			}
 			if slot != nil {
@@ -561,6 +565,7 @@ func financeInsightsAt(r InsightsRange, now int64) (*FinanceInsights, error) {
 	for _, day := range days {
 		day.Topup, day.Subscription, day.ConsumptionUSD = roundTo(day.Topup, 2), roundTo(day.Subscription, 2), roundTo(max(day.ConsumptionUSD, 0), 4)
 		day.RecognizedRevenue = roundTo(max(day.RecognizedRevenue, 0), 2)
+		day.WalletConsumptionUSD = roundTo(max(day.WalletConsumptionUSD, 0), 4)
 		day.ClaudeUSD = roundTo(day.ClaudeUSD, 4)
 		day.RootConsumptionUSD = roundTo(max(day.RootConsumptionUSD, 0), 4)
 		for vendor, usd := range day.VendorUSD {
