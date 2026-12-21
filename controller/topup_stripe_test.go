@@ -50,6 +50,7 @@ func TestStripeCheckoutChargesThePriceInHKD(t *testing.T) {
 	assert.Equal(t, "CoreCode 余额充值 ¥100.00", *item.PriceData.ProductData.Name)
 	assert.Equal(t, "折合 HK$116.89，按当日汇率", *item.PriceData.ProductData.Description)
 	assert.Equal(t, int64(1), *item.Quantity)
+	assert.Equal(t, map[string]string{"trade_no": "ref_1"}, params.Metadata, "the webhook credits only an order bound here")
 	assert.False(t, *params.AdaptivePricing.Enabled, "HKD only: no local currency at Stripe's rate")
 
 	first := stripeCheckoutParams("ref_1", "", "a@example.com", 100, 11689, "CoreCode 余额充值", nil, "", "")
@@ -279,8 +280,8 @@ func TestStripeWebhookCreditsAmountAndBonusOnce(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	subtotal, total := 11748, 11748
 	deliver := func(eventType string, tradeNo string, status string, paymentStatus string, signWith string) int {
-		payload := fmt.Sprintf(`{"id":"evt_1","object":"event","api_version":"2026-10-28","type":%q,"data":{"object":{"object":"checkout.session","mode":"payment","client_reference_id":%q,"customer":"cus_1","status":%q,"payment_status":%q,"amount_subtotal":%d,"amount_total":%d,"currency":"hkd"}}}`,
-			eventType, tradeNo, status, paymentStatus, subtotal, total)
+		payload := fmt.Sprintf(`{"id":"evt_1","object":"event","api_version":"2026-10-28","type":%q,"data":{"object":{"object":"checkout.session","mode":"payment","client_reference_id":%q,"metadata":{"trade_no":%q},"customer":"cus_1","status":%q,"payment_status":%q,"amount_subtotal":%d,"amount_total":%d,"currency":"hkd"}}}`,
+			eventType, tradeNo, tradeNo, status, paymentStatus, subtotal, total)
 		signed := webhook.GenerateTestSignedPayload(&webhook.UnsignedPayload{Payload: []byte(payload), Secret: signWith, Timestamp: time.Now()})
 		recorder := httptest.NewRecorder()
 		ctx, _ := gin.CreateTestContext(recorder)
@@ -334,6 +335,31 @@ func TestStripeWebhookCreditsAmountAndBonusOnce(t *testing.T) {
 	assert.Equal(t, http.StatusOK, deliver("checkout.session.completed", "ref_untracked", "complete", "paid", secret))
 	_, _, status = state("ref_untracked")
 	assert.Equal(t, common.TopUpStatusSuccess, status)
+}
+
+// A payer sets client_reference_id on a Payment Link or pricing table, so a
+// signed event naming an order is not enough to settle, fail or expire it.
+func TestStripeEventTradeNoNeedsASessionThisServerOpened(t *testing.T) {
+	before, after := int64(stripeUnboundSessionsUntil-1), int64(stripeUnboundSessionsUntil)
+	for name, tc := range map[string]struct {
+		object string
+		want   string
+	}{
+		"bound":                 {fmt.Sprintf(`{"client_reference_id":"ref_1","metadata":{"trade_no":"ref_1"},"created":%d}`, after), "ref_1"},
+		"reference replaced":    {fmt.Sprintf(`{"client_reference_id":"ref_2","metadata":{"trade_no":"ref_1"},"created":%d}`, before), ""},
+		"unbound":               {fmt.Sprintf(`{"client_reference_id":"ref_1","metadata":{},"created":%d}`, after), ""},
+		"no metadata at all":    {fmt.Sprintf(`{"client_reference_id":"ref_1","created":%d}`, after), ""},
+		"no creation time":      {`{"client_reference_id":"ref_1"}`, ""},
+		"opened before binding": {fmt.Sprintf(`{"client_reference_id":"ref_1","metadata":{},"payment_link":null,"created":%d}`, before), "ref_1"},
+		"early payment link":    {fmt.Sprintf(`{"client_reference_id":"ref_1","metadata":{},"payment_link":"plink_1","created":%d}`, before), ""},
+		"no reference":          {fmt.Sprintf(`{"client_reference_id":null,"metadata":{},"created":%d}`, before), ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var event stripe.Event
+			require.NoError(t, common.UnmarshalJsonStr(`{"id":"evt_1","type":"checkout.session.completed","data":{"object":`+tc.object+`}}`, &event))
+			assert.Equal(t, tc.want, stripeEventTradeNo(t.Context(), event))
+		})
+	}
 }
 
 // TestTopUpReceiptReadsTheOrdersCharge drives the receipt endpoint against a

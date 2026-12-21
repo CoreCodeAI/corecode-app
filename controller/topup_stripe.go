@@ -304,9 +304,47 @@ func StripeWebhook(c *gin.Context) {
 	c.Status(http.StatusOK)
 }
 
+// stripeTradeNoKey is the Checkout Session metadata key holding the order
+// number. Only our API key can write a session's metadata.
+const stripeTradeNoKey = "trade_no"
+
+// stripeUnboundSessionsUntil ends the acceptance of sessions without the
+// metadata, for orders opened before it was written: 2026-12-24 00:00 UTC.
+const stripeUnboundSessionsUntil = 1798070400
+
+// stripeSessionTradeNo returns the order a Checkout Session pays for, or ""
+// when nothing proves this server opened the session. Stripe's signature does
+// not prove it: whoever pays through a Payment Link or a pricing table sets
+// client_reference_id in the URL, and could name a larger order than they pay.
+func stripeSessionTradeNo(reference string, metadata string, created int64, paymentLink bool) string {
+	if metadata != "" {
+		if metadata == reference {
+			return reference
+		}
+		return ""
+	}
+	if paymentLink || created <= 0 || created >= stripeUnboundSessionsUntil {
+		return ""
+	}
+	return reference
+}
+
+func stripeEventTradeNo(ctx context.Context, event stripe.Event) string {
+	object := event.Data.Object
+	metadata, _ := object["metadata"].(map[string]any)
+	bound, _ := metadata[stripeTradeNoKey].(string)
+	created, _ := object["created"].(float64)
+	reference := event.GetObjectValue("client_reference_id")
+	tradeNo := stripeSessionTradeNo(reference, bound, int64(created), object["payment_link"] != nil)
+	if tradeNo == "" && reference != "" {
+		logger.LogError(ctx, common.LogText("Stripe session was not opened by this server, order left untouched session=%s client_reference_id=%q event_type=%s", event.GetObjectValue("id"), reference, string(event.Type)))
+	}
+	return tradeNo
+}
+
 func sessionCompleted(ctx context.Context, event stripe.Event, callerIp string) {
 	customerId := event.GetObjectValue("customer")
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeEventTradeNo(ctx, event)
 	status := event.GetObjectValue("status")
 	if "complete" != status {
 		logger.LogWarn(ctx, common.LogText("Stripe checkout.completed has unexpected status, ignored trade_no=%s status=%s client_ip=%s", referenceId, status, callerIp))
@@ -326,7 +364,7 @@ func sessionCompleted(ctx context.Context, event stripe.Event, callerIp string) 
 // that confirm payment after the checkout session completes.
 func sessionAsyncPaymentSucceeded(ctx context.Context, event stripe.Event, callerIp string) {
 	customerId := event.GetObjectValue("customer")
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeEventTradeNo(ctx, event)
 	logger.LogInfo(ctx, common.LogText("Stripe async payment succeeded trade_no=%s client_ip=%s", referenceId, callerIp))
 
 	fulfillOrder(ctx, event, referenceId, customerId, callerIp)
@@ -335,7 +373,7 @@ func sessionAsyncPaymentSucceeded(ctx context.Context, event stripe.Event, calle
 // sessionAsyncPaymentFailed marks orders as failed when delayed payment methods
 // ultimately fail (e.g. bank transfer not received, SEPA rejected).
 func sessionAsyncPaymentFailed(ctx context.Context, event stripe.Event, callerIp string) {
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeEventTradeNo(ctx, event)
 	logger.LogWarn(ctx, common.LogText("Stripe async payment failed trade_no=%s client_ip=%s", referenceId, callerIp))
 
 	if len(referenceId) == 0 {
@@ -417,7 +455,7 @@ func fulfillOrder(ctx context.Context, event stripe.Event, referenceId string, c
 }
 
 func sessionExpired(ctx context.Context, event stripe.Event) {
-	referenceId := event.GetObjectValue("client_reference_id")
+	referenceId := stripeEventTradeNo(ctx, event)
 	status := event.GetObjectValue("status")
 	if "expired" != status {
 		logger.LogWarn(ctx, common.LogText("Stripe checkout.expired has unexpected status, ignored trade_no=%s status=%s", referenceId, status))
@@ -473,6 +511,7 @@ func stripeCheckoutParams(referenceId string, customerId string, email string, p
 
 	params := &stripe.CheckoutSessionParams{
 		ClientReferenceID: stripe.String(referenceId),
+		Metadata:          map[string]string{stripeTradeNoKey: referenceId},
 		SuccessURL:        stripe.String(successURL),
 		CancelURL:         stripe.String(cancelURL),
 		LineItems: []*stripe.CheckoutSessionLineItemParams{
