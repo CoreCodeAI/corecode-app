@@ -89,8 +89,9 @@ var stripeTradeNoForPaymentIntent = func(paymentIntent string) (string, error) {
 	stripe.Key = setting.StripeApiSecret
 	iter := session.List(&stripe.CheckoutSessionListParams{PaymentIntent: stripe.String(paymentIntent)})
 	for iter.Next() {
-		if reference := iter.CheckoutSession().ClientReferenceID; reference != "" {
-			return reference, nil
+		found := iter.CheckoutSession()
+		if tradeNo := stripeSessionTradeNo(found.ClientReferenceID, found.Metadata[stripeTradeNoKey], found.Created, found.PaymentLink != nil); tradeNo != "" {
+			return tradeNo, nil
 		}
 	}
 	return "", iter.Err()
