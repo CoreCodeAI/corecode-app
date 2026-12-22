@@ -25,6 +25,7 @@ import { Check } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { sitePaymentCurrency } from '@/lib/currency'
 import { formatCompactNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
@@ -159,7 +160,10 @@ export function UserLevelCard(props: {
             >
               <span className='font-semibold'>{level.name}</span>
               <span>{userLevelDiscount(level.ratio)}</span>
-              <span>¥{formatCompactNumber(level.min_paid)}</span>
+              <span>
+                {sitePaymentCurrency().symbol}
+                {formatCompactNumber(level.min_paid)}
+              </span>
             </li>
           ))}
         </ol>

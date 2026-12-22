@@ -19,6 +19,7 @@ For commercial licensing, please contact support@quantumnous.com
 import { useEffect } from 'react'
 
 import { api } from '@/lib/api'
+import { sitePaymentCurrency } from '@/lib/currency'
 import { firstTouchEventParams, initFirstTouch } from '@/lib/first-touch'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -45,8 +46,6 @@ const REPORTED_LIMIT = 200
 export const SIGN_UP_WINDOW_SECONDS = 10 * 60
 // An order older than this is history, not a conversion to report now.
 export const PURCHASE_LOOKBACK_SECONDS = 3 * 24 * 60 * 60
-// CoreCode charges through epay only, in CNY; formatPaymentMoney prints ¥.
-const PAYMENT_CURRENCY = 'CNY'
 const PURCHASE_CHECK_PAGE_SIZE = 10
 
 export type AnalyticsPurchaseRecord = {
@@ -129,7 +128,7 @@ export function trackPurchases(
     window.gtag('event', 'purchase', {
       transaction_id: record.trade_no,
       value: record.money,
-      currency: PAYMENT_CURRENCY,
+      currency: sitePaymentCurrency().code,
       ...firstTouchEventParams(),
     })
   }

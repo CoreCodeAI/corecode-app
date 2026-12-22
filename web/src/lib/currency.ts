@@ -662,3 +662,18 @@ export function formatLocalCurrencyAmount(
 
   return formatCurrencyValue(amount, merged, meta)
 }
+
+/** The currency customers pay a site in. */
+export type PaymentCurrency = { code: 'CNY' | 'RUB'; symbol: '¥' | '₽' }
+
+/**
+ * The currency top-ups, plans and payouts are priced in: rubles on a site whose
+ * price board offers them, as `priceBase` reads it, and yuan otherwise. It is
+ * not the display currency: corecode.live shows quota in dollars and charges
+ * yuan.
+ */
+export function sitePaymentCurrency(): PaymentCurrency {
+  const offered = useSystemConfigStore.getState().config?.priceBoardCurrencies
+  const rubles = offered?.some((code) => code.trim().toUpperCase() === 'RUB')
+  return rubles ? { code: 'RUB', symbol: '₽' } : { code: 'CNY', symbol: '¥' }
+}
