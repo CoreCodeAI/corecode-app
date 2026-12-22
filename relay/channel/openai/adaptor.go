@@ -419,6 +419,7 @@ func (a *Adaptor) ConvertOpenAIRequest(c *gin.Context, info *relaycommon.RelayIn
 		}
 	}
 
+	keepChatThinkingOn(info, request)
 	capabilities := dto.GetOpenAIChatCapabilities(info.UpstreamModelName, info.ReasoningEffort)
 	if capabilities.UseMaxCompletionTokens {
 		if lo.FromPtrOr(request.MaxCompletionTokens, uint(0)) == 0 && lo.FromPtrOr(request.MaxTokens, uint(0)) != 0 {
@@ -697,6 +698,7 @@ func (a *Adaptor) ConvertOpenAIResponsesRequest(c *gin.Context, info *relaycommo
 			}
 			info.SetReasoningEffort(rawEffort)
 		}
+		keepResponsesThinkingOn(info, &request)
 		return request, nil
 	}
 	currentIntent, diagnostics, err := kitreasoning.FromOpenAIResponses(&request)
@@ -745,6 +747,7 @@ func (a *Adaptor) ConvertOpenAIResponsesRequest(c *gin.Context, info *relaycommo
 			info.SetReasoningEffort(string(canonicalEffort))
 		}
 	}
+	keepResponsesThinkingOn(info, &request)
 	return request, nil
 }
 
