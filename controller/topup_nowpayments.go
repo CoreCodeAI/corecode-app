@@ -21,6 +21,7 @@ import (
 	"github.com/QuantumNous/new-api/service"
 	"github.com/QuantumNous/new-api/setting"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
@@ -136,7 +137,7 @@ func RequestNowPaymentsPay(c *gin.Context) {
 	}
 
 	tradeNo := fmt.Sprintf("NPUSR%dNO%s%d", id, common.GetRandomString(6), time.Now().Unix())
-	invoiceURL, err := createNowPaymentsInvoice(c.Request.Context(), tradeNo, priceUSD, payCurrency, "CoreCode top-up "+tradeNo, "/usage-logs")
+	invoiceURL, err := createNowPaymentsInvoice(c.Request.Context(), tradeNo, priceUSD, payCurrency, system_setting.SiteName()+" top-up "+tradeNo, "/usage-logs")
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("NOWPayments failed to create invoice user_id=%d trade_no=%s pay_currency=%s price_usd=%s error=%q", id, tradeNo, payCurrency, priceUSD.StringFixed(2), err.Error()))
 		paymentError(c, nowPaymentsInvoiceError(err))
@@ -507,7 +508,7 @@ func TestNowPaymentsFeishu(c *gin.Context) {
 		common.ApiErrorT(c, "Save a Feishu webhook first.")
 		return
 	}
-	text := "🔔 CoreCode NOWPayments 通知测试\n收到这条消息，说明 USDT/USDC 充值的飞书提醒已配置好。"
+	text := "🔔 " + system_setting.SiteName() + " NOWPayments 通知测试\n收到这条消息，说明 USDT/USDC 充值的飞书提醒已配置好。"
 	if err := sendNowPaymentsFeishu(setting.NowPaymentsFeishuWebhook, setting.NowPaymentsFeishuSecret, text); err != nil {
 		common.ApiErrorT(c, "Feishu did not accept the message: {{error}}", map[string]any{"error": err.Error()})
 		return

@@ -469,7 +469,7 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 			}
 		}
 		if viewerRole < common.RoleAdminUser && task.Status == model.TaskStatusFailure {
-			item.FailReason = service.PublicTaskFailure
+			item.FailReason = service.PublicTaskFailure()
 			item.ResultURL = ""
 			item.Data = nil
 		}

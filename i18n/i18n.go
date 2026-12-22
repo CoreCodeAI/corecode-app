@@ -2,6 +2,7 @@ package i18n
 
 import (
 	"embed"
+	"maps"
 	"slices"
 	"strings"
 	"sync"
@@ -14,6 +15,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 )
 
 const (
@@ -124,9 +126,16 @@ func Translate(lang, key string, args ...map[string]any) string {
 		MessageID: key,
 	}
 
-	if len(args) > 0 && args[0] != nil {
-		config.TemplateData = args[0]
+	// Every message may name the service and link to its site, so each one
+	// gets SiteName and SiteURL unless the caller passes its own.
+	data := map[string]any{
+		"SiteName": system_setting.SiteName(),
+		"SiteURL":  system_setting.SiteURL(),
 	}
+	if len(args) > 0 && args[0] != nil {
+		maps.Copy(data, args[0])
+	}
+	config.TemplateData = data
 
 	msg, err := loc.Localize(config)
 	if err != nil {

@@ -1,6 +1,9 @@
 package model
 
 import (
+	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -24,4 +27,27 @@ func TestValidateOptionValueRejectsSystemTaskRetentionBelowOneDay(t *testing.T) 
 	}
 	require.NoError(t, validateOptionValue("system_task_setting.retention_days", "1"))
 	require.NoError(t, validateOptionValue("system_task_setting.retention_days", "30"))
+}
+
+// A saved site option reaches the variable the page renderer and /api/status
+// read, and a malformed one is refused before it is saved. The upstream cost
+// switch defaults on, as corecode.live runs it, and a saved "false" stops it.
+func TestSiteOptionsAreValidatedAndApplied(t *testing.T) {
+	assert.True(t, operation_setting.UpstreamCostSyncEnabled)
+
+	assert.Error(t, validateOptionValue("SiteTheme", "dark"))
+	require.NoError(t, validateOptionValue("SiteTheme", "iskra"))
+
+	previousMap := common.OptionMap
+	common.OptionMap = map[string]string{}
+	t.Cleanup(func() {
+		system_setting.SiteTheme = ""
+		common.OptionMap = previousMap
+	})
+	require.NoError(t, updateOptionMap("SiteTheme", "iskra"))
+	assert.Equal(t, "iskra", system_setting.SiteTheme)
+
+	t.Cleanup(func() { operation_setting.UpstreamCostSyncEnabled = true })
+	require.NoError(t, updateOptionMap("UpstreamCostSyncEnabled", "false"))
+	assert.False(t, operation_setting.UpstreamCostSyncEnabled)
 }

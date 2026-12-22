@@ -4,9 +4,14 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 )
 
-const PublicTaskFailure = "CoreCode could not complete this task."
+// PublicTaskFailure is the reason a failed task shows its owner, which never
+// carries the upstream's own error.
+func PublicTaskFailure() string {
+	return system_setting.SiteName() + " could not complete this task."
+}
 
 // BuildTaskPluginView converts a persisted task into the deliberately narrow
 // public shape permitted at JavaScript plugin boundaries.
@@ -26,7 +31,7 @@ func BuildTaskPluginView(task *model.Task) (dto.TaskView, error) {
 		FinishedAt: task.FinishTime,
 	}
 	if task.Status == model.TaskStatusFailure {
-		view.FailReason = PublicTaskFailure
+		view.FailReason = PublicTaskFailure()
 		return view, nil
 	}
 	if len(task.Data) > 0 {

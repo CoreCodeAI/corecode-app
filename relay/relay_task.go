@@ -652,7 +652,7 @@ func tryRealtimeFetch(task *model.Task, isOpenAIVideoAPI bool) []byte {
 		"url":      task.GetResultURL(),
 	}
 	if task.Status == model.TaskStatusFailure {
-		out["url"], out["error"] = "", service.PublicTaskFailure
+		out["url"], out["error"] = "", service.PublicTaskFailure()
 	}
 	respBody, _ := common.Marshal(dto.TaskResponse[any]{
 		Code: "success",

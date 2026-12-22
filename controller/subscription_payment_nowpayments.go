@@ -11,6 +11,7 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/setting/system_setting"
 
 	"github.com/gin-gonic/gin"
 	"github.com/shopspring/decimal"
@@ -78,7 +79,7 @@ func SubscriptionRequestNowPaymentsPay(c *gin.Context) {
 
 	ctx := c.Request.Context()
 	tradeNo := fmt.Sprintf("%sUSR%dNO%s%d", nowPaymentsSubscriptionTradePrefix, userId, common.GetRandomString(6), time.Now().Unix())
-	invoiceURL, err := createNowPaymentsInvoice(ctx, tradeNo, priceUSD, payCurrency, "CoreCode plan "+tradeNo, "/wallet")
+	invoiceURL, err := createNowPaymentsInvoice(ctx, tradeNo, priceUSD, payCurrency, system_setting.SiteName()+" plan "+tradeNo, "/wallet")
 	if err != nil {
 		logger.LogError(ctx, common.LogText("NOWPayments failed to create subscription invoice user_id=%d plan_id=%d trade_no=%s pay_currency=%s price_usd=%s error=%q", userId, plan.Id, tradeNo, payCurrency, priceUSD.StringFixed(2), err.Error()))
 		common.ApiError(c, nowPaymentsInvoiceError(err))
