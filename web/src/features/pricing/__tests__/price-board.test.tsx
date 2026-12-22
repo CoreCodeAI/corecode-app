@@ -423,3 +423,31 @@ it('shows the same prices in USD and HKD, keeping the saving, and offers the pic
     .click(await screen.findByRole('option', { name: 'CNY ¥' }))
   expect(onCurrencyChange).toHaveBeenCalledWith('cny')
 })
+
+it('prices a ruble site in rubles and names its recharge rate in rubles', () => {
+  const rates = { usdExchangeRate: 82, configured: ['rub', 'usd'] as const }
+  render(
+    <PriceBoard
+      models={[opus]}
+      groupRatio={{ [GROUP]: 1.5 }}
+      usableGroup={{ [GROUP]: '' }}
+      priceRate={20}
+      usdExchangeRate={82}
+      money={priceMoney('rub', { ...rates, configured: [...rates.configured] })}
+      {...boardControls()}
+      onModelClick={vi.fn()}
+    />
+  )
+
+  const row = desktopRow()
+  expect(within(row).getByText('₽120')).toBeVisible()
+  expect(within(row).getByText('Official ₽328')).toBeVisible()
+  expect(screen.getByText('₽20 recharged buys $1 of credit')).toBeVisible()
+  expect(screen.queryByText(/¥/)).not.toBeInTheDocument()
+})
+
+it('keeps the yuan recharge line on CoreCode', () => {
+  renderBoard(1, 6.8)
+
+  expect(screen.getByText('¥1 recharged buys $1 of credit')).toBeVisible()
+})

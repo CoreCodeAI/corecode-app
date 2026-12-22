@@ -25,6 +25,7 @@ import {
   useState,
 } from 'react'
 
+import { readSiteAttributes } from '@/lib/site'
 import {
   readThemePreference,
   THEME_STORAGE_KEYS,
@@ -37,6 +38,15 @@ type ResolvedTheme = Exclude<Theme, 'system'>
 const DEFAULT_THEME = 'system'
 const THEMES = new Set<Theme>(['dark', 'light', 'system'])
 
+/**
+ * CoreCode fork: a site theme on `<html>` (Iskra's) is dark-only. The stored
+ * pick is kept but not applied, and the page keeps the theme-color the server
+ * wrote for it.
+ */
+function siteThemeIsDarkOnly(): boolean {
+  return Boolean(readSiteAttributes().theme)
+}
+
 type ThemeProviderProps = {
   children: React.ReactNode
   defaultTheme?: Theme
@@ -44,6 +54,8 @@ type ThemeProviderProps = {
 }
 
 type ThemeProviderState = {
+  /** A site theme fixes the console to dark; theme switches hide. */
+  darkOnly: boolean
   defaultTheme: Theme
   resolvedTheme: ResolvedTheme
   theme: Theme
@@ -52,6 +64,7 @@ type ThemeProviderState = {
 }
 
 const initialState: ThemeProviderState = {
+  darkOnly: false,
   defaultTheme: DEFAULT_THEME,
   resolvedTheme: 'light',
   theme: DEFAULT_THEME,
@@ -78,8 +91,9 @@ export function ThemeProvider({
   storageKey = THEME_STORAGE_KEYS.mode,
   ...props
 }: ThemeProviderProps) {
+  const [darkOnly] = useState(siteThemeIsDarkOnly)
   const [theme, _setTheme] = useState<Theme>(() =>
-    readThemePreference(storageKey, THEMES, defaultTheme)
+    darkOnly ? 'dark' : readThemePreference(storageKey, THEMES, defaultTheme)
   )
   const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() =>
     resolveTheme(theme)
@@ -96,7 +110,7 @@ export function ThemeProvider({
       const color = document.querySelector<HTMLMetaElement>(
         'meta[name="theme-color"]'
       )
-      if (color) {
+      if (color && !darkOnly) {
         color.content = nextResolvedTheme === 'dark' ? '#262624' : '#faf9f5'
       }
       setResolvedTheme(nextResolvedTheme)
@@ -107,30 +121,33 @@ export function ThemeProvider({
     mediaQuery.addEventListener('change', applyTheme)
 
     return () => mediaQuery.removeEventListener('change', applyTheme)
-  }, [theme])
+  }, [darkOnly, theme])
 
   const setTheme = useCallback(
     (theme: Theme) => {
+      if (darkOnly) return
       writeThemePreference(storageKey, theme)
       _setTheme(theme)
     },
-    [storageKey]
+    [darkOnly, storageKey]
   )
 
   const resetTheme = useCallback(() => {
+    if (darkOnly) return
     writeThemePreference(storageKey, null)
     _setTheme(defaultTheme)
-  }, [defaultTheme, storageKey])
+  }, [darkOnly, defaultTheme, storageKey])
 
   const contextValue = useMemo(
     () => ({
+      darkOnly,
       defaultTheme,
       resolvedTheme,
       resetTheme,
       theme,
       setTheme,
     }),
-    [defaultTheme, resolvedTheme, resetTheme, theme, setTheme]
+    [darkOnly, defaultTheme, resolvedTheme, resetTheme, theme, setTheme]
   )
 
   return (

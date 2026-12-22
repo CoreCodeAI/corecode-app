@@ -9566,7 +9566,7 @@
     "This group has no chat models to test": "В этой группе нет чат-моделей для проверки",
     "Official upstream status": "Официальный статус поставщиков",
     "View official status": "Официальный статус",
-    "{{vendor}} official status is abnormal (not a CoreCode issue):": "Официальный статус {{vendor}}: сбой (проблема не на стороне CoreCode):",
+    "{{vendor}} official status is abnormal (not a {{site}} issue):": "Официальный статус {{vendor}}: сбой (проблема не на стороне {{site}}):",
     "Under maintenance": "На обслуживании",
     "Degraded performance": "Снижение производительности",
     "Partial outage": "Частичный сбой",
@@ -9701,7 +9701,7 @@
     "Show all": "Показать все",
     "Showing only long requests that missed the cache": "Показаны только длинные запросы, не попавшие в кеш",
     "Technical details": "Технические детали",
-    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.": "Ответ дала модель {{returned}}, а не запрошенная {{requested}}. Проверка безопасности Anthropic может направить запрос, а затем и остальную часть разговора примерно на час, другой модели. CoreCode модель не менял.",
+    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.": "Ответ дала модель {{returned}}, а не запрошенная {{requested}}. Проверка безопасности Anthropic может направить запрос, а затем и остальную часть разговора примерно на час, другой модели. {{site}} модель не менял.",
     "View billing details": "Посмотреть детали счёта",
     "Want a 5-minute cache instead? Request header:": "Нужен кеш на 5 минут? Заголовок запроса:",
     "Why this happens": "Почему так происходит",
@@ -10362,7 +10362,11 @@
     "Wallet consumption": "Расход из кошельков",
     "Net inflow": "Чистый приток",
     "Balances owed, change": "Изменение задолженностей",
-    "Paid by plans": "Оплачено тарифами"
+    "Paid by plans": "Оплачено тарифами",
+    "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ пополнения дают $1 кредита",
+    "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ пополнения дают $1 кредита; справочный курс — $1 = {{rate}} ₽.",
+    "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Официальная цена этой модели — прайс-лист поставщика в рублях, поэтому этот шаг отменяет перевод в доллары.",
+    "Official ruble price": "Официальная цена в рублях"
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

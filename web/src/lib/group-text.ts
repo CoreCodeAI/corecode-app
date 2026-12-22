@@ -18,18 +18,20 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { translateServerText } from '@/lib/server-error-message'
 
-const HAN_CHARACTER = /\p{Script=Han}/u
+// CoreCode fork: Cyrillic as well as Han. CoreCode writes group names in
+// Chinese; Iskra writes its group descriptions in Russian.
+const STORED_TEXT_SCRIPT = /[\p{Script=Han}\p{Script=Cyrillic}]/u
 
 /**
  * A stored group name or description in the reader's language. The stored
- * Chinese text is the locale key (see translateServerText). Only text with a
- * Han character is looked up: an ASCII group such as `default` or `vip` is an
- * identifier, and the locale's own `default` or `vip` entries would translate
- * it for a Chinese reader too.
+ * text, Chinese or Russian, is the locale key (see translateServerText). Only
+ * text with a Han or Cyrillic character is looked up: an ASCII group such as
+ * `default` or `vip` is an identifier, and the locale's own `default` or `vip`
+ * entries would translate it for a Chinese reader too.
  */
 export function groupText(
   t: (key: string, options?: Record<string, unknown>) => string,
   text: string
 ): string {
-  return HAN_CHARACTER.test(text) ? translateServerText(t, text) : text
+  return STORED_TEXT_SCRIPT.test(text) ? translateServerText(t, text) : text
 }

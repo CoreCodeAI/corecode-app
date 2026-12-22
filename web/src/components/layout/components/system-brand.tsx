@@ -20,6 +20,7 @@ import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { BrandWordmark } from '@/components/brand-wordmark'
+import { IskraLogo } from '@/components/iskra/lazy'
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -28,6 +29,7 @@ import {
 import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { DEFAULT_SYSTEM_NAME } from '@/lib/constants'
+import { isIskraSite } from '@/lib/site'
 import { cn } from '@/lib/utils'
 
 type SystemBrandProps = {
@@ -58,6 +60,27 @@ export function SystemBrand(props: SystemBrandProps) {
     status?.version || props.defaultVersion || t('Unknown version')
 
   if (variant === 'inline') {
+    const wordmark = (
+      <BrandWordmark
+        name={name}
+        className='max-w-[12rem] text-base leading-none'
+      />
+    )
+    // CoreCode fork: Iskra's logo carries its own wordmark.
+    const brand = isIskraSite() ? (
+      <IskraLogo fallback={wordmark} />
+    ) : (
+      <>
+        <div className='flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md'>
+          <img
+            src={logo}
+            alt={t('Logo')}
+            className='size-full rounded-md object-cover'
+          />
+        </div>
+        {wordmark}
+      </>
+    )
     return (
       <Link
         to='/'
@@ -68,17 +91,7 @@ export function SystemBrand(props: SystemBrandProps) {
           'hover:bg-accent focus-visible:ring-ring/40 focus-visible:ring-2'
         )}
       >
-        <div className='flex size-5 shrink-0 items-center justify-center overflow-hidden rounded-md'>
-          <img
-            src={logo}
-            alt={t('Logo')}
-            className='size-full rounded-md object-cover'
-          />
-        </div>
-        <BrandWordmark
-          name={name}
-          className='max-w-[12rem] text-base leading-none'
-        />
+        {brand}
       </Link>
     )
   }

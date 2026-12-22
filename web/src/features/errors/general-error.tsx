@@ -21,11 +21,15 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { siteDocsUrl } from '@/lib/site'
+import { readCachedStatus } from '@/lib/status-query'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
-// Signed-out visitors have no feedback inbox; the docs are the public support page.
-const SUPPORT_DOCS_URL = '/docs'
+// Signed-out visitors have no feedback inbox; the docs are the public support
+// page. The error page may render without the query client, so it reads the
+// stored status snapshot.
+const CORECODE_SUPPORT_DOCS_PATH = '/docs'
 
 type GeneralErrorProps = React.HTMLAttributes<HTMLDivElement> & {
   minimal?: boolean
@@ -52,6 +56,10 @@ export function GeneralError({
   const navigate = useNavigate()
   const { history } = useRouter()
   const signedIn = useAuthStore((state) => !!state.auth.user)
+  const supportDocsUrl = siteDocsUrl(
+    readCachedStatus(),
+    CORECODE_SUPPORT_DOCS_PATH
+  )
   useEffect(() => {
     if (
       !(error instanceof Error) ||
@@ -104,18 +112,20 @@ export function GeneralError({
             <Button variant='outline' onClick={() => history.go(-1)}>
               {t('Go Back')}
             </Button>
-            <Button
-              variant='outline'
-              render={
-                signedIn ? (
-                  <Link to='/feedback' />
-                ) : (
-                  <a href={SUPPORT_DOCS_URL} />
-                )
-              }
-            >
-              {t('Report an issue')}
-            </Button>
+            {(signedIn || supportDocsUrl) && (
+              <Button
+                variant='outline'
+                render={
+                  signedIn ? (
+                    <Link to='/feedback' />
+                  ) : (
+                    <a href={supportDocsUrl} />
+                  )
+                }
+              >
+                {t('Report an issue')}
+              </Button>
+            )}
             <Button
               onClick={() => navigate({ to: signedIn ? '/dashboard' : '/' })}
             >

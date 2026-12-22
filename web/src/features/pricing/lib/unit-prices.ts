@@ -105,3 +105,10 @@ export function formatYuan(value: number): string {
     maximumFractionDigits: 4,
   })}`
 }
+
+/** "₽45.84": rubles, the same way, for a site whose base is the ruble. */
+export function formatRubles(value: number): string {
+  return `₽${Number(value.toFixed(4)).toLocaleString('en-US', {
+    maximumFractionDigits: 4,
+  })}`
+}

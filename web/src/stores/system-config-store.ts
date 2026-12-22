@@ -45,6 +45,10 @@ export interface SystemConfig {
   demoSiteEnabled?: boolean
   displayTokenStatEnabled?: boolean
   currency: CurrencyConfig
+  /** `console_hidden_surfaces`; missing or empty shows every surface. */
+  hiddenSurfaces?: string[]
+  /** `price_board_currencies`; missing or empty is CoreCode's offer. */
+  priceBoardCurrencies?: string[]
 }
 
 export const DEFAULT_CURRENCY_CONFIG: CurrencyConfig = {

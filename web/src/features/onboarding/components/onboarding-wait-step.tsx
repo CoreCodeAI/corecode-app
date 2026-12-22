@@ -33,6 +33,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useStatus } from '@/hooks/use-status'
 import { api } from '@/lib/api'
 import { requireServerSuccess } from '@/lib/server-error-message'
+import { isSurfaceHidden } from '@/lib/site'
 
 import { isClaudeCodeClient, type OnboardingClient } from '../lib/onboarding'
 import { FundingNotice } from './funding-notice'
@@ -135,10 +136,13 @@ export function OnboardingWaitStep(props: {
     if (done) setReceived(true)
   }, [done])
 
-  const docsLink =
-    typeof status?.docs_link === 'string' && status.docs_link.trim()
-      ? status.docs_link.trim()
-      : '/docs/'
+  // The site's docs link, else CoreCode's guides unless the site hides them.
+  let docsLink: string | undefined = '/docs/'
+  if (typeof status?.docs_link === 'string' && status.docs_link.trim()) {
+    docsLink = status.docs_link.trim()
+  } else if (isSurfaceHidden(status, 'corecode_docs')) {
+    docsLink = undefined
+  }
   const verifyCommand = isClaudeCodeClient(props.client)
     ? buildVerifyCommand('claude-code', '', t('Reply with ok'))
     : null
@@ -163,14 +167,16 @@ export function OnboardingWaitStep(props: {
             {t('See pricing')}
             <ArrowRight data-icon='inline-end' />
           </Button>
-          <Button
-            size='sm'
-            variant='outline'
-            render={<a href={docsLink} target='_blank' rel='noreferrer' />}
-          >
-            <BookOpen data-icon='inline-start' />
-            {t('Docs')}
-          </Button>
+          {docsLink && (
+            <Button
+              size='sm'
+              variant='outline'
+              render={<a href={docsLink} target='_blank' rel='noreferrer' />}
+            >
+              <BookOpen data-icon='inline-start' />
+              {t('Docs')}
+            </Button>
+          )}
         </div>
       </div>
     )
@@ -230,13 +236,17 @@ export function OnboardingWaitStep(props: {
               <Button size='sm' onClick={() => setRound((value) => value + 1)}>
                 {t('Keep waiting')}
               </Button>
-              <Button
-                size='sm'
-                variant='outline'
-                render={<a href={docsLink} target='_blank' rel='noreferrer' />}
-              >
-                {t('Docs')}
-              </Button>
+              {docsLink && (
+                <Button
+                  size='sm'
+                  variant='outline'
+                  render={
+                    <a href={docsLink} target='_blank' rel='noreferrer' />
+                  }
+                >
+                  {t('Docs')}
+                </Button>
+              )}
             </div>
           )}
         </div>

@@ -20,9 +20,13 @@ import { expect, it } from 'vitest'
 
 import {
   availablePriceCurrencies,
+  configuredPriceCurrencies,
   defaultPriceCurrency,
   parsePriceCurrency,
+  priceBase,
   priceMoney,
+  readStoredPriceCurrency,
+  storePriceCurrency,
 } from '../price-currency'
 
 const rates = { usdExchangeRate: 6.8, hkdPerCny: 1.089 }
@@ -87,4 +91,43 @@ it('defaults every other language to USD, and still shows what was picked', () =
     '$1'
   )
   expect(priceMoney('cny', rates).format(6)).toBe('¥6')
+})
+
+const iskra = {
+  usdExchangeRate: 82,
+  hkdPerCny: 1.089,
+  configured: configuredPriceCurrencies(['RUB', 'USD', 'EUR']),
+}
+
+it('reads a site currency list, dropping codes it does not know', () => {
+  expect(iskra.configured).toEqual(['rub', 'usd'])
+  expect(configuredPriceCurrencies(undefined)).toEqual([])
+  expect(configuredPriceCurrencies('RUB')).toEqual([])
+})
+
+it('makes the ruble the base on a site that lists it, and never offers yuan there', () => {
+  expect(priceBase(iskra)).toBe('rub')
+  expect(availablePriceCurrencies(iskra)).toEqual(['rub', 'usd'])
+  expect(priceMoney('rub', iskra).format(45.84)).toBe('₽45.84')
+  expect(priceMoney('usd', iskra).format(164)).toBe('$2')
+  expect(priceMoney('cny', iskra).currency).toBe('rub')
+  expect(priceMoney('hkd', iskra).currency).toBe('rub')
+  for (const language of ['ru', 'en', 'zhCN', 'zhTW', undefined]) {
+    expect(defaultPriceCurrency(language, iskra)).toBe('rub')
+  }
+})
+
+it('keeps CoreCode yuan-based without a list, and never offers the ruble', () => {
+  expect(priceBase({ configured: undefined })).toBe('cny')
+  expect(priceBase({ configured: [] })).toBe('cny')
+  expect(availablePriceCurrencies(rates)).not.toContain('rub')
+  expect(priceMoney('rub', rates).currency).toBe('cny')
+})
+
+it('keeps a separate stored pick for each base', () => {
+  storePriceCurrency('usd', 'rub')
+  storePriceCurrency('hkd')
+  expect(readStoredPriceCurrency('rub')).toBe('usd')
+  expect(readStoredPriceCurrency()).toBe('hkd')
+  expect(localStorage.getItem('corecode:pricing-currency')).toBe('hkd')
 })

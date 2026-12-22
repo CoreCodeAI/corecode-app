@@ -21,6 +21,7 @@ import { describe, expect, it } from 'vitest'
 import {
   buildCanvasUrl,
   CANVAS_ORIGIN,
+  canvasOrigin,
   pickCanvasKey,
 } from '../lib/canvas-link'
 
@@ -67,5 +68,26 @@ describe('buildCanvasUrl', () => {
       `${CANVAS_ORIGIN}/#baseUrl=https%3A%2F%2Fcorecode.live&apiKey=sk-a%2Bb%2Fc`
     )
     expect(new URL(url).search).toBe('')
+  })
+})
+
+describe('canvasOrigin', () => {
+  it("is CoreCode's canvas when the site names none or an unusable one", () => {
+    expect(canvasOrigin(null)).toBe(CANVAS_ORIGIN)
+    expect(canvasOrigin({ canvas_studio_url: '' })).toBe(CANVAS_ORIGIN)
+    expect(canvasOrigin({ canvas_studio_url: 'not a url' })).toBe(CANVAS_ORIGIN)
+    expect(canvasOrigin({ canvas_studio_url: 'javascript:alert(1)' })).toBe(
+      CANVAS_ORIGIN
+    )
+  })
+
+  it("is the site's own canvas origin, without a path", () => {
+    const status = { canvas_studio_url: ' https://canvas.iskraapi.com/app/ ' }
+    expect(canvasOrigin(status)).toBe('https://canvas.iskraapi.com')
+    expect(
+      buildCanvasUrl('https://iskraapi.com', 'sk-a', canvasOrigin(status))
+    ).toBe(
+      'https://canvas.iskraapi.com/#baseUrl=https%3A%2F%2Fiskraapi.com&apiKey=sk-a'
+    )
   })
 })

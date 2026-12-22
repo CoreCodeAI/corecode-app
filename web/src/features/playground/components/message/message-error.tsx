@@ -48,6 +48,7 @@ import { useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { useSurfaceHidden } from '@/hooks/use-surface-hidden'
 import { useAuthStore } from '@/stores/auth-store'
 
 import {
@@ -75,6 +76,7 @@ export function MessageError({
 }: MessageErrorProps) {
   const { t, i18n } = useTranslation()
   const user = useAuthStore((s) => s.auth.user)
+  const showDocs = !useSurfaceHidden('corecode_docs')
   const errorState = getMessageErrorState(message, isAdminRole(user?.role))
 
   if (!errorState) {
@@ -138,14 +140,16 @@ export function MessageError({
                 {t('Create a key')}
               </Button>
             )}
-            <Button
-              variant='outline'
-              size='sm'
-              render={<a href={docsUrl} target='_blank' rel='noreferrer' />}
-            >
-              <BookOpen className='mr-1 h-3.5 w-3.5' />
-              {t('View docs')}
-            </Button>
+            {showDocs && (
+              <Button
+                variant='outline'
+                size='sm'
+                render={<a href={docsUrl} target='_blank' rel='noreferrer' />}
+              >
+                <BookOpen className='mr-1 h-3.5 w-3.5' />
+                {t('View docs')}
+              </Button>
+            )}
           </div>
           {actions}
         </AlertDescription>

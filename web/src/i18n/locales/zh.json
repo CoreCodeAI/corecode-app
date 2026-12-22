@@ -9566,7 +9566,7 @@
     "This group has no chat models to test": "该分组没有可测试的对话模型",
     "Official upstream status": "上游官方状态",
     "View official status": "查看官方状态",
-    "{{vendor}} official status is abnormal (not a CoreCode issue):": "{{vendor}} 官方状态异常（非本站问题）：",
+    "{{vendor}} official status is abnormal (not a {{site}} issue):": "{{vendor}} 官方状态异常（非本站问题）：",
     "Under maintenance": "维护中",
     "Degraded performance": "性能下降",
     "Partial outage": "部分中断",
@@ -9701,7 +9701,7 @@
     "Show all": "显示全部",
     "Showing only long requests that missed the cache": "仅显示未命中缓存的长请求",
     "Technical details": "技术详情",
-    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.": "这次回答来自 {{returned}}，不是你请求的 {{requested}}。Anthropic 的安全检查会把请求，以及随后约 1 小时内这段对话的后续请求，改交给另一个模型。这不是 CoreCode 换的模型。",
+    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.": "这次回答来自 {{returned}}，不是你请求的 {{requested}}。Anthropic 的安全检查会把请求，以及随后约 1 小时内这段对话的后续请求，改交给另一个模型。这不是 {{site}} 换的模型。",
     "View billing details": "查看账单明细",
     "Want a 5-minute cache instead? Request header:": "想改成 5 分钟缓存？请求头：",
     "Why this happens": "为什么会这样",
@@ -10362,7 +10362,11 @@
     "Wallet consumption": "钱包消耗",
     "Net inflow": "净流入",
     "Balances owed, change": "负债较前一日",
-    "Paid by plans": "套餐支付"
+    "Paid by plans": "套餐支付",
+    "₽{{price}} recharged buys $1 of credit": "充值 {{price}} ₽ 可获得 $1 额度",
+    "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "充值 {{price}} ₽ 可获得 $1 额度；参考汇率为 $1 = {{rate}} ₽。",
+    "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "该模型的官方价格就是供应商自己的卢布标价，所以这一步会撤销美元换算。",
+    "Official ruble price": "官网卢布价"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

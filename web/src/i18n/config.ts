@@ -20,8 +20,11 @@ import i18n, { type BackendModule } from 'i18next'
 import LanguageDetector from 'i18next-browser-languagedetector'
 import { initReactI18next } from 'react-i18next'
 
+import { readSiteAttributes } from '@/lib/site'
+
 import type { LocalePart } from './core-routes'
 import { convertDetectedLanguage, toIntlLocale } from './languages'
+import { shownLanguageCookie, siteLanguage } from './site-language'
 
 type LocaleModule = { default: { translation: Record<string, string> } }
 type LocaleLoader = {
@@ -178,6 +181,30 @@ export function loadLocaleParts(
   ).then(() => undefined)
 }
 
+// CoreCode fork: a site that names a language cookie or a default language on
+// <html> (src/lib/site.ts) adds two detectors: the cookie ahead of the
+// console's own picks, and the default after the browser's languages, as the
+// last resort rather than the fallback for a missing string (en.json leaves
+// out strings whose key is already the English text). Without the attributes
+// the detector and its order are CoreCode's.
+const site = readSiteAttributes()
+const detector = new LanguageDetector()
+const siteCookie = site.languageCookie
+if (siteCookie) {
+  detector.addDetector({
+    name: 'siteCookie',
+    lookup: () => siteLanguage(document.cookie, siteCookie),
+  })
+  i18n.on('languageChanged', (language) => {
+    const cookie = shownLanguageCookie(siteCookie, language)
+    if (cookie && typeof document !== 'undefined') document.cookie = cookie
+  })
+}
+const siteDefault = site.defaultLanguage
+if (siteDefault) {
+  detector.addDetector({ name: 'siteDefault', lookup: () => siteDefault })
+}
+
 // <html lang> follows the interface language, for screen readers, browser
 // translation and search engines. index.html's value covers the first paint.
 i18n.on('languageChanged', (language) => {
@@ -189,7 +216,7 @@ i18n.on('languageChanged', (language) => {
 // then render as their English source text.
 export const i18nReady = i18n
   .use(lazyLocales)
-  .use(LanguageDetector)
+  .use(detector)
   .use(initReactI18next)
   .init({
     fallbackLng: {
@@ -210,7 +237,13 @@ export const i18nReady = i18n
       // The console reads the cookie first and writes both on every change,
       // so a switch here carries back to the site. The cookie keeps the
       // detector's name, path and SameSite defaults and lasts a year.
-      order: ['cookie', 'localStorage', 'navigator'],
+      order: [
+        ...(siteCookie ? ['siteCookie'] : []),
+        'cookie',
+        'localStorage',
+        'navigator',
+        ...(siteDefault ? ['siteDefault'] : []),
+      ],
       caches: ['localStorage', 'cookie'],
       cookieMinutes: 525600,
       // Browsers report `zh-CN`/`zh-TW`/`zh`; map them onto our `zhCN`/`zhTW`

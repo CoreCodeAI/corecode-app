@@ -9566,7 +9566,7 @@
     "This group has no chat models to test": "이 그룹에는 테스트할 채팅 모델이 없습니다",
     "Official upstream status": "업스트림 공식 상태",
     "View official status": "공식 상태 보기",
-    "{{vendor}} official status is abnormal (not a CoreCode issue):": "{{vendor}} 공식 상태 이상 (CoreCode 문제 아님):",
+    "{{vendor}} official status is abnormal (not a {{site}} issue):": "{{vendor}} 공식 상태 이상 ({{site}} 문제 아님):",
     "Under maintenance": "점검 중",
     "Degraded performance": "성능 저하",
     "Partial outage": "부분 중단",
@@ -9701,7 +9701,7 @@
     "Show all": "모두 보기",
     "Showing only long requests that missed the cache": "캐시를 사용하지 못한 긴 요청만 표시 중",
     "Technical details": "기술 세부 정보",
-    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.": "응답은 요청하신 {{requested}}가 아니라 {{returned}}에서 나왔습니다. Anthropic의 안전 검사는 요청과 이어지는 약 1시간 동안의 대화를 다른 모델로 넘길 수 있습니다. CoreCode가 모델을 바꾼 것이 아닙니다.",
+    "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.": "응답은 요청하신 {{requested}}가 아니라 {{returned}}에서 나왔습니다. Anthropic의 안전 검사는 요청과 이어지는 약 1시간 동안의 대화를 다른 모델로 넘길 수 있습니다. {{site}}가 모델을 바꾼 것이 아닙니다.",
     "View billing details": "청구 내역 보기",
     "Want a 5-minute cache instead? Request header:": "5분 캐시로 바꾸고 싶으신가요? 요청 헤더:",
     "Why this happens": "왜 이런 일이 생기나요",
@@ -10362,7 +10362,11 @@
     "Wallet consumption": "지갑 소비",
     "Net inflow": "순유입",
     "Balances owed, change": "미수 잔액 변화",
-    "Paid by plans": "플랜 결제"
+    "Paid by plans": "플랜 결제",
+    "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ 충전 시 $1 상당의 크레딧을 받습니다",
+    "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ 충전 시 $1 상당의 크레딧을 받습니다. 기준 환율은 $1 = {{rate}} ₽입니다.",
+    "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "이 모델의 공식 가격은 공급업체 자체의 루블 정가이므로, 이 단계에서 달러 환산을 되돌립니다.",
+    "Official ruble price": "공식 루블 가격"
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

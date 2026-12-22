@@ -18,6 +18,7 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { useTranslation } from 'react-i18next'
 
+import { useSurfaceHidden } from '@/hooks/use-surface-hidden'
 import { toIntlLocale } from '@/i18n/languages'
 import { formatLogQuota } from '@/lib/format'
 
@@ -57,6 +58,8 @@ export function BillSummaryCard(props: {
   const inputPrice =
     props.check.lines.find((line) => line.kind === 'input')?.unitPriceUSD ?? 0
   const ttl = getCacheWriteTtl(props.other)
+  // The links lead into CoreCode's guides, which another site may not serve.
+  const showDocs = !useSurfaceHidden('corecode_docs')
 
   const describe = (line: CostLine): string => {
     const count = tokens.format(line.tokens)
@@ -102,7 +105,7 @@ export function BillSummaryCard(props: {
       {props.zeroOutput && (
         <p className='text-xs font-medium'>
           {getZeroOutputText(t, props.zeroOutput)}
-          {props.zeroOutput.kind === 'refusal' && (
+          {props.zeroOutput.kind === 'refusal' && showDocs && (
             <>
               {' '}
               <a
@@ -139,15 +142,20 @@ export function BillSummaryCard(props: {
       {(ttl === '1h' || ttl === 'mixed') && (
         <p className='text-muted-foreground text-xs'>
           {t('Want a 5-minute cache instead? Request header:')}{' '}
-          <code className='font-mono'>X-CoreCode-Cache-TTL: 5m</code>{' '}
-          <a
-            href='/docs/cache/#ttl'
-            target='_blank'
-            rel='noopener noreferrer'
-            className='underline underline-offset-2'
-          >
-            {t('Learn more')}
-          </a>
+          <code className='font-mono'>X-CoreCode-Cache-TTL: 5m</code>
+          {showDocs && (
+            <>
+              {' '}
+              <a
+                href='/docs/cache/#ttl'
+                target='_blank'
+                rel='noopener noreferrer'
+                className='underline underline-offset-2'
+              >
+                {t('Learn more')}
+              </a>
+            </>
+          )}
         </p>
       )}
     </DetailSection>

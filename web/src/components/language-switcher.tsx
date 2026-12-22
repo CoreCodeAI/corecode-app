@@ -28,7 +28,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { normalizeInterfaceLanguage } from '@/i18n/languages'
+import { siteChoiceCookie } from '@/i18n/site-language'
 import { api } from '@/lib/api'
+import { readSiteAttributes } from '@/lib/site'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -55,6 +57,12 @@ export function LanguageSwitcher() {
   const handleChangeLanguage = useCallback(
     async (code: string) => {
       await i18n.changeLanguage(code)
+      // CoreCode fork: on a site with its own marketing pages (Iskra's), an
+      // explicit pick here is also the site's pick (src/i18n/site-language.ts).
+      if (readSiteAttributes().languageCookie) {
+        const cookie = siteChoiceCookie(code)
+        if (cookie) document.cookie = cookie
+      }
       if (user) {
         try {
           await api.put('/api/user/self', { language: code })

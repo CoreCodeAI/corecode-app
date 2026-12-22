@@ -210,6 +210,20 @@ export interface SystemStatus {
   quota_remind_enabled?: boolean
   /** Site default low balance reminder threshold, in quota units */
   quota_remind_threshold?: number
+  // Site options. A missing field is CoreCode's own behaviour, so an older
+  // server leaves corecode.live as it is.
+  /** The console theme, `iskra` on iskraapi.com; empty is CoreCode's. */
+  site_theme?: string
+  /** The interface language a visitor with no choice gets, such as `ru`. */
+  site_default_language?: string
+  /** A cookie the static home page reads for the interface language. */
+  site_language_cookie?: string
+  /** The Creation Studio origin; empty is https://canvas.corecode.live. */
+  canvas_studio_url?: string
+  /** Price board currencies, the default first; empty is CNY, USD and HKD. */
+  price_board_currencies?: string[]
+  /** Console surfaces this site hides; see `ConsoleSurface` in `@/lib/site`. */
+  console_hidden_surfaces?: string[]
   [key: string]: unknown
 }
 

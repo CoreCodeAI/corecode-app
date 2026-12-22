@@ -31,6 +31,7 @@ import { initializeFrontendCache } from '@/lib/frontend-cache'
 import { resolveLegacyRoute } from '@/lib/legacy-route'
 import { createAppQueryClient } from '@/lib/query-client'
 import { hasSessionHint } from '@/lib/session-hint'
+import { isIskraSite } from '@/lib/site'
 import { readCachedStatus, statusQueryOptions } from '@/lib/status-query'
 
 import { DirectionProvider } from './context/direction-provider'
@@ -44,6 +45,14 @@ import { routeTree } from './routeTree.gen'
 
 // Styles
 import './styles/index.css'
+
+// CoreCode fork: Iskra's palette, typefaces and brand components load only on
+// its own site, so they never reach corecode.live's first load
+// (src/lib/site.ts). Both start downloading here, beside the first requests.
+if (isIskraSite()) {
+  void import('./styles/iskra-theme')
+  void import('./components/iskra/iskra-brand')
+}
 
 // Ensure VChart theme is initialized before any chart mounts (prevents white default theme flash)
 // VChart theme is driven by our ThemeProvider (html.light/html.dark) via per-chart `theme` prop.

@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next'
 
 import { BrandWordmark } from '@/components/brand-wordmark'
 import { Dialog } from '@/components/dialog'
+import { IskraLogo } from '@/components/iskra/lazy'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { NotificationPopover } from '@/components/notification-popover'
 import { ProfileDropdown } from '@/components/profile-dropdown'
@@ -32,6 +33,7 @@ import { SystemUpdateAction } from '@/features/system-update/system-update-actio
 import { useNotifications } from '@/hooks/use-notifications'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { useTopNavLinks } from '@/hooks/use-top-nav-links'
+import { isIskraSite } from '@/lib/site'
 import { cn } from '@/lib/utils'
 import { useAuthStore } from '@/stores/auth-store'
 
@@ -233,22 +235,34 @@ export function PublicHeader(props: PublicHeaderProps) {
           >
             {/* Logo */}
             <div className='@container/system-brand flex min-w-0 flex-1 items-center gap-1 lg:min-w-36'>
-              <Link
-                to={homeUrl}
-                className='group flex min-w-0 items-center gap-2.5'
-              >
-                <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
-                  {logoContent}
-                </div>
-                {loading ? (
-                  <Skeleton className='h-4 w-16' />
-                ) : (
-                  <BrandWordmark
-                    name={displaySiteName}
-                    className='max-w-48 text-base leading-none'
-                  />
-                )}
-              </Link>
+              {/* CoreCode fork: Iskra's logo carries its own wordmark, and its
+                  home is the marketing site, a full page load. */}
+              {isIskraSite() && !customLogo ? (
+                <a
+                  href={homeUrl}
+                  title={displaySiteName}
+                  className='flex min-w-0 items-center transition-opacity hover:opacity-80'
+                >
+                  <IskraLogo />
+                </a>
+              ) : (
+                <Link
+                  to={homeUrl}
+                  className='group flex min-w-0 items-center gap-2.5'
+                >
+                  <div className='flex size-7 shrink-0 items-center justify-center transition-all duration-300 group-hover:scale-105'>
+                    {logoContent}
+                  </div>
+                  {loading ? (
+                    <Skeleton className='h-4 w-16' />
+                  ) : (
+                    <BrandWordmark
+                      name={displaySiteName}
+                      className='max-w-48 text-base leading-none'
+                    />
+                  )}
+                </Link>
+              )}
               <SystemUpdateAction presentation='version' />
             </div>
 

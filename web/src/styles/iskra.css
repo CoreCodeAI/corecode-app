@@ -1,0 +1,256 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+/*
+ * CoreCode fork: Iskra's brand layer, the palette, typefaces and accents of
+ * iskraapi.com's marketing site. `src/styles/iskra-theme.ts` loads this file
+ * only when the server writes data-site-theme="iskra" on <html>, so none of it
+ * reaches corecode.live. It is plain CSS, not Tailwind: a lazily loaded
+ * stylesheet cannot add utilities, so the Iskra components style themselves
+ * through the `iskra-*` classes below. The Iskra theme is dark-only
+ * (ThemeProvider), so every rule is scoped to the attribute, not to `.dark`.
+ */
+html[data-site-theme='iskra'] {
+  color-scheme: dark;
+  --font-ui-sans:
+    'Manrope Variable', 'Manrope', 'Noto Sans SC', 'PingFang SC',
+    'Microsoft YaHei', system-ui, sans-serif;
+  --font-body: var(--font-ui-sans);
+  --iskra-font-display: 'Unbounded Variable', 'Unbounded', var(--font-ui-sans);
+  --iskra-spark: #ff7a1a;
+  --iskra-spark-2: #ffc061;
+  --iskra-ember: #ff3d2e;
+
+  --background: #07060a;
+  --foreground: #f6f1ea;
+  --card: #0e0c12;
+  --card-foreground: #f6f1ea;
+  --popover: #131017;
+  --popover-foreground: #f6f1ea;
+  --primary: #ff7a1a;
+  --primary-foreground: #170900;
+  --secondary: #1a161e;
+  --secondary-foreground: #f6f1ea;
+  --muted: #141118;
+  --muted-foreground: #948e99;
+  --accent: color-mix(in oklch, #ff7a1a 14%, #07060a);
+  --accent-foreground: #f6f1ea;
+  --destructive: #ff5a4a;
+  --destructive-foreground: #fff6e6;
+  --success: #7bd88f;
+  --success-foreground: #07140a;
+  --warning: #ffc061;
+  --warning-foreground: #170900;
+  --info: #8fb4ff;
+  --info-foreground: #060a14;
+  --neutral: #948e99;
+  --neutral-foreground: #07060a;
+  --border: rgb(255 255 255 / 0.08);
+  --input: rgb(255 255 255 / 0.12);
+  --ring: #ffc061;
+  --chart-1: #ff7a1a;
+  --chart-2: #ffc061;
+  --chart-3: #ff3d2e;
+  --chart-4: #7bd88f;
+  --chart-5: #8fb4ff;
+  --overview-accent-1: #ff7a1a;
+  --overview-accent-2: #ffc061;
+  --overview-accent-3: #ff3d2e;
+  --sidebar: #0a090d;
+  --sidebar-foreground: #f6f1ea;
+  --sidebar-primary: #ff7a1a;
+  --sidebar-primary-foreground: #170900;
+  --sidebar-accent: color-mix(in oklch, #ff7a1a 12%, #0a090d);
+  --sidebar-accent-foreground: #f6f1ea;
+  --sidebar-border: rgb(255 255 255 / 0.07);
+  --sidebar-ring: #ffc061;
+  --skeleton-base: #16131a;
+  --skeleton-highlight: #221d27;
+  --table-row: transparent;
+  --table-header: rgb(255 255 255 / 0.025);
+  --table-header-hover: rgb(255 255 255 / 0.045);
+  --radius: 0.875rem;
+  background: #07060a;
+}
+
+html[data-site-theme='iskra'] body {
+  font-family: var(--font-ui-sans);
+  background:
+    radial-gradient(
+      1100px 520px at 85% -12%,
+      rgb(255 122 26 / 0.09),
+      transparent 62%
+    ),
+    radial-gradient(
+      900px 480px at -10% 110%,
+      rgb(255 61 46 / 0.05),
+      transparent 60%
+    ),
+    var(--background);
+  background-attachment: fixed;
+}
+
+html[data-site-theme='iskra'] ::selection {
+  background: rgb(255 122 26 / 0.35);
+  color: #fff6e6;
+}
+
+html[data-site-theme='iskra'] * {
+  scrollbar-color: rgb(255 255 255 / 0.14) transparent;
+}
+
+/* The site's display face for titles, in place of CoreCode's serif. */
+html[data-site-theme='iskra'] :is(h1, h2, h3),
+html[data-site-theme='iskra'] [data-slot='card-title'],
+html[data-site-theme='iskra'] [data-slot='dialog-title'],
+html[data-site-theme='iskra'] [data-slot='sheet-title'],
+html[data-site-theme='iskra'] [data-slot='alert-dialog-title'],
+html[data-site-theme='iskra'] [data-slot='drawer-title'] {
+  font-family: var(--iskra-font-display);
+  letter-spacing: -0.02em;
+  font-weight: 500;
+}
+
+/* Primary buttons: the site's spark gradient. */
+html[data-site-theme='iskra'] [data-slot='button'].bg-primary {
+  background-image: linear-gradient(135deg, #ffc061, #ff7a1a 45%, #ff3d2e);
+  color: #170900;
+  box-shadow:
+    0 0 0 1px rgb(255 200 120 / 0.4) inset,
+    0 8px 28px -12px rgb(255 110 20 / 0.7);
+}
+html[data-site-theme='iskra'] [data-slot='button'].bg-primary:hover {
+  filter: brightness(1.06);
+}
+
+/* Cards: soft glass like the site's glow cards. */
+html[data-site-theme='iskra'] [data-slot='card'] {
+  background-image: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.035),
+    rgb(255 255 255 / 0.01)
+  );
+}
+
+/* components/iskra/: the logo, the auth shell and the attribution. */
+.iskra-logo {
+  display: inline-flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.625rem;
+}
+.iskra-logo-mark {
+  width: 1.75rem;
+  height: 1.75rem;
+  flex-shrink: 0;
+}
+.iskra-wordmark {
+  font-family: var(--iskra-font-display);
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+}
+.iskra-wordmark-dot {
+  color: var(--iskra-spark-2);
+}
+
+.iskra-auth {
+  position: relative;
+  display: flex;
+  min-height: 100svh;
+  flex-direction: column;
+  overflow: hidden;
+}
+.iskra-auth-glow {
+  pointer-events: none;
+  position: absolute;
+  top: -20%;
+  left: 50%;
+  width: 1100px;
+  height: 620px;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    closest-side,
+    rgb(255 122 26 / 0.18),
+    transparent
+  );
+}
+.iskra-auth-header {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.25rem 1.25rem 0;
+}
+.iskra-auth-main {
+  position: relative;
+  z-index: 10;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1rem;
+}
+.iskra-auth-card {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 28px;
+  background: linear-gradient(
+    180deg,
+    rgb(255 255 255 / 0.04),
+    rgb(255 255 255 / 0.012)
+  );
+  box-shadow: 0 60px 160px -40px rgb(0 0 0 / 0.9);
+  backdrop-filter: blur(8px);
+  padding: 1.5rem;
+}
+.iskra-auth-footer {
+  position: relative;
+  z-index: 10;
+  padding: 0 1.25rem 1.5rem;
+  text-align: center;
+}
+@media (min-width: 640px) {
+  .iskra-auth-header {
+    padding: 1.75rem 2rem 0;
+  }
+  .iskra-auth-card {
+    width: 480px;
+    padding: 2.25rem;
+  }
+  .iskra-auth-footer {
+    padding: 0 2rem 1.5rem;
+  }
+}
+
+.iskra-attribution {
+  color: color-mix(in oklab, var(--muted-foreground) 70%, transparent);
+  font-size: 11px;
+  line-height: 1.6;
+}
+.iskra-attribution a {
+  text-underline-offset: 2px;
+  transition: color 160ms;
+}
+.iskra-attribution a:hover {
+  color: var(--foreground);
+  text-decoration: underline;
+}

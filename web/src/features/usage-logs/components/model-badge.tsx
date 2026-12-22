@@ -27,9 +27,11 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover'
+import { useSurfaceHidden } from '@/hooks/use-surface-hidden'
 import { getLobeIcon } from '@/lib/lobe-icon'
 import { resolveModelProvider } from '@/lib/model-provider'
 import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import { getBilledModel, isClaudeFallback } from '../lib/bill-explain'
 import { isResponseModelMismatch } from '../lib/response-model'
@@ -213,6 +215,8 @@ export function ResponseModelDetails(props: {
   observation: NonNullable<LogOtherData['response_model']>
 }) {
   const { t } = useTranslation()
+  const systemName = useSystemConfigStore((state) => state.config.systemName)
+  const showDocs = !useSurfaceHidden('corecode_docs')
   const mismatch = isResponseModelMismatch(props.observation)
   const fallback = isClaudeFallback(props.observation)
   const requested = props.observation.requested_model
@@ -274,23 +278,28 @@ export function ResponseModelDetails(props: {
         <div className='text-muted-foreground space-y-1 text-xs'>
           <p>
             {t(
-              "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. CoreCode did not change the model.",
-              { returned, requested }
+              "The answer came from {{returned}}, not the {{requested}} you asked for. Anthropic's safety check can send a request, and then the rest of that conversation for about an hour, to another model. {{site}} did not change the model.",
+              { returned, requested, site: systemName }
             )}
           </p>
           <p>
             {t(
               'Billed as {{requested}}, the model you asked for, not {{returned}}.',
               { returned, requested }
-            )}{' '}
-            <a
-              href='/docs/fallback/'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='underline underline-offset-2'
-            >
-              {t('Why this happens')}
-            </a>
+            )}
+            {showDocs && (
+              <>
+                {' '}
+                <a
+                  href='/docs/fallback/'
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='underline underline-offset-2'
+                >
+                  {t('Why this happens')}
+                </a>
+              </>
+            )}
           </p>
         </div>
       )}

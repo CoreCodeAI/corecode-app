@@ -30,6 +30,7 @@ import {
 import {
   STATUS_QUERY_KEY,
   ensureStatus,
+  mapStatusDataToConfig,
   statusQueryOptions,
 } from '@/lib/status-query'
 import { useSystemConfigStore } from '@/stores/system-config-store'
@@ -298,5 +299,25 @@ describe('the status request index.html sends', () => {
       (await queryClient.fetchQuery(statusQueryOptions))?.system_name
     ).toBe('network')
     expect(statusRequests).toEqual(['/api/status'])
+  })
+})
+
+describe('mapStatusDataToConfig site options', () => {
+  test('stores the hidden surfaces and price currencies a site sends', () => {
+    const config = mapStatusDataToConfig({
+      console_hidden_surfaces: ['corecode_docs', ' model_trace_banner '],
+      price_board_currencies: ['RUB', 'USD', 7],
+    })
+    expect(config.hiddenSurfaces).toEqual([
+      'corecode_docs',
+      'model_trace_banner',
+    ])
+    expect(config.priceBoardCurrencies).toEqual(['RUB', 'USD'])
+  })
+
+  test('stores empty lists for a server without the options', () => {
+    const config = mapStatusDataToConfig({ system_name: 'CoreCode' })
+    expect(config.hiddenSurfaces).toEqual([])
+    expect(config.priceBoardCurrencies).toEqual([])
   })
 })

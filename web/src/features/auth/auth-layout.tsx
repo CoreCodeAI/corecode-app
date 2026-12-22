@@ -16,8 +16,10 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
+import { IskraAuthLayout } from '@/components/iskra/lazy'
 import { LanguageSwitcher } from '@/components/language-switcher'
 import { ThemeSwitch } from '@/components/theme-switch'
+import { isIskraSite } from '@/lib/site'
 
 import {
   AuthBrandMark,
@@ -30,6 +32,9 @@ type AuthLayoutProps = {
 }
 
 export function AuthLayout(props: AuthLayoutProps) {
+  // CoreCode fork: the brand panel sells CoreCode's Claude relay; Iskra's
+  // site has its own shell.
+  if (isIskraSite()) return <IskraAuthLayout>{props.children}</IskraAuthLayout>
   return (
     <div className='bg-background grid min-h-svh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]'>
       <AuthBrandPanel />

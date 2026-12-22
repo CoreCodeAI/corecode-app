@@ -34,10 +34,14 @@
          Keep in sync with ThemeProvider and THEME_STORAGE_KEYS.mode. -->
     <script>
       ;(function () {
+        // A site theme the server writes on <html> (data-site-theme) is
+        // dark-only and brings its own theme-color.
+        var site = document.documentElement.getAttribute('data-site-theme')
         var theme = 'system'
         try {
           theme = localStorage.getItem('newapi:theme:v1:mode') || 'system'
         } catch (e) {}
+        if (site) theme = 'dark'
         if (theme !== 'dark' && theme !== 'light') {
           theme = window.matchMedia('(prefers-color-scheme: dark)').matches
             ? 'dark'
@@ -45,7 +49,7 @@
         }
         document.documentElement.classList.add(theme)
         var color = document.querySelector('meta[name="theme-color"]')
-        if (color && theme === 'dark') color.content = '#262624'
+        if (color && theme === 'dark' && !site) color.content = '#262624'
       })()
     </script>
     <!-- Send the page load's first API requests while the bundle downloads,

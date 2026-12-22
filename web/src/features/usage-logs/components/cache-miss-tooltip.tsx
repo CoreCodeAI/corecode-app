@@ -24,6 +24,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { useSurfaceHidden } from '@/hooks/use-surface-hidden'
 
 /**
  * Explains a costly cache miss on hover and focus. A miss that did not
@@ -34,6 +35,7 @@ export function CacheMissTooltip(props: {
   render: ReactElement
 }) {
   const { t } = useTranslation()
+  const showDocs = !useSurfaceHidden('corecode_docs')
 
   return (
     <Tooltip>
@@ -45,15 +47,20 @@ export function CacheMissTooltip(props: {
           <>
             {t(
               'Did not stream, long context, almost no cache hit. Likely a Claude Code auto mode check: before a tool call, it sends the conversation to the model, and little of that is cached.'
-            )}{' '}
-            <a
-              href='/docs/cache/#auto-mode'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='underline underline-offset-2'
-            >
-              {t('Learn more')}
-            </a>
+            )}
+            {showDocs && (
+              <>
+                {' '}
+                <a
+                  href='/docs/cache/#auto-mode'
+                  target='_blank'
+                  rel='noopener noreferrer'
+                  className='underline underline-offset-2'
+                >
+                  {t('Learn more')}
+                </a>
+              </>
+            )}
           </>
         )}
       </TooltipContent>

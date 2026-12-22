@@ -23,7 +23,9 @@ import { useTranslation } from 'react-i18next'
 import { PublicLayout } from '@/components/layout'
 import { PageTransition } from '@/components/page-transition'
 import { useDocumentTitle } from '@/hooks/use-document-title'
+import { useStatus } from '@/hooks/use-status'
 import { getLobeIcon } from '@/lib/lobe-icon'
+import { isSurfaceHidden } from '@/lib/site'
 
 import { LoadingSkeleton, ModelCheckBanner, PriceBoard } from './components'
 import { VIEW_MODES } from './constants'
@@ -52,8 +54,10 @@ export function Pricing() {
     priceRate,
     usdExchangeRate,
     hkdPerCny,
+    priceCurrencies,
   } = usePricingData()
-  const rates = { usdExchangeRate, hkdPerCny }
+  const { status } = useStatus()
+  const rates = { usdExchangeRate, hkdPerCny, configured: priceCurrencies }
   const url = usePricingUrlState(rates)
   const selectedModelName = url.model
   const money = priceMoney(url.currency, rates)
@@ -108,26 +112,30 @@ export function Pricing() {
               )}
             </p>
             {/* CoreCode fork: Claude Code is the product; lead with it. */}
-            <a
-              href='/docs/claude-code/'
-              className='border-primary/30 bg-primary/5 hover:bg-primary/10 mt-5 inline-flex max-w-full items-center gap-2 rounded-2xl border px-4 py-1.5 text-left text-sm font-medium transition-colors sm:rounded-full'
-            >
-              <span className='flex shrink-0 items-center' aria-hidden>
-                {getLobeIcon('Claude.Color', 18)}
-              </span>
-              <span className='text-pretty'>
-                {t(
-                  'Built for Claude Code: full Claude, below the official price'
-                )}
-              </span>
-              <ArrowRight className='size-4 shrink-0' aria-hidden />
-            </a>
+            {!isSurfaceHidden(status, 'claude_code_banner') && (
+              <a
+                href='/docs/claude-code/'
+                className='border-primary/30 bg-primary/5 hover:bg-primary/10 mt-5 inline-flex max-w-full items-center gap-2 rounded-2xl border px-4 py-1.5 text-left text-sm font-medium transition-colors sm:rounded-full'
+              >
+                <span className='flex shrink-0 items-center' aria-hidden>
+                  {getLobeIcon('Claude.Color', 18)}
+                </span>
+                <span className='text-pretty'>
+                  {t(
+                    'Built for Claude Code: full Claude, below the official price'
+                  )}
+                </span>
+                <ArrowRight className='size-4 shrink-0' aria-hidden />
+              </a>
+            )}
           </header>
 
           <main className='flex min-w-0 flex-col gap-4'>
             {/* CoreCode fork: the fingerprint check sits above the prices it vouches for on a
                 wide screen, and below them on a phone, where prices come first. */}
-            <ModelCheckBanner className='order-last md:order-none' />
+            {!isSurfaceHidden(status, 'model_trace_banner') && (
+              <ModelCheckBanner className='order-last md:order-none' />
+            )}
 
             <PriceBoard
               models={models || []}

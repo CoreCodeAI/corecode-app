@@ -18,10 +18,17 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 
-import { Sidebar, SidebarContent, SidebarRail } from '@/components/ui/sidebar'
+import { IskraAttribution } from '@/components/iskra/lazy'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarRail,
+} from '@/components/ui/sidebar'
 import { useLayout } from '@/context/layout-provider'
 import { useSidebarView } from '@/hooks/use-sidebar-view'
 import { MOTION_TRANSITION, MOTION_VARIANTS } from '@/lib/motion'
+import { isIskraSite } from '@/lib/site'
 
 import { NavGroup } from './nav-group'
 import { SidebarBalance } from './sidebar-balance'
@@ -73,6 +80,12 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarBalance />
+      {/* CoreCode fork: Iskra's AGPLv3 §7 attribution and §13 source link. */}
+      {isIskraSite() && (
+        <SidebarFooter className='px-4 pb-3 group-data-[collapsible=icon]:hidden'>
+          <IskraAttribution />
+        </SidebarFooter>
+      )}
       <SidebarRail />
     </Sidebar>
   )

@@ -26,8 +26,29 @@ For commercial licensing, please contact support@quantumnous.com
 import { API_KEY_STATUS } from '@/features/keys/constants'
 import type { ApiKey } from '@/features/keys/types'
 
-/** The one place the canvas origin is written. */
+/** CoreCode's canvas origin, which a site without `canvas_studio_url` uses. */
 export const CANVAS_ORIGIN = 'https://canvas.corecode.live'
+
+/**
+ * The canvas origin a site serves: `canvas_studio_url` from `/api/status`
+ * when it is an http(s) URL, else {@link CANVAS_ORIGIN}. A path, query or
+ * fragment in the option is dropped, since the key goes in the fragment.
+ */
+export function canvasOrigin(
+  status: Record<string, unknown> | null | undefined
+): string {
+  const raw = status?.canvas_studio_url
+  if (typeof raw !== 'string' || !raw.trim()) return CANVAS_ORIGIN
+  try {
+    const url = new URL(raw.trim())
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') {
+      return CANVAS_ORIGIN
+    }
+    return url.origin
+  } catch {
+    return CANVAS_ORIGIN
+  }
+}
 
 /** The key the canvas entry looks for first, and creates on request. */
 export const CANVAS_KEY_NAME = '创作台'
@@ -62,11 +83,18 @@ export function pickCanvasKey<
   )
 }
 
-/** The canvas URL for a server address and a full key (with its `sk-`). */
-export function buildCanvasUrl(serverAddress: string, fullKey: string): string {
+/**
+ * The canvas URL for a server address and a full key (with its `sk-`), on
+ * `origin` ({@link canvasOrigin}) or CoreCode's canvas.
+ */
+export function buildCanvasUrl(
+  serverAddress: string,
+  fullKey: string,
+  origin: string = CANVAS_ORIGIN
+): string {
   const fragment = [
     `baseUrl=${encodeURIComponent(serverAddress)}`,
     `apiKey=${encodeURIComponent(fullKey)}`,
   ].join('&')
-  return `${CANVAS_ORIGIN}/#${fragment}`
+  return `${origin}/#${fragment}`
 }
