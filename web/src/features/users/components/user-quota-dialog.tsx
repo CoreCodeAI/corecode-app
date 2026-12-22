@@ -27,7 +27,11 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useDebounce } from '@/hooks/use-debounce'
 import { useStatus } from '@/hooks/use-status'
-import { getCurrencyDisplay, getCurrencyLabel } from '@/lib/currency'
+import {
+  getCurrencyDisplay,
+  getCurrencyLabel,
+  sitePaymentCurrency,
+} from '@/lib/currency'
 import { formatQuota, parseQuotaFromDollars } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
 import { AuthOperationError } from '@/lib/secure-verification'
@@ -162,7 +166,7 @@ export function UserQuotaDialog(props: UserQuotaDialogProps) {
         description: t(
           'Confirm your identity before recording {{money}} received, which credits {{credited}}.',
           {
-            money: `¥${moneyValue.toLocaleString()}`,
+            money: `${sitePaymentCurrency().symbol}${moneyValue.toLocaleString()}`,
             credited: formatQuota(creditedQuota),
           }
         ),

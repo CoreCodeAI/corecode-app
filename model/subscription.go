@@ -11,6 +11,7 @@ import (
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/pkg/cachex"
+	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/samber/hot"
 	"github.com/shopspring/decimal"
 	"gorm.io/gorm"
@@ -818,6 +819,9 @@ func AdminBindSubscription(userId int, planId int, sourceNote string) (*common.M
 	return nil, nil
 }
 
+// calcSubscriptionBalanceQuota is the wallet quota a plan costs. A plan is
+// priced in the site's payment currency, Price of which buys one unit of
+// credit, as it does in a top-up.
 func calcSubscriptionBalanceQuota(priceAmount float64) (int, error) {
 	if priceAmount <= 0 {
 		return 0, nil
@@ -825,8 +829,12 @@ func calcSubscriptionBalanceQuota(priceAmount float64) (int, error) {
 	if common.QuotaPerUnit <= 0 {
 		return 0, common.NewMessage("Quota unit is misconfigured")
 	}
+	if operation_setting.Price <= 0 {
+		return 0, common.NewMessage("Quota unit is misconfigured")
+	}
 	quota := decimal.NewFromFloat(priceAmount).
 		Mul(decimal.NewFromFloat(common.QuotaPerUnit)).
+		Div(decimal.NewFromFloat(operation_setting.Price)).
 		Ceil()
 	return common.WalletQuotaFromDecimalStrict(quota)
 }

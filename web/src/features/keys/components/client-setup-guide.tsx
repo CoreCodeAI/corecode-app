@@ -265,7 +265,14 @@ export function ClientSetupGuide(props: ClientSetupGuideProps) {
     try {
       const apiKey = await resolveKey()
       if (!apiKey) return
-      openDeepLink(buildMagpieImportURL({ baseUrl, apiKey, providerName }))
+      openDeepLink(
+        buildMagpieImportURL({
+          baseUrl,
+          apiKey,
+          providerName,
+          logo: status?.logo,
+        })
+      )
       setDeepLinkOpened('magpie')
     } finally {
       setBusy(null)

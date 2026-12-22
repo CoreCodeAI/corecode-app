@@ -18,6 +18,8 @@ For commercial licensing, please contact support@quantumnous.com
 */
 import type { TFunction } from 'i18next'
 
+import { sitePaymentCurrency } from '@/lib/currency'
+
 import { DEFAULT_DISCOUNT_RATE, PAYMENT_TYPES } from '../constants'
 
 // ============================================================================
@@ -65,21 +67,23 @@ export function formatCurrency(amount: number | string): string {
 
 /**
  * Format an amount in the payment currency, such as what a customer paid or
- * what a commission payout sends. Top-ups are charged in CNY, whatever
- * currency the console displays quota in.
+ * what a commission payout sends. Top-ups are charged in the site's payment
+ * currency, whatever currency the console displays quota in.
  */
 export function formatPaymentMoney(amount: number): string {
-  return `¥${formatCurrency(amount)}`
+  return `${sitePaymentCurrency().symbol}${formatCurrency(amount)}`
 }
 
 /**
- * Format what a customer is about to pay in CNY, with the symbol the
- * interface language reads unambiguously: ¥ in Chinese, CN¥ or 元 elsewhere,
- * where a bare ¥ reads as yen. Pass the Intl locale of the interface language.
+ * Format what a customer is about to pay. Yuan take the symbol the interface
+ * language reads unambiguously: ¥ in Chinese, CN¥ or 元 elsewhere, where a bare
+ * ¥ reads as yen. Rubles read as they do on the price board. Pass the Intl
+ * locale of the interface language.
  */
 export function formatChargeMoney(amount: number, locale?: string): string {
   const numeric = Number(amount)
   if (!Number.isFinite(numeric)) return '-'
+  if (sitePaymentCurrency().code !== 'CNY') return formatPaymentMoney(numeric)
   return new Intl.NumberFormat(locale ?? 'zh-CN', {
     style: 'currency',
     currency: 'CNY',
@@ -90,7 +94,7 @@ export function formatChargeMoney(amount: number, locale?: string): string {
 
 /**
  * Format what a payment method charges: US dollars for NOWPayments (paid in
- * USDT or USDC at one dollar each), CNY for every other method.
+ * USDT or USDC at one dollar each), the site's currency for every other method.
  */
 export function formatMethodPaymentMoney(
   amount: number,

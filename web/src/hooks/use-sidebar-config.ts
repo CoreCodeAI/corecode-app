@@ -53,6 +53,7 @@ const DEFAULT_SIDEBAR_MODULES: SidebarModulesAdminConfig = {
     midjourney: true,
     task: true,
     status: true,
+    pelican: true,
   },
   personal: {
     enabled: true,
@@ -145,6 +146,7 @@ const URL_TO_CONFIG_MAP: Record<string, { section: string; module: string }> = {
   '/usage-logs/drawing': { section: 'console', module: 'midjourney' },
   '/usage-logs/task': { section: 'console', module: 'task' },
   '/service-status': { section: 'console', module: 'status' },
+  '/pelican': { section: 'console', module: 'pelican' },
   '/wallet': { section: 'personal', module: 'topup' },
   '/invitations': { section: 'personal', module: 'invitation' },
   '/profile': { section: 'personal', module: 'personal' },

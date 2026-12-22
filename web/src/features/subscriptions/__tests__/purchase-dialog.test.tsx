@@ -30,6 +30,8 @@ import type {
   NowPaymentsCurrency,
   PaymentMethod,
 } from '@/features/wallet/types'
+import { statusQueryOptions } from '@/lib/status-query'
+import { useSystemConfigStore } from '@/stores/system-config-store'
 
 import * as subscriptionApi from '../api'
 import { SubscriptionPurchaseDialog } from '../components/dialogs/subscription-purchase-dialog'
@@ -38,6 +40,7 @@ import type { PlanRecord } from '../types'
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  useSystemConfigStore.getState().setConfig({ priceBoardCurrencies: undefined })
 })
 
 const plan: PlanRecord = {
@@ -110,6 +113,32 @@ describe('subscription purchase dialog', () => {
     expect(
       screen.getByRole('button', { name: 'Pay with Balance' })
     ).toBeVisible()
+  })
+
+  // 299 rubles at 82 a unit is 3.65 units of credit, not 299.
+  it('prices a ruble plan and its balance cost at the top-up price', () => {
+    useSystemConfigStore
+      .getState()
+      .setConfig({ priceBoardCurrencies: ['RUB', 'USD'] })
+    const client = new QueryClient()
+    client.setQueryData<unknown>(statusQueryOptions.queryKey, { price: 82 })
+    const rubles = { ...plan.plan, price_amount: 299, allow_balance_pay: true }
+    render(
+      <QueryClientProvider client={client}>
+        <SubscriptionPurchaseDialog
+          open
+          onOpenChange={vi.fn()}
+          plan={{ plan: rubles }}
+          userQuota={2_000_000}
+        />
+      </QueryClientProvider>
+    )
+
+    expect(screen.getByText('₽299')).toBeVisible()
+    expect(screen.getByText(/\$3\.65/)).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Pay with Balance' })
+    ).toBeEnabled()
   })
 
   // A user with a deposit address gets no NOWPayments currencies from the

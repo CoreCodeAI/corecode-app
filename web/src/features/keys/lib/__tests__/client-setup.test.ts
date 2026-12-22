@@ -89,6 +89,17 @@ describe('buildClientSetupSnippet', () => {
     )
   })
 
+  test('a site name with a space stays one argument of the Magpie command', () => {
+    const lineFor = (providerName: string) =>
+      buildClientSetupSnippet('magpie', { ...args, providerName }).split('\n')
+    const lines = lineFor('Искра API')
+    expect(lines[0]).toBe(
+      "magpie provider add 'Искра API' anthropic=https://corecode.live \\"
+    )
+    expect(lines[4]).toBe('magpie provider test api')
+    expect(lineFor("Bob's")[0]).toContain(String.raw`add 'Bob'\''s' anthropic`)
+  })
+
   test('the Magpie snippets add one provider for every agent and switch theirs to it', () => {
     const add = [
       'magpie provider add CoreCode anthropic=https://corecode.live \\',
@@ -337,6 +348,20 @@ describe('buildMagpieImportURL', () => {
     expect(params.get('balance_path')).toBe(
       '$(data.user_quota.total_available + data.user_quota.subscription_available) / 500000'
     )
+  })
+
+  test("takes another site's own id and logo, leaving the CoreCode preset alone", () => {
+    const other = new URLSearchParams(
+      new URL(
+        buildMagpieImportURL({
+          ...args,
+          providerName: 'Искра API',
+          logo: 'https://relay.example/icon.svg',
+        })
+      ).hash.slice(1)
+    )
+    expect(other.get('id')).toBe('api')
+    expect(other.get('icon')).toBe('https://relay.example/icon.svg')
   })
 
   test('encodes special characters', () => {

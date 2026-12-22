@@ -293,6 +293,17 @@ describe('customer sidebar defaults', () => {
     expect(titlesOf(userOff.result)).not.toContain('Service Status')
   })
 
+  it('hides Pelican Test only when the administrator or the customer turns it off', () => {
+    const legacy = sidebarFor({ console: { enabled: true, log: true } })
+    expect(titlesOf(legacy.result)).toContain('Pelican Test')
+    const adminOff = sidebarFor({ console: { enabled: true, pelican: false } })
+    expect(titlesOf(adminOff.result)).not.toContain('Pelican Test')
+    const userOff = sidebarFor(undefined, {
+      console: { enabled: true, pelican: false },
+    })
+    expect(titlesOf(userOff.result)).not.toContain('Pelican Test')
+  })
+
   it('leaves an administrator the full view with Task Logs and Dashboard', () => {
     const { result } = sidebarFor(undefined, undefined, true, ROLE.ADMIN)
     expect(titlesOf(result)).toEqual(

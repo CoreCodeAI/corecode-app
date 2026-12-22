@@ -36,6 +36,7 @@ import {
 import { bonusRateToPercent } from '@/features/wallet/lib/bonus'
 import { paymentMethodName } from '@/features/wallet/lib/payment-names'
 import type { NowPaymentsCurrency } from '@/features/wallet/types'
+import { useStatus } from '@/hooks/use-status'
 import { useSystemConfig } from '@/hooks/use-system-config'
 import { formatQuota } from '@/lib/format'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -86,6 +87,7 @@ interface Props {
 export function SubscriptionPurchaseDialog(props: Props) {
   const { t } = useTranslation()
   const { currency } = useSystemConfig()
+  const { status } = useStatus()
   const [paying, setPaying] = useState(false)
   const [selectedMethod, setSelectedMethod] = useState('')
   const [selectedNowPaymentsCurrency, setSelectedNowPaymentsCurrency] =
@@ -139,9 +141,12 @@ export function SubscriptionPurchaseDialog(props: Props) {
     currency?.quotaPerUnit && currency.quotaPerUnit > 0
       ? currency.quotaPerUnit
       : DEFAULT_CURRENCY_CONFIG.quotaPerUnit
+  // A plan is priced in the payment currency, and `price` of it buys one unit
+  // of credit; the server charges the balance the same way.
+  const pricePerUnit = Number(status?.price) > 0 ? Number(status?.price) : 1
   const balanceCost = Math.max(
     0,
-    Math.ceil(Number(plan.price_amount || 0) * quotaPerUnit)
+    Math.ceil((Number(plan.price_amount || 0) * quotaPerUnit) / pricePerUnit)
   )
   const userQuota = Math.max(0, Number(props.userQuota || 0))
   const allowBalancePay = plan.allow_balance_pay !== false
