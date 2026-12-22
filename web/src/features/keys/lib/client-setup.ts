@@ -181,6 +181,12 @@ export function getMagpieProviderId(providerName: string): string {
   return slug || 'corecode'
 }
 
+/** A provider name as one shell word: "Искра API" would otherwise be two. */
+function shellWord(value: string): string {
+  if (/^[\w.-]+$/.test(value)) return value
+  return `'${value.replaceAll("'", String.raw`'\''`)}'`
+}
+
 export function buildClientSetupSnippet(
   target: ClientSetupTarget,
   args: {
@@ -269,7 +275,7 @@ export function buildClientSetupSnippet(
           ? `magpie claude ${id}/${pickClaudeModels(args.models)[0]}`
           : `magpie codex ${id}/${pickCodexModel(args.models)}`
       return [
-        `magpie provider add ${args.providerName} anthropic=${args.baseUrl} \\`,
+        `magpie provider add ${shellWord(args.providerName)} anthropic=${args.baseUrl} \\`,
         `  url=${args.baseUrl}/v1 responses=${args.baseUrl}/v1 key=${args.apiKey} \\`,
         `  balance=${args.baseUrl}${MAGPIE_BALANCE_PATH} 'balance.path=${MAGPIE_BALANCE_FIELD}'`,
         `magpie provider auto-include ${id} '*'`,
@@ -338,7 +344,7 @@ export const CC_SWITCH_USAGE_SCRIPT = `({
     return {
       isValid: true,
       planName: "无限额度密钥",
-      extra: "要显示账户余额，请在 CoreCode 控制台编辑此密钥，开启“允许查询用户额度”"
+      extra: "要显示账户余额，请在控制台编辑此密钥，开启“允许查询用户额度”"
     };
   }
 })`
@@ -397,8 +403,9 @@ const MAGPIE_BALANCE_FIELD =
 /**
  * Web link for Magpie's one-click import. Everything rides in the fragment, so
  * the key never reaches a server; the page hands it to `magpie://import`, and
- * Magpie shows a confirmation before it saves. The shared id replaces the
- * built-in CoreCode preset instead of adding a second provider. No `models`:
+ * Magpie shows a confirmation before it saves. The id is the one the CLI snippet
+ * gives: CoreCode's replaces Magpie's built-in preset instead of adding a second
+ * provider, and another site's leaves that preset alone. No `models`:
  * Magpie then reads /v1/models with the key, so each agent sees what that key
  * can call, GPT models included on an Auto key. The balance query shows the
  * account's balance on the provider card.
@@ -407,17 +414,24 @@ export function buildMagpieImportURL(args: {
   baseUrl: string
   apiKey: string
   providerName: string
+  /** The site's logo; a relative or missing one falls back to CoreCode's. */
+  logo?: string
 }): string {
   const params = new URLSearchParams()
   params.set('name', args.providerName)
-  params.set('id', 'corecode')
+  params.set('id', getMagpieProviderId(args.providerName))
   params.set('chat', `${args.baseUrl}/v1`)
   params.set('responses', `${args.baseUrl}/v1`)
   params.set('anthropic', args.baseUrl)
   params.set('key', args.apiKey)
   params.set('website', args.baseUrl)
   params.set('keys', `${args.baseUrl}/keys`)
-  params.set('icon', `${args.baseUrl}/brand/logo.svg`)
+  params.set(
+    'icon',
+    args.logo && /^https?:\/\//.test(args.logo)
+      ? args.logo
+      : `${args.baseUrl}/brand/logo.svg`
+  )
   params.set('balance', `${args.baseUrl}${MAGPIE_BALANCE_PATH}`)
   params.set('balance_path', MAGPIE_BALANCE_FIELD)
   return `https://usemagpie.ai/import#${params.toString()}`

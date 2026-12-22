@@ -73,6 +73,7 @@ export const SIDEBAR_MODULES_DEFAULT: SidebarModulesAdminConfig = {
     midjourney: true,
     task: true,
     status: true,
+    pelican: true,
   },
   personal: {
     enabled: true,

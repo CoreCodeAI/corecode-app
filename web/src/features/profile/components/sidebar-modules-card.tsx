@@ -122,6 +122,13 @@ export function SidebarModulesCard() {
           title: t('Service Status'),
           description: t('Live success rate and latency of each group'),
         },
+        {
+          key: 'pelican',
+          title: t('Pelican Test'),
+          description: t(
+            "Each group's model draws the same prompt on a schedule, so you can compare models by looking at the artwork."
+          ),
+        },
       ],
     },
     {

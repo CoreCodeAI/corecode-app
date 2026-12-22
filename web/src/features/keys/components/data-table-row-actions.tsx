@@ -171,6 +171,7 @@ export function DataTableRowActions<TData>({
       baseUrl: getAnthropicBaseUrl(serverAddress, window.location.origin),
       apiKey: realKey,
       providerName: status?.system_name?.trim() || 'CoreCode',
+      logo: status?.logo,
     })
     openDeepLink(url)
   }
