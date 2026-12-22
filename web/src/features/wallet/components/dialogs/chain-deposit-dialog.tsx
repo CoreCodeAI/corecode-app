@@ -27,8 +27,12 @@ import { CopyButton } from '@/components/copy-button'
 import { Dialog } from '@/components/dialog'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toIntlLocale } from '@/i18n/languages'
-import { formatCurrencyFromUSD } from '@/lib/currency'
+import {
+  formatCurrencyFromUSD,
+  formatLocalCurrencyAmount,
+} from '@/lib/currency'
 import { handleServerError } from '@/lib/handle-server-error'
 
 import {
@@ -40,11 +44,19 @@ import {
 } from '../../api'
 import { bonusRateToPercent } from '../../lib/bonus'
 import {
+  chainDepositAddressGroups,
   chainDepositTokenUrl,
   shownChainDepositTransfer,
   splitDepositAddress,
   usableChainDepositNetworks,
 } from '../../lib/chain-deposit'
+import {
+  bonusPercent,
+  chainBonusTierFor,
+  chainBonusTiers,
+  coinsForAmount,
+  displayUnitsPerCoin,
+} from '../../lib/chain-topup'
 import { formatChargeMoney } from '../../lib/format'
 import { ChainDepositProgress } from './chain-deposit-progress'
 
@@ -68,6 +80,14 @@ interface ChainDepositDialogProps {
   onChecked?: () => void
   /** The bonus every on-chain deposit earns on top of the tiers, as a fraction */
   bonusRate?: number
+  /**
+   * The amount picked in ChainTopupSection, in the display currency. Set, the
+   * dialog shows the coins it takes and its bonus by the on-chain tiers
+   * (bonusTiers) instead of asking for a quote of amount.
+   */
+  displayAmount?: number
+  /** The on-chain deposit's own tiers, display amount to fraction */
+  bonusTiers?: Record<string, number>
 }
 
 /**
@@ -82,6 +102,8 @@ export function ChainDepositDialog({
   amount,
   onChecked,
   bonusRate = 0,
+  displayAmount,
+  bonusTiers,
 }: ChainDepositDialogProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -104,7 +126,7 @@ export function ChainDepositDialog({
   // An estimate only: a failed quote hides it and leaves the address usable.
   const quoteQuery = useQuery({
     queryKey: ['chain-deposit-quote', amount],
-    enabled: open && amount > 0,
+    enabled: open && amount > 0 && displayAmount === undefined,
     retry: false,
     staleTime: 60_000,
     queryFn: async () => {
@@ -177,7 +199,39 @@ export function ChainDepositDialog({
   }, [activityQuery.data, onChecked])
 
   const networks = usableChainDepositNetworks(address?.networks)
-  const addressParts = address ? splitDepositAddress(address.address) : null
+  // The EVM address, and TRON's own when the service offers TRON. With no
+  // network to list, the address is still shown, as it always was.
+  const groups = chainDepositAddressGroups(address)
+  const [selectedGroup, setSelectedGroup] = useState('evm')
+  const group =
+    groups.find((item) => item.key === selectedGroup) ??
+    groups[0] ??
+    (address
+      ? { key: 'evm', address: address.address, networks: [] }
+      : undefined)
+  const isTron = !!group && group.key !== 'evm'
+  const offersTron = groups.length > 1
+  const addressParts = group ? splitDepositAddress(group.address) : null
+
+  let networkWarning = t(
+    'Send only on BNB Smart Chain (BEP-20) or Arbitrum One. Other networks are not supported.'
+  )
+  if (isTron) {
+    networkWarning = t(
+      'Send only USDT on TRON (TRC-20) to this address. Other networks and tokens are not supported.'
+    )
+  } else if (offersTron) {
+    networkWarning = t(
+      'Send only on BNB Smart Chain (BEP-20) or Arbitrum One to this address. For TRON (TRC-20), use the TRON address.'
+    )
+  }
+
+  const coinRate = displayUnitsPerCoin()
+  const pickedAmount = displayAmount && displayAmount > 0 ? displayAmount : 0
+  const pickedTier = chainBonusTierFor(
+    chainBonusTiers(bonusTiers),
+    pickedAmount
+  )
 
   return (
     <Dialog
@@ -227,7 +281,7 @@ export function ChainDepositDialog({
         </div>
       )}
 
-      {address && (
+      {address && group && (
         <div className='space-y-4 py-2'>
           {bonusRate > 0 && (
             <div className='text-success flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium'>
@@ -240,6 +294,31 @@ export function ChainDepositDialog({
           )}
           {transfer && (
             <ChainDepositProgress transfer={transfer} networks={networks} />
+          )}
+          {pickedAmount > 0 && (
+            <div className='rounded-lg border px-3 py-2.5 text-sm'>
+              <div className='font-medium'>
+                {t(
+                  isTron
+                    ? 'Send {{coins}} USDT to get {{amount}}'
+                    : 'Send {{coins}} USDT or USDC to get {{amount}}',
+                  {
+                    coins: coinsForAmount(pickedAmount, coinRate),
+                    amount: formatLocalCurrencyAmount(pickedAmount),
+                  }
+                )}
+              </div>
+              {pickedTier && (
+                <div className='text-success mt-0.5 text-xs'>
+                  {t('Plus a {{percent}}% bonus: {{bonus}}', {
+                    percent: bonusPercent(pickedTier.rate),
+                    bonus: formatLocalCurrencyAmount(
+                      pickedAmount * pickedTier.rate
+                    ),
+                  })}
+                </div>
+              )}
+            </div>
           )}
           {quote && (
             <div className='rounded-lg border p-4'>
@@ -316,9 +395,21 @@ export function ChainDepositDialog({
             </div>
           )}
 
+          {offersTron && (
+            <Tabs value={group.key} onValueChange={setSelectedGroup}>
+              <TabsList className='w-full'>
+                {groups.map((item) => (
+                  <TabsTrigger key={item.key} value={item.key}>
+                    {item.key === 'evm' ? 'BSC · Arbitrum' : 'TRON'}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+          )}
+
           <div className='flex flex-col items-center gap-3'>
             <div className='rounded-lg bg-white p-3'>
-              <QRCodeSVG value={address.address} size={160} />
+              <QRCodeSVG value={group.address} size={160} />
             </div>
             <code className='bg-muted w-full rounded-md px-3 py-2 text-center font-mono text-sm break-all sm:text-base'>
               <span className='text-primary font-semibold'>
@@ -332,7 +423,7 @@ export function ChainDepositDialog({
               </span>
             </code>
             <CopyButton
-              value={address.address}
+              value={group.address}
               variant='outline'
               size='sm'
               tooltip={t('Copy address')}
@@ -345,11 +436,7 @@ export function ChainDepositDialog({
           <Alert variant='destructive'>
             <AlertDescription>
               <ul className='list-inside list-disc space-y-1'>
-                <li>
-                  {t(
-                    'Send only on BNB Smart Chain (BEP-20) or Arbitrum One. Other networks are not supported.'
-                  )}
-                </li>
+                <li>{networkWarning}</li>
                 <li>
                   {t(
                     'Send only the tokens listed below. Tokens on other chains are not credited automatically.'
@@ -360,7 +447,7 @@ export function ChainDepositDialog({
           </Alert>
 
           <div className='divide-y rounded-lg border text-sm'>
-            {networks.map((network) => (
+            {group.networks.map((network) => (
               <div
                 key={network.network}
                 className='flex items-center justify-between gap-2 px-3 py-2'
@@ -407,21 +494,54 @@ export function ChainDepositDialog({
           </div>
 
           <ul className='text-muted-foreground list-inside list-disc space-y-1 text-xs'>
-            <li>
-              {t(
-                'Any amount of at least 1 USD is credited at the wallet rate, with the top-up bonus and the on-chain bonus. A smaller amount waits until your deposits add up to 1 USD.'
-              )}
-            </li>
-            <li>
-              {t(
-                'Deposits on both networks are usually credited within a minute of the transfer.'
-              )}
-            </li>
-            <li>
-              {t(
-                'Your transfer appears at the top of this window within seconds of reaching the chain. If it does not, press the button below.'
-              )}
-            </li>
+            {displayAmount === undefined ? (
+              <li>
+                {t(
+                  'Any amount of at least 1 USD is credited at the wallet rate, with the top-up bonus and the on-chain bonus. A smaller amount waits until your deposits add up to 1 USD.'
+                )}
+              </li>
+            ) : (
+              <>
+                <li>
+                  {t(
+                    isTron
+                      ? 'Any amount of at least 1 coin is credited, {{amount}} per USDT. A smaller amount waits until your deposits add up to 1 coin.'
+                      : 'Any amount of at least 1 coin is credited, {{amount}} per USDT or USDC. A smaller amount waits until your deposits add up to 1 coin.',
+                    { amount: formatLocalCurrencyAmount(coinRate) }
+                  )}
+                </li>
+                <li>
+                  {t(
+                    'What arrives is counted: when withdrawing from an exchange, add its fee on top.'
+                  )}
+                </li>
+                <li>
+                  {t(
+                    'The bonus is read on each credit: transfers credited apart do not add up to a higher tier.'
+                  )}
+                </li>
+              </>
+            )}
+            {isTron ? (
+              <li>
+                {t(
+                  'TRON transfers do not appear in this window. They are usually credited within two minutes of reaching the chain. If not, press the button below.'
+                )}
+              </li>
+            ) : (
+              <>
+                <li>
+                  {t(
+                    'Deposits on both networks are usually credited within a minute of the transfer.'
+                  )}
+                </li>
+                <li>
+                  {t(
+                    'Your transfer appears at the top of this window within seconds of reaching the chain. If it does not, press the button below.'
+                  )}
+                </li>
+              </>
+            )}
           </ul>
         </div>
       )}

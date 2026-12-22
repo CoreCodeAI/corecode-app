@@ -78,6 +78,13 @@ const ChainDepositDialog = lazy(() =>
   }))
 )
 
+// Shown only to a wallet priced in the display currency, so it loads apart.
+const ChainTopupSection = lazy(() =>
+  import('./components/chain-topup-section').then((module) => ({
+    default: module.ChainTopupSection,
+  }))
+)
+
 interface WalletProps {
   initialShowHistory?: boolean
 }
@@ -101,11 +108,32 @@ export function Wallet(props: WalletProps) {
   const [selectedCreemProduct, setSelectedCreemProduct] =
     useState<CreemProduct | null>(null)
   const [chainDepositOpen, setChainDepositOpen] = useState(false)
+  // The amount picked in ChainTopupSection, in the display currency.
+  const [chainDepositDisplayAmount, setChainDepositDisplayAmount] =
+    useState<number>()
   const [showSubscriptionPanel, setShowSubscriptionPanel] = useState(true)
 
   const { status } = useStatus()
   const { currency } = useSystemConfig()
   const { topupInfo, presetAmounts, loading: topupLoading } = useTopupInfo()
+  // With presets in the display currency, the on-chain deposit has its own
+  // add-funds form, used when the wallet offers no other way to pay.
+  const chainDepositAmountOptions = topupInfo?.chain_deposit_amount_options
+  const chainTopup =
+    topupInfo?.chain_deposit_available &&
+    chainDepositAmountOptions &&
+    chainDepositAmountOptions.length > 0 ? (
+      <Suspense fallback={null}>
+        <ChainTopupSection
+          amountOptions={chainDepositAmountOptions}
+          bonusTiers={topupInfo.chain_deposit_bonus_tiers ?? undefined}
+          onPay={(amount) => {
+            setChainDepositDisplayAmount(amount)
+            setChainDepositOpen(true)
+          }}
+        />
+      </Suspense>
+    ) : undefined
 
   // Calculate effective exchange rate - when display type is USD, use rate of 1
   const effectiveUsdExchangeRate = useMemo(() => {
@@ -425,6 +453,7 @@ export function Wallet(props: WalletProps) {
                     enableWaffoPancakeTopup={
                       topupInfo?.enable_waffo_pancake_topup
                     }
+                    chainTopup={chainTopup}
                   />
                 </div>
 
@@ -485,6 +514,8 @@ export function Wallet(props: WalletProps) {
             open={chainDepositOpen}
             onOpenChange={setChainDepositOpen}
             amount={topupAmount}
+            displayAmount={chainDepositDisplayAmount}
+            bonusTiers={topupInfo?.chain_deposit_bonus_tiers ?? undefined}
             onChecked={() => void awaitPayment('chain')}
             bonusRate={Number(
               topupInfo?.pay_methods?.find((method) =>

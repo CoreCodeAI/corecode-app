@@ -56,6 +56,8 @@ export interface ChainDepositNetwork {
   network: string
   name: string
   chain_id: number
+  /** Set on a network whose address is not the EVM one: TRON */
+  address?: string
   tokens: ChainDepositToken[]
 }
 
@@ -250,6 +252,13 @@ export interface TopupInfo {
   waffo_pancake_min_topup?: number
   /** Whether the on-chain deposit address method is open to this user */
   chain_deposit_available?: boolean
+  /**
+   * Preset amounts in the display currency. Set, a wallet whose only way to
+   * add funds is the on-chain deposit takes an amount in that currency.
+   */
+  chain_deposit_amount_options?: number[] | null
+  /** The on-chain deposit's own bonus tiers, display amount to fraction */
+  chain_deposit_bonus_tiers?: Record<string, number> | null
   /** Stablecoin networks offered through NOWPayments; empty when it is off */
   nowpayments_currencies?: NowPaymentsCurrency[]
   /** Whether redemption code usage is enabled */

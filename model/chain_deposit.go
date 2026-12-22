@@ -192,7 +192,7 @@ func CreditChainDeposit(total ChainDepositTotal, price func(dollars decimal.Deci
 	return result, nil
 }
 
-var chainDepositNetworkNames = map[string]string{"bsc": "BNB Smart Chain", "arbitrum": "Arbitrum One"}
+var chainDepositNetworkNames = map[string]string{"bsc": "BNB Smart Chain", "arbitrum": "Arbitrum One", "tron": "TRON"}
 
 // ChainDepositNetworkName is the network's name for people.
 func ChainDepositNetworkName(network string) string {

@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { Gift, ExternalLink, Loader2, Receipt, WalletCards } from 'lucide-react'
-import { useState, useEffect, type FormEvent } from 'react'
+import { useState, useEffect, type FormEvent, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
@@ -95,6 +95,11 @@ interface RechargeFormCardProps {
   waffoMinTopup?: number
   onWaffoMethodSelect?: (method: WaffoPayMethod, index: number) => void
   enableWaffoPancakeTopup?: boolean
+  /**
+   * The on-chain deposit's own form, shown in place of the "added by the
+   * operator" notice when the wallet offers no other way to pay.
+   */
+  chainTopup?: ReactNode
 }
 
 export function RechargeFormCard({
@@ -126,6 +131,7 @@ export function RechargeFormCard({
   waffoMinTopup,
   onWaffoMethodSelect,
   enableWaffoPancakeTopup,
+  chainTopup,
 }: RechargeFormCardProps) {
   const { t, i18n } = useTranslation()
   const locale = toIntlLocale(i18n.resolvedLanguage || i18n.language)
@@ -202,7 +208,7 @@ export function RechargeFormCard({
   // CoreCode fork: say what this card can do today instead of describing a
   // payment form that is not there.
   let addFundsDescription = t('Choose an amount and payment method')
-  if (!hasAnyTopup) {
+  if (!hasAnyTopup && !chainTopup) {
     addFundsDescription = redemptionEnabled
       ? t('Online payment is not open yet. Redeem a code to add credits.')
       : t('Adding credits online is not open yet.')
@@ -697,7 +703,9 @@ export function RechargeFormCard({
             </>
           )}
         </div>
-      ) : null}
+      ) : (
+        (chainTopup ?? null)
+      )}
 
       {/* Creem Products Section */}
       {enableCreemTopup &&
@@ -720,7 +728,7 @@ export function RechargeFormCard({
         <div
           className={cn(
             'space-y-2.5 sm:space-y-3',
-            hasAnyTopup && 'border-t pt-4 sm:pt-6'
+            (hasAnyTopup || chainTopup) && 'border-t pt-4 sm:pt-6'
           )}
         >
           <div className='flex items-center gap-2'>
@@ -771,7 +779,8 @@ export function RechargeFormCard({
           )}
         </div>
       ) : (
-        !hasAnyTopup && (
+        !hasAnyTopup &&
+        !chainTopup && (
           <div className='flex flex-col items-start gap-3 rounded-xl border border-dashed px-4 py-5'>
             <IconBadge tone='warning' size='md'>
               <Gift />

@@ -17,6 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import type {
+  ChainDepositAddress,
   ChainDepositNetwork,
   ChainDepositStage,
   ChainDepositTransfer,
@@ -32,11 +33,30 @@ export function usableChainDepositNetworks(
   return (networks ?? []).filter((network) => network.tokens?.length > 0)
 }
 
-const EXPLORERS: Record<number, string> = {
-  56: 'https://bscscan.com',
-  97: 'https://testnet.bscscan.com',
-  42161: 'https://arbiscan.io',
-  421614: 'https://sepolia.arbiscan.io',
+/** TRON mainnet's chain id */
+export const TRON_CHAIN_ID = 728126428
+
+interface Explorer {
+  token: (contract: string) => string
+  tx: (hash: string) => string
+}
+
+function etherscanLike(base: string): Explorer {
+  return {
+    token: (contract) => `${base}/token/${contract}`,
+    tx: (hash) => `${base}/tx/${hash}`,
+  }
+}
+
+const EXPLORERS: Record<number, Explorer> = {
+  56: etherscanLike('https://bscscan.com'),
+  97: etherscanLike('https://testnet.bscscan.com'),
+  42161: etherscanLike('https://arbiscan.io'),
+  421614: etherscanLike('https://sepolia.arbiscan.io'),
+  [TRON_CHAIN_ID]: {
+    token: (contract) => `https://tronscan.org/#/token20/${contract}`,
+    tx: (hash) => `https://tronscan.org/#/transaction/${hash}`,
+  },
 }
 
 /**
@@ -47,22 +67,58 @@ export function chainDepositTokenUrl(
   chainId: number,
   contract: string
 ): string | null {
-  const base = EXPLORERS[chainId]
-  return base ? `${base}/token/${contract}` : null
+  return EXPLORERS[chainId]?.token(contract) ?? null
+}
+
+/**
+ * A transaction's page on its chain's block explorer, or null for a chain
+ * without a known explorer.
+ */
+export function chainDepositTxUrl(
+  chainId: number,
+  hash: string
+): string | null {
+  return EXPLORERS[chainId]?.tx(hash) ?? null
+}
+
+/** One address the customer can send to, and the networks it takes */
+export interface ChainDepositAddressGroup {
+  /** "evm", or the network that has its own address */
+  key: string
+  address: string
+  networks: ChainDepositNetwork[]
+}
+
+/**
+ * The deposit addresses to show: the EVM address with every network that
+ * uses it, then each network that has its own address (TRON). Networks
+ * without a token are left out, and so is an address left with no network.
+ */
+export function chainDepositAddressGroups(
+  deposit: ChainDepositAddress | undefined
+): ChainDepositAddressGroup[] {
+  const networks = usableChainDepositNetworks(deposit?.networks)
+  const shared = networks.filter((network) => !network.address)
+  const groups: ChainDepositAddressGroup[] = []
+  if (deposit?.address && shared.length > 0) {
+    groups.push({ key: 'evm', address: deposit.address, networks: shared })
+  }
+  for (const network of networks) {
+    if (network.address) {
+      groups.push({
+        key: network.network,
+        address: network.address,
+        networks: [network],
+      })
+    }
+  }
+  return groups
 }
 
 /**
  * Splits an address so its first and last six characters can be checked at a
  * glance: "0x" and six characters, the middle, and the last six.
  */
-export function chainDepositTxUrl(
-  chainId: number,
-  hash: string
-): string | null {
-  const base = EXPLORERS[chainId]
-  return base ? `${base}/tx/${hash}` : null
-}
-
 export function splitDepositAddress(address: string): {
   head: string
   middle: string

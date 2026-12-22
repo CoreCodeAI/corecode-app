@@ -155,6 +155,10 @@ func InitOptionMap() {
 	common.OptionMap["ChainDepositBonusRate"] = strconv.FormatFloat(setting.ChainDepositBonusRate, 'f', -1, 64)
 	common.OptionMap["ChainDepositApiUrl"] = setting.ChainDepositApiUrl
 	common.OptionMap["ChainDepositHmacSecret"] = setting.ChainDepositHmacSecret
+	common.OptionMap["ChainDepositAmountOptions"] = "[]"
+	common.OptionMap["ChainDepositBonusTiers"] = "{}"
+	common.OptionMap["ChainDepositTronEnabled"] = strconv.FormatBool(setting.ChainDepositTronEnabled)
+	common.OptionMap["ChainDepositNotifyRoot"] = strconv.FormatBool(setting.ChainDepositNotifyRoot)
 	common.OptionMap["DodoPaymentsMethodTypes"] = setting.DodoPaymentsMethodTypes
 	common.OptionMap["DodoPaymentsMaxMoney"] = strconv.FormatFloat(setting.DodoPaymentsMaxMoney, 'f', -1, 64)
 	common.OptionMap["WaffoPancakeStoreID"] = setting.WaffoPancakeStoreID
@@ -319,6 +323,14 @@ func validateOptionValue(key string, value string) error {
 	}
 	if key == "ChainDepositBonusRate" {
 		return setting.ValidateChainDepositBonusRate(value)
+	}
+	if key == "ChainDepositAmountOptions" {
+		_, err := setting.ParseChainDepositAmountOptions(value)
+		return err
+	}
+	if key == "ChainDepositBonusTiers" {
+		_, err := setting.ParseChainDepositBonusTiers(value)
+		return err
 	}
 	if key == "MaxTokenAutoGroups" {
 		return setting.ValidateMaxTokenAutoGroups(value)
@@ -701,10 +713,22 @@ func updateOptionMap(key string, value string) (err error) {
 		if rate, err := strconv.ParseFloat(value, 64); err == nil && setting.ValidateChainDepositBonusRate(value) == nil {
 			setting.ChainDepositBonusRate = rate
 		}
+	case "ChainDepositTronEnabled":
+		setting.ChainDepositTronEnabled = value == "true"
+	case "ChainDepositNotifyRoot":
+		setting.ChainDepositNotifyRoot = value == "true"
 	case "ChainDepositApiUrl":
 		setting.ChainDepositApiUrl = value
 	case "ChainDepositHmacSecret":
 		setting.ChainDepositHmacSecret = value
+	case "ChainDepositAmountOptions":
+		if options, err := setting.ParseChainDepositAmountOptions(value); err == nil {
+			setting.ChainDepositAmountOptions = options
+		}
+	case "ChainDepositBonusTiers":
+		if tiers, err := setting.ParseChainDepositBonusTiers(value); err == nil {
+			setting.ChainDepositBonusTiers = tiers
+		}
 	case "DodoPaymentsMethodTypes":
 		setting.DodoPaymentsMethodTypes = value
 	case "DodoPaymentsMaxMoney":

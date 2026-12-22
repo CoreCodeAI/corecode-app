@@ -38,7 +38,11 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-function renderCard(topupInfo: Partial<TopupInfo>, topupLink?: string) {
+function renderCard(
+  topupInfo: Partial<TopupInfo>,
+  topupLink?: string,
+  chainTopup?: ReactNode
+) {
   return render(
     <RechargeFormCard
       topupInfo={topupInfo as TopupInfo}
@@ -55,6 +59,7 @@ function renderCard(topupInfo: Partial<TopupInfo>, topupLink?: string) {
       onPaymentMethodSelect={vi.fn()}
       onRedemptionCodeChange={vi.fn()}
       onRedeem={vi.fn()}
+      chainTopup={chainTopup}
     />
   )
 }
@@ -108,6 +113,22 @@ describe('add funds without online payment', () => {
     expect(
       screen.getByText('Choose an amount and payment method')
     ).toBeVisible()
+  })
+
+  it('shows the on-chain form in place of the operator notice when given one', () => {
+    renderCard(
+      { enable_online_topup: false, enable_redemption: false },
+      'https://example.com/contact',
+      <div>on-chain form</div>
+    )
+
+    expect(screen.getByText('on-chain form')).toBeVisible()
+    expect(
+      screen.getByText('Choose an amount and payment method')
+    ).toBeVisible()
+    expect(
+      screen.queryByText('Credits are added by the operator for now')
+    ).not.toBeInTheDocument()
   })
 })
 
