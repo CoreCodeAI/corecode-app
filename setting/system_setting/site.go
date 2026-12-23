@@ -54,6 +54,16 @@ func SiteName() string {
 	return common.SystemName
 }
 
+// CanvasStudioOrigin is the one origin a studio sign-in code may be sent to:
+// CanvasStudioUrl's, or CoreCode's studio while the option is empty.
+func CanvasStudioOrigin() string {
+	parsed, err := url.Parse(CanvasStudioUrl)
+	if CanvasStudioUrl == "" || err != nil || parsed.Scheme != "https" || parsed.Host == "" {
+		return "https://canvas.corecode.live"
+	}
+	return parsed.Scheme + "://" + parsed.Host
+}
+
 // SiteURL is the origin customer-facing messages link to: corecode.live while
 // no SiteTheme is set, and the deployment's ServerAddress otherwise.
 func SiteURL() string {

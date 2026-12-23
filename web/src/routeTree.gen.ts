@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as authRouteRouteImport } from './routes/(auth)/route'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as PrivacyPolicyRouteImport } from './routes/privacy-policy'
+import { Route as StudioSignInRouteImport } from './routes/studio-sign-in'
 import { Route as UserAgreementRouteImport } from './routes/user-agreement'
 import { Route as authEmailLoginRouteImport } from './routes/(auth)/email-login'
 import { Route as authForgotPasswordRouteImport } from './routes/(auth)/forgot-password'
@@ -106,6 +107,11 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
 const PrivacyPolicyRoute = PrivacyPolicyRouteImport.update({
   id: '/privacy-policy',
   path: '/privacy-policy',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StudioSignInRoute = StudioSignInRouteImport.update({
+  id: '/studio-sign-in',
+  path: '/studio-sign-in',
   getParentRoute: () => rootRouteImport,
 } as any)
 const UserAgreementRoute = UserAgreementRouteImport.update({
@@ -542,6 +548,7 @@ const AuthenticatedOauthPluginKeyCallbackRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/studio-sign-in': typeof StudioSignInRoute
   '/user-agreement': typeof UserAgreementRoute
   '/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   '/email-login': typeof authEmailLoginRoute
@@ -622,6 +629,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/studio-sign-in': typeof StudioSignInRoute
   '/user-agreement': typeof UserAgreementRoute
   '/email-login': typeof authEmailLoginRoute
   '/forgot-password': typeof authForgotPasswordRoute
@@ -704,6 +712,7 @@ export interface FileRoutesById {
   '/(auth)': typeof authRouteRouteWithChildren
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/privacy-policy': typeof PrivacyPolicyRoute
+  '/studio-sign-in': typeof StudioSignInRoute
   '/user-agreement': typeof UserAgreementRoute
   '/_authenticated/system-settings': typeof AuthenticatedSystemSettingsRouteRouteWithChildren
   '/(auth)/email-login': typeof authEmailLoginRoute
@@ -786,6 +795,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/privacy-policy'
+    | '/studio-sign-in'
     | '/user-agreement'
     | '/system-settings'
     | '/email-login'
@@ -866,6 +876,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/privacy-policy'
+    | '/studio-sign-in'
     | '/user-agreement'
     | '/email-login'
     | '/forgot-password'
@@ -947,6 +958,7 @@ export interface FileRouteTypes {
     | '/(auth)'
     | '/_authenticated'
     | '/privacy-policy'
+    | '/studio-sign-in'
     | '/user-agreement'
     | '/_authenticated/system-settings'
     | '/(auth)/email-login'
@@ -1030,6 +1042,7 @@ export interface RootRouteChildren {
   authRouteRoute: typeof authRouteRouteWithChildren
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   PrivacyPolicyRoute: typeof PrivacyPolicyRoute
+  StudioSignInRoute: typeof StudioSignInRoute
   UserAgreementRoute: typeof UserAgreementRoute
   errors401Route: typeof errors401Route
   errors403Route: typeof errors403Route
@@ -1073,6 +1086,13 @@ declare module '@tanstack/react-router' {
       path: '/privacy-policy'
       fullPath: '/privacy-policy'
       preLoaderRoute: typeof PrivacyPolicyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/studio-sign-in': {
+      id: '/studio-sign-in'
+      path: '/studio-sign-in'
+      fullPath: '/studio-sign-in'
+      preLoaderRoute: typeof StudioSignInRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/user-agreement': {
@@ -1795,6 +1815,7 @@ const rootRouteChildren: RootRouteChildren = {
   authRouteRoute: authRouteRouteWithChildren,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   PrivacyPolicyRoute: PrivacyPolicyRoute,
+  StudioSignInRoute: StudioSignInRoute,
   UserAgreementRoute: UserAgreementRoute,
   errors401Route: errors401Route,
   errors403Route: errors403Route,

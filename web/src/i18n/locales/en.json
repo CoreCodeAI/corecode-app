@@ -8198,6 +8198,8 @@
     "The account is suspended.": "The account is suspended.",
     "Creation Studio": "Creation Studio",
     "Unable to open the Creation Studio.": "Unable to open the Creation Studio.",
+    "This sign-in link is incomplete. Open the Creation Studio and sign in again.": "This sign-in link is incomplete. Open the Creation Studio and sign in again.",
+    "Opening the Creation Studio…": "Opening the Creation Studio…",
     "The Creation Studio needs an auto-group key": "The Creation Studio needs an auto-group key",
     "The Creation Studio draws images and videos as well as text, and only a key in the auto group reaches all of those models. You have no enabled key in that group.": "The Creation Studio draws images and videos as well as text, and only a key in the auto group reaches all of those models. You have no enabled key in that group.",
     "Create Creation Studio key": "Create Creation Studio key",

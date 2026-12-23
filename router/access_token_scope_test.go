@@ -80,6 +80,7 @@ var accessTokenExemptRoutes = []string{
 
 	// API key authentication (TokenAuthReadOnly).
 	"GET /api/usage/token/",
+	"POST /api/studio/token",
 	"GET /api/log/token",
 }
 

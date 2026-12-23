@@ -154,6 +154,7 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"POST /api/user/aff_transfer":                  accessTokenScopeRule("wallet:write"),
 	"PUT /api/user/setting":                        accessTokenScopeRule("profile:write"),
 	"POST /api/user/terms/consent":                 accessTokenSessionRule,
+	"POST /api/user/studio/code":                   accessTokenSessionRule,
 	"GET /api/user/crm-prompt":                     accessTokenSessionRule,
 	"POST /api/user/crm-prompt/shown":              accessTokenSessionRule,
 	"POST /api/user/crm-prompt/wechat":             accessTokenSessionRule,

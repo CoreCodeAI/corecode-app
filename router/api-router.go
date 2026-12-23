@@ -216,6 +216,7 @@ func SetApiRouter(router *gin.Engine) {
 				selfRoute.POST("/aff_transfer", middleware.UserCriticalRateLimit("aff-transfer"), controller.TransferAffQuota)
 				selfRoute.PUT("/setting", controller.UpdateUserSetting)
 				selfRoute.POST("/terms/consent", controller.AcceptTermsConsent)
+				selfRoute.POST("/studio/code", middleware.UserCriticalRateLimit("studio-sign-in"), controller.CreateStudioSignInCode)
 				selfRoute.GET("/crm-prompt", controller.GetCrmPrompt)
 				selfRoute.POST("/crm-prompt/shown", controller.MarkCrmPromptShown)
 				selfRoute.POST("/crm-prompt/wechat", middleware.UserCriticalRateLimit("crm-prompt"), controller.SubmitCrmWechat)
@@ -459,6 +460,10 @@ func SetApiRouter(router *gin.Engine) {
 			tokenRoute.POST("/batch", controller.DeleteTokenBatch)
 			tokenRoute.POST("/batch/keys", middleware.CriticalRateLimit(), middleware.DisableCache(), controller.GetTokenKeysBatch)
 		}
+
+		// The Creation Studio is another origin: it exchanges its code here
+		// without cookies, so the answer carries the open CORS header /v1 does.
+		apiRouter.POST("/studio/token", middleware.CORS(), middleware.CriticalRateLimit(), middleware.DisableCache(), anonymousRequestBodyLimit, controller.ExchangeStudioSignInCode)
 
 		usageRoute := apiRouter.Group("/usage")
 		usageRoute.Use(middleware.CORS(), middleware.TokenQueryRateLimit())

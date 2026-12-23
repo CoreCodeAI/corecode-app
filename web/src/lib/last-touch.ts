@@ -24,7 +24,7 @@ For commercial licensing, please contact support@quantumnous.com
 // before the router could redirect.
 //
 // A landing back from a sign-in step (an OAuth callback, an emailed sign-in
-// link) is not a touch: its referrer is the provider or the mail client, which
+// link, the Creation Studio's sign-in) is not a touch: its referrer is the provider or the mail client, which
 // would replace the campaign that brought the visitor just before the account
 // is created. corecode-infra's scripts/site-seo.mjs keeps the same lists.
 
@@ -37,7 +37,7 @@ import {
 
 export const LAST_TOUCH_COOKIE = 'cc_lt'
 
-const SIGN_IN_RETURN = /^\/(oauth|email-login|user\/reset)(\/|$)/
+const SIGN_IN_RETURN = /^\/(oauth|email-login|studio-sign-in|user\/reset)(\/|$)/
 const SIGN_IN_HOST =
   /(^|\.)(oauth\.telegram\.org|connect\.linux\.do|accounts\.google\.com)$/
 
