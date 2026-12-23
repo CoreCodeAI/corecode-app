@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -446,4 +447,196 @@ func TestTopUpReceiptReadsTheOrdersCharge(t *testing.T) {
 	// A paid order whose session Stripe does not list has no receipt to show.
 	assert.Contains(t, receipt("ref_refunded_elsewhere", owner, common.RoleCommonUser), "This order has no Stripe receipt")
 	assert.Len(t, requests, 1, "no charge lookup without a session")
+}
+
+// TestTopUpInvoiceIsIssuedOncePerOrder drives the invoice endpoints against a
+// stub Stripe API that keeps one customer's invoices.
+func TestTopUpInvoiceIsIssuedOncePerOrder(t *testing.T) {
+	previous := struct {
+		apiSecret string
+		db        *gorm.DB
+	}{setting.StripeApiSecret, model.DB}
+	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
+	require.NoError(t, err)
+	require.NoError(t, db.AutoMigrate(&model.TopUp{}, &model.InvoiceItem{}))
+	model.DB = db
+	setting.StripeApiSecret = "rk_test_123"
+
+	const created = int64(1763100000)
+	const owner, stranger = 7, 8
+	// The stub's one invoice, and the status with which each path fails.
+	var issued map[string]any
+	refuse := map[string]int{}
+	var writes []string
+	refunded := 0
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		require.NoError(t, r.ParseForm())
+		answer := func(body any) {
+			data, err := common.Marshal(body)
+			require.NoError(t, err)
+			_, _ = w.Write(data)
+		}
+		if r.Method == http.MethodPost {
+			writes = append(writes, r.URL.Path)
+		}
+		if status := refuse[r.Method+" "+r.URL.Path]; status != 0 {
+			w.WriteHeader(status)
+			answer(gin.H{"error": gin.H{"type": "invalid_request_error", "message": "refused"}})
+			return
+		}
+		switch r.Method + " " + r.URL.Path {
+		case "GET /v1/checkout/sessions":
+			answer(gin.H{"object": "list", "data": []gin.H{{"id": "cs_1", "client_reference_id": "ref_paid", "payment_intent": "pi_paid"}}})
+		case "GET /v1/charges":
+			answer(gin.H{"object": "list", "data": []gin.H{{
+				"id": "ch_paid", "paid": true, "amount": 11689, "amount_refunded": refunded, "currency": "hkd",
+				"customer": "cus_1", "payment_intent": "pi_paid", "created": created,
+			}}})
+		case "GET /v1/invoices":
+			assert.Equal(t, "cus_1", r.Form.Get("customer"))
+			data := []any{}
+			if issued != nil {
+				data = append(data, issued)
+			}
+			answer(gin.H{"object": "list", "data": data})
+		case "POST /v1/invoices":
+			assert.Equal(t, "send_invoice", r.Form.Get("collection_method"))
+			assert.Equal(t, "false", r.Form.Get("auto_advance"))
+			assert.NotEmpty(t, r.Header.Get("Idempotency-Key"))
+			issued = gin.H{"id": "in_1", "status": "draft", "total": 0, "metadata": gin.H{"trade_no": r.Form.Get("metadata[trade_no]")}}
+			answer(issued)
+		case "POST /v1/invoiceitems":
+			assert.Equal(t, "in_1", r.Form.Get("invoice"))
+			assert.Equal(t, "hkd", r.Form.Get("currency"))
+			amount, err := strconv.Atoi(r.Form.Get("amount"))
+			require.NoError(t, err)
+			issued["total"] = issued["total"].(int) + amount
+			answer(gin.H{"id": "ii_1"})
+		case "POST /v1/customers/cus_1":
+			assert.Equal(t, "en", r.Form.Get("preferred_locales[0]"))
+			issued["customer_name"] = r.Form.Get("name")
+			issued["customer_address"] = gin.H{"country": r.Form.Get("address[country]"), "line1": r.Form.Get("address[line1]")}
+			answer(gin.H{"id": "cus_1"})
+		case "POST /v1/invoices/in_1":
+			fields := []gin.H{}
+			for i := range 3 {
+				prefix := fmt.Sprintf("custom_fields[%d]", i)
+				fields = append(fields, gin.H{"name": r.Form.Get(prefix + "[name]"), "value": r.Form.Get(prefix + "[value]")})
+			}
+			issued["custom_fields"] = fields
+			answer(issued)
+		case "POST /v1/invoices/in_1/finalize":
+			assert.Equal(t, "false", r.Form.Get("auto_advance"))
+			issued["status"], issued["number"] = "open", "CC-0001"
+			answer(issued)
+		case "POST /v1/invoices/in_1/attach_payment":
+			assert.Equal(t, "pi_paid", r.Form.Get("payment_intent"))
+			issued["status"], issued["invoice_pdf"] = "paid", "https://pay.stripe.com/invoice/abc/pdf"
+			answer(issued)
+		default:
+			t.Errorf("unexpected Stripe request %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+		}
+	}))
+	stripe.SetBackend(stripe.APIBackend, stripe.GetBackendWithConfig(stripe.APIBackend, &stripe.BackendConfig{
+		URL: stripe.String(stub.URL), MaxNetworkRetries: stripe.Int64(0),
+	}))
+	t.Cleanup(func() {
+		stripe.SetBackend(stripe.APIBackend, nil)
+		stub.Close()
+		setting.StripeApiSecret, model.DB = previous.apiSecret, previous.db
+	})
+
+	topUp := model.TopUp{
+		UserId: owner, TradeNo: "ref_paid", Money: 100, Status: common.TopUpStatusSuccess, CreateTime: created,
+		PaymentProvider: model.PaymentProviderStripe, PaymentMethod: model.PaymentMethodStripeCard,
+	}
+	require.NoError(t, db.Create(&topUp).Error)
+	claims := func() []model.InvoiceItem {
+		var items []model.InvoiceItem
+		require.NoError(t, db.Where("claim_key IS NOT NULL").Find(&items).Error)
+		return items
+	}
+
+	gin.SetMode(gin.TestMode)
+	call := func(handler gin.HandlerFunc, method string, userId int, role int, body string) string {
+		recorder := httptest.NewRecorder()
+		ctx, _ := gin.CreateTestContext(recorder)
+		ctx.Request = httptest.NewRequest(method, "/api/user/topup/invoice?trade_no=ref_paid", strings.NewReader(body))
+		ctx.Set("id", userId)
+		ctx.Set("role", role)
+		handler(ctx)
+		return recorder.Body.String()
+	}
+	const buyer = `{"trade_no":"ref_paid","name":" Example GmbH ","tax_id":"DE123456789","country":"DE","line1":"Hauptstr. 1"}`
+	create := func(userId int, body string) string {
+		return call(CreateTopUpInvoice, http.MethodPost, userId, common.RoleCommonUser, body)
+	}
+	const pdf = `"url":"https://pay.stripe.com/invoice/abc/pdf"`
+	const unavailable = "This order cannot be invoiced through Stripe"
+
+	// Nothing is written for a stranger, an incomplete buyer, or a refunded
+	// payment.
+	assert.Contains(t, create(stranger, buyer), unavailable)
+	assert.Contains(t, create(owner, `{"trade_no":"ref_paid","name":"Example GmbH","country":"DE"}`), "Invalid parameters")
+	assert.Contains(t, create(owner, `{"trade_no":"ref_paid","name":"Example GmbH","country":"Germany","line1":"Hauptstr. 1"}`), "Invalid parameters")
+	refunded = 1
+	assert.Contains(t, create(owner, buyer), unavailable)
+	refunded = 0
+	assert.Empty(t, writes)
+	assert.Empty(t, claims())
+
+	// An order in a live application is not invoiced a second time.
+	key := fmt.Sprintf("topup:%d", topUp.Id)
+	application := model.InvoiceItem{InvoiceId: 3, UserId: owner, OrderType: model.InvoiceOrderTopUp, OrderId: topUp.Id, ClaimKey: &key}
+	require.NoError(t, db.Create(&application).Error)
+	assert.Contains(t, create(owner, buyer), "This order is already in an invoice application")
+	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, owner, common.RoleCommonUser, ""), "This order is already in an invoice application")
+	assert.Empty(t, writes)
+	require.NoError(t, db.Model(&application).Update("claim_key", nil).Error)
+
+	// Stripe refusing to open the invoice frees the order; an unclear failure
+	// keeps it held, since the invoice may exist.
+	refuse["POST /v1/invoices"] = http.StatusForbidden
+	assert.Contains(t, create(owner, buyer), "Failed to load the invoice")
+	assert.Empty(t, claims())
+	refuse["POST /v1/invoices"] = http.StatusInternalServerError
+	assert.Contains(t, create(owner, buyer), "Failed to load the invoice")
+	assert.Len(t, claims(), 1)
+	delete(refuse, "POST /v1/invoices")
+
+	// An attempt that stops halfway is continued: the line is not added twice,
+	// and a finalized invoice only needs its payment.
+	refuse["POST /v1/invoices/in_1/finalize"] = http.StatusInternalServerError
+	assert.Contains(t, create(owner, buyer), "Failed to load the invoice")
+	delete(refuse, "POST /v1/invoices/in_1/finalize")
+	refuse["POST /v1/invoices/in_1/attach_payment"] = http.StatusInternalServerError
+	assert.Contains(t, create(owner, buyer), "Failed to load the invoice")
+	assert.Equal(t, 11689, issued["total"])
+	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, owner, common.RoleCommonUser, ""), `"url":""`)
+	delete(refuse, "POST /v1/invoices/in_1/attach_payment")
+	writes = nil
+	assert.Contains(t, create(owner, buyer), pdf)
+	assert.Equal(t, []string{"/v1/invoices/in_1/attach_payment"}, writes)
+	assert.Equal(t, "Example GmbH", issued["customer_name"])
+	assert.Equal(t, []gin.H{
+		{"name": "Order number", "value": "ref_paid"},
+		{"name": "Payment status", "value": "Paid on November 14, 2025"},
+		{"name": "Customer tax ID", "value": "DE123456789"},
+	}, issued["custom_fields"])
+	held := claims()
+	require.Len(t, held, 1)
+	assert.Zero(t, held[0].InvoiceId)
+
+	// Once issued, asking again changes nothing, and an administrator reads it.
+	writes = nil
+	assert.Contains(t, create(owner, `{"trade_no":"ref_paid","name":"Someone Else","country":"FR","line1":"1 rue X"}`), pdf)
+	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, owner, common.RoleCommonUser, ""), pdf)
+	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, stranger, common.RoleAdminUser, ""), pdf)
+	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, stranger, common.RoleCommonUser, ""), unavailable)
+	assert.Empty(t, writes)
+
+	// Another order's form starts from that invoice's buyer.
+	issued["metadata"] = gin.H{"trade_no": "ref_earlier"}
+	assert.Contains(t, call(GetTopUpInvoice, http.MethodGet, owner, common.RoleCommonUser, ""), `"buyer":{"name":"Example GmbH","tax_id":"DE123456789","country":"DE","line1":"Hauptstr. 1"`)
 }

@@ -46,6 +46,8 @@ review.
 
 - **Stripe Invoices through Checkout's `invoice_creation`.** Rejected for the
   fee and because past orders would have none.
+  [Issue Stripe invoices on demand](2026-12-23-issue-stripe-invoices-on-demand.md)
+  later added invoices another way.
 - **Store the session or PaymentIntent id on the order.** Avoids the session
   listing for new orders, but needs a column, and older orders would still
   need the listing.

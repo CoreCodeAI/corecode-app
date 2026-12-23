@@ -75,6 +75,7 @@ var (
 	ErrInvoiceStatusChanged    error = common.NewMessage("The application status has changed. Refresh and try again.")
 	ErrInvoiceNotFound         error = common.NewMessage("Invoice application not found")
 	ErrInvoiceFileMissing      error = common.NewMessage("Upload the invoice file before confirming it is issued")
+	ErrInvoiceOrderClaimed     error = common.NewMessage("This order is already in an invoice application")
 	ErrInvoiceTaxQuotaInvalid  error = common.NewMessage("The tax cannot be converted to balance. Check the top-up price setting.")
 )
 
@@ -124,7 +125,9 @@ type Invoice struct {
 
 // InvoiceItem is one order in an application.
 type InvoiceItem struct {
-	Id          int    `json:"id"`
+	Id int `json:"id"`
+	// InvoiceId is 0 when a Stripe invoice, not an application, holds the
+	// order; see ClaimTopUpForStripeInvoice.
 	InvoiceId   int    `json:"invoice_id" gorm:"index;not null"`
 	UserId      int    `json:"-" gorm:"index;not null"`
 	OrderType   string `json:"order_type" gorm:"type:varchar(16);not null"`
@@ -414,6 +417,54 @@ func claimedInvoiceKeys(tx *gorm.DB, userId int) (map[string]bool, error) {
 		claimed[key] = true
 	}
 	return claimed, nil
+}
+
+// ClaimTopUpForStripeInvoice holds topUp for a Stripe invoice, so that one
+// payment is never invoiced both by Stripe and through an application. It
+// uses the applications' own claim, which an older server running beside this
+// one during a release honors too. claimed is false when a Stripe invoice held
+// the order already; ErrInvoiceOrderClaimed means an application does.
+func ClaimTopUpForStripeInvoice(topUp *TopUp) (claimed bool, err error) {
+	key := invoiceClaimKey(InvoiceOrderTopUp, topUp.Id)
+	result := DB.Clauses(clause.OnConflict{DoNothing: true}).Create(&InvoiceItem{
+		UserId:      topUp.UserId,
+		OrderType:   InvoiceOrderTopUp,
+		OrderId:     topUp.Id,
+		TradeNo:     topUp.TradeNo,
+		AmountCents: moneyToCents(topUp.Money),
+		PaidTime:    max(topUp.CompleteTime, topUp.CreateTime),
+		ClaimKey:    &key,
+	})
+	if result.Error != nil {
+		return false, result.Error
+	}
+	// Read the holder even when a row is reported: MySQL counts the row a
+	// conflict matched when the DSN sets clientFoundRows.
+	held, err := InvoiceApplicationHoldsTopUp(topUp)
+	if err != nil {
+		return false, err
+	}
+	if held {
+		return false, ErrInvoiceOrderClaimed
+	}
+	return result.RowsAffected > 0, nil
+}
+
+// InvoiceApplicationHoldsTopUp reports whether a live invoice application
+// holds topUp.
+func InvoiceApplicationHoldsTopUp(topUp *TopUp) (bool, error) {
+	var count int64
+	err := DB.Model(&InvoiceItem{}).
+		Where("claim_key = ? AND invoice_id <> 0", invoiceClaimKey(InvoiceOrderTopUp, topUp.Id)).
+		Count(&count).Error
+	return count > 0, err
+}
+
+// ReleaseStripeInvoiceClaim frees topUp after Stripe refused to open its
+// invoice, so an application can still take it.
+func ReleaseStripeInvoiceClaim(topUp *TopUp) error {
+	return DB.Where("claim_key = ? AND invoice_id = 0", invoiceClaimKey(InvoiceOrderTopUp, topUp.Id)).
+		Delete(&InvoiceItem{}).Error
 }
 
 // ListInvoiceableOrders returns userId's paid orders within the invoicing
