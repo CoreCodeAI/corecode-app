@@ -197,17 +197,6 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		return
 	}
 
-	// A conversation a fallback model already answered goes straight back to
-	// it, before this request is priced. The distributor chose its channel for
-	// the requested model, so the fallback's channel replaces it.
-	service.ArmRefusalFallback(c, relayInfo)
-	if fallback := service.StickyRefusalFallback(c, relayInfo); fallback != nil {
-		applyRefusalFallback(c, relayInfo, fallback)
-		if newAPIError = middleware.SetupContextForSelectedChannel(c, fallback.Channel, fallback.Model); newAPIError != nil {
-			return
-		}
-	}
-
 	generalSettings := operation_setting.GetGeneralSetting()
 	if relayFormat == types.RelayFormatClaude && relayInfo.IsStream && generalSettings.PingIntervalEnabled {
 		stopKeepAlive := helper.StartStreamKeepAlive(c, time.Duration(generalSettings.PingIntervalSeconds)*time.Second)
@@ -230,9 +219,21 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	}
 	relayInfo.RetryIndex = 0
 	relayInfo.LastError = nil
-	// refusalFallback is the model and channel the next attempt asks, after a
-	// refusal the client has not seen.
+	// refusalFallback is the model and channel the next attempt asks instead of
+	// the requested model.
 	var refusalFallback *service.RefusalFallback
+	askFallback := func(fallback *service.RefusalFallback) {
+		refusalFallback = fallback
+		applyRefusalFallback(c, relayInfo, fallback)
+		retryParam.ModelName = fallback.Model
+	}
+	// A conversation a fallback model already answered goes straight back to
+	// it. The request is priced at the requested model first, because it is
+	// never charged more than that.
+	service.ArmRefusalFallback(c, relayInfo)
+	if fallback := service.StickyRefusalFallback(c, relayInfo); fallback != nil {
+		askFallback(fallback)
+	}
 
 	for ; retryParam.GetRetry() <= common.RetryTimes; retryParam.IncreaseRetry() {
 		relayInfo.StreamStatus = nil
@@ -313,9 +314,8 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		// channel answered, so nothing is counted against it, and the attempt
 		// does not spend the request's retries: the chain's length bounds it.
 		if newAPIError.GetErrorCode() == types.ErrorCodeUpstreamRefusalFallback {
-			if refusalFallback = service.TakeRefusalFallback(c); refusalFallback != nil {
-				applyRefusalFallback(c, relayInfo, refusalFallback)
-				retryParam.ModelName = refusalFallback.Model
+			if fallback := service.TakeRefusalFallback(c); fallback != nil {
+				askFallback(fallback)
 				retryParam.ResetRetryNextTry()
 				newAPIError, relayInfo.LastError = nil, nil
 				continue

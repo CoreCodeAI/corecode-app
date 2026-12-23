@@ -5,11 +5,13 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	hostdto "github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/pkg/billingexpr"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/setting"
@@ -362,4 +364,40 @@ func TestTrustedCustomerKeepsWarningForLenientCategories(t *testing.T) {
 	actions := violationActions(t, 91)
 	assert.Equal(t, "enforce:suspend", actions[len(actions)-1],
 		"trust covers the categories the classifier over-refuses, not a real violation")
+}
+
+func TestLowerPriceIsTakenAtTheServingGroupAndSkipsAFailedExpression(t *testing.T) {
+	expression := func(source string) relaycommon.RequestPricing {
+		return relaycommon.RequestPricing{BillingModelName: source, TieredBillingSnapshot: &billingexpr.BillingSnapshot{
+			BillingMode: "tiered_expr", ExprString: source, ExprHash: billingexpr.ExprHashString(source),
+			GroupRatio: 1, QuotaPerUnit: common.QuotaPerUnit, EstimatedQuotaAfterGroup: 1,
+		}}
+	}
+	usage := &dto.Usage{PromptTokens: 1000, CompletionTokens: 10, TotalTokens: 1010, UsageSemantic: "anthropic"}
+	const cheap, dear, broken = `tier("base", p * 4 + c * 20)`, `tier("base", p * 5 + c * 25)`, `tier(`
+	for _, test := range []struct {
+		name                 string
+		requested, answering string
+		want                 int
+		charged              string
+	}{
+		{"requested lower, at the serving group", cheap, dear, 4200, cheap},
+		{"answering lower, at the serving group", dear, cheap, 4200, cheap},
+		{"a failed requested price is no price", broken, dear, 5250, dear},
+		{"a failed answering price is no price", dear, broken, 5250, dear},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			info := &relaycommon.RelayInfo{StartTime: time.Now()}
+			info.SetPricing(expression(test.answering))
+			// A retry moved the request to a group twice as dear.
+			info.PriceData.GroupRatioInfo.GroupRatio = 2
+			requested := expression(test.requested)
+			info.RequestedPricing = &requested
+			charge := chargeText(c, info, usage)
+			assert.Equal(t, test.want, charge.summary.Quota)
+			assert.Equal(t, test.charged, info.BillingModelName, "the request keeps the pricing it was charged at")
+			assert.Equal(t, test.charged, info.TieredBillingSnapshot.ExprString)
+		})
+	}
 }

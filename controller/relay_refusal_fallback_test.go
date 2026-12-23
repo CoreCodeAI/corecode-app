@@ -52,6 +52,7 @@ type refusalRelay struct {
 	delay    map[string]time.Duration // model -> wait before the first byte
 	channels map[string]*model.Channel
 	prepare  func(c *gin.Context)
+	held     []int // quota taken from the user when each upstream call arrives
 }
 
 func newRefusalRelay(t *testing.T, retryTimes int) *refusalRelay {
@@ -124,9 +125,11 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 		Stream bool   `json:"stream"`
 	}
 	_ = common.DecodeJson(req.Body, &body)
+	held := r.spent()
 	r.mu.Lock()
 	call := channel + ":" + body.Model
 	r.calls = append(r.calls, call)
+	r.held = append(r.held, held)
 	category, refused := r.refuse[body.Model]
 	status, delay := r.fail[call], r.delay[body.Model]
 	r.mu.Unlock()
@@ -183,6 +186,28 @@ func (r *refusalRelay) send(text string, stream bool) (*httptest.ResponseRecorde
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return recorder, r.calls
+}
+
+// priceByExpression prices these models by expression, in USD per million
+// tokens, and the others by their ratio.
+func (r *refusalRelay) priceByExpression(expressions string) {
+	r.t.Helper()
+	billing := config.GlobalConfig.Get("billing_setting")
+	previousMode, err := common.Marshal(billing_setting.GetBillingModeCopy())
+	require.NoError(r.t, err)
+	previousExpr, err := common.Marshal(billing_setting.GetBillingExprCopy())
+	require.NoError(r.t, err)
+	r.t.Cleanup(func() {
+		require.NoError(r.t, config.UpdateConfigFromMap(billing, map[string]string{"billing_mode": string(previousMode), "billing_expr": string(previousExpr)}))
+	})
+	modes := map[string]string{}
+	require.NoError(r.t, common.UnmarshalJsonStr(expressions, &modes))
+	for name := range modes {
+		modes[name] = "tiered_expr"
+	}
+	mode, err := common.Marshal(modes)
+	require.NoError(r.t, err)
+	require.NoError(r.t, config.UpdateConfigFromMap(billing, map[string]string{"billing_mode": string(mode), "billing_expr": expressions}))
 }
 
 func (r *refusalRelay) spent() int {
@@ -352,24 +377,99 @@ func TestRelayMovesAPinnedTurnToAChannelThatServesIt(t *testing.T) {
 // ratio; the fallback must not settle by the expression it left.
 func TestRelayBillsTheFallbackByItsOwnPricing(t *testing.T) {
 	r := newRefusalRelay(t, 3)
-	billing := config.GlobalConfig.Get("billing_setting")
-	previousMode, err := common.Marshal(billing_setting.GetBillingModeCopy())
-	require.NoError(t, err)
-	previousExpr, err := common.Marshal(billing_setting.GetBillingExprCopy())
-	require.NoError(t, err)
-	t.Cleanup(func() {
-		require.NoError(t, config.UpdateConfigFromMap(billing, map[string]string{"billing_mode": string(previousMode), "billing_expr": string(previousExpr)}))
-	})
-	require.NoError(t, config.UpdateConfigFromMap(billing, map[string]string{
-		"billing_mode": `{"claude-opus-5-5":"tiered_expr"}`,
-		"billing_expr": `{"claude-opus-5-5":"tier(\"base\", p * 40)"}`,
-	}))
+	r.priceByExpression(`{"claude-opus-5-5":"tier(\"base\", p * 40)"}`)
 	r.refuse[opus55] = "bio"
 	_, calls := r.send("design the assay", false)
 	require.Len(t, calls, 2)
 	log, _ := r.consumeLog()
 	assert.Equal(t, answerQuota, log.Quota)
 	assert.Equal(t, log.Quota, r.spent())
+}
+
+// The customer did not choose the model that answered, so a dearer one costs
+// them no more than the model they asked for. The log's prices are the ones
+// charged, and its model is still the one that answered.
+func TestRelayChargesTheLowerOfTheTwoPrices(t *testing.T) {
+	const cheapRatios = `{"claude-opus-5-5":2,"claude-opus-5":2.5,"claude-opus-4-8":2.5}`
+	const requestedPrice = "Charged at the price of claude-opus-5-5, which is lower than that of claude-opus-5"
+	for _, test := range []struct {
+		name        string
+		ratios      string
+		expressions string
+		quota       int
+		requested   bool
+	}{
+		// 1000 input and 10 output tokens.
+		{name: "ratio, requested lower", ratios: cheapRatios, quota: 2100, requested: true},
+		{name: "expression, requested lower", expressions: `{"claude-opus-5-5":"tier(\"base\", p * 4 + c * 20)","claude-opus-5":"tier(\"base\", p * 5 + c * 25)"}`, quota: 2100, requested: true},
+		{name: "requested by ratio, answering by expression", ratios: cheapRatios, expressions: `{"claude-opus-5":"tier(\"base\", p * 5 + c * 25)"}`, quota: 2100, requested: true},
+		{name: "requested by expression, answering by ratio", expressions: `{"claude-opus-5-5":"tier(\"base\", p * 4 + c * 20)"}`, quota: 2100, requested: true},
+		{name: "a lower input price does not decide it, the whole charge does", expressions: `{"claude-opus-5-5":"tier(\"base\", p * 4 + c * 200)","claude-opus-5":"tier(\"base\", p * 5 + c * 25)"}`, quota: answerQuota},
+		{name: "answering lower", quota: answerQuota},
+		{name: "same price", ratios: `{"claude-opus-5-5":2.5,"claude-opus-5":2.5,"claude-opus-4-8":2.5}`, quota: answerQuota},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			r := newRefusalRelay(t, 0)
+			r.refuse[opus55] = "bio"
+			if test.ratios != "" {
+				require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(test.ratios))
+			}
+			if test.expressions != "" {
+				r.priceByExpression(test.expressions)
+			}
+			// The second turn goes straight to the fallback model.
+			for turn, wantCalls := range [][]string{{"pool:" + opus55, "pool:" + opus5}, {"pool:" + opus5}} {
+				before := r.spent()
+				_, calls := r.send("design the assay", false)
+				require.Equal(t, wantCalls, calls)
+				log, other := r.consumeLog()
+				assert.Equal(t, test.quota, log.Quota, "turn %d", turn)
+				assert.Equal(t, test.quota, r.spent()-before, "turn %d", turn)
+				assert.Equal(t, opus5, log.ModelName, "the log names the model that answered")
+				if test.requested {
+					assert.Contains(t, log.Content, requestedPrice)
+				} else {
+					assert.NotContains(t, log.Content, "Charged at the price of")
+				}
+				if test.name == "ratio, requested lower" {
+					assert.EqualValues(t, 2, other["model_ratio"], "the logged price is the charged one")
+				}
+				if test.name == "requested by ratio, answering by expression" {
+					assert.NotContains(t, other, "expr_b64", "the answering model's expression was not charged")
+				}
+			}
+		})
+	}
+}
+
+// A model between the two that refused as well has no say in the price.
+func TestRelayComparesTheRequestedPriceAcrossTheWholeChain(t *testing.T) {
+	r := newRefusalRelay(t, 0)
+	require.NoError(t, ratio_setting.UpdateModelRatioByJSONString(`{"claude-opus-5-5":2,"claude-opus-5":1,"claude-opus-4-8":2.5}`))
+	r.refuse[opus55], r.refuse[opus5] = "bio", "bio"
+	_, calls := r.send("design the assay", false)
+	require.Len(t, calls, 3)
+	log, _ := r.consumeLog()
+	assert.Equal(t, 2100, log.Quota)
+	assert.Equal(t, opus48, log.ModelName)
+	assert.Contains(t, log.Content, "Charged at the price of claude-opus-5-5, which is lower than that of claude-opus-4-8")
+}
+
+// The charge never exceeds the requested model's price, so a dearer fallback
+// must not take more from the balance while it runs.
+func TestRelayReservesOnlyTheRequestedPrice(t *testing.T) {
+	r := newRefusalRelay(t, 0)
+	r.refuse[opus55] = "bio"
+	r.priceByExpression(`{"claude-opus-5-5":"tier(\"base\", p * 4 + c * 20)","claude-opus-5":"tier(\"base\", p * 4000 + c * 20000)"}`)
+	for turn := range 2 {
+		before := r.spent()
+		r.held = nil
+		r.send("design the assay", false)
+		reserved := r.held[0] - before
+		assert.Positive(t, reserved, "turn %d", turn)
+		assert.Less(t, reserved, 100, "turn %d reserves at the requested price", turn)
+		assert.Equal(t, r.held[0], r.held[len(r.held)-1], "turn %d", turn)
+	}
 }
 
 // A fallback model that thinks for a while must not leave the stream silent

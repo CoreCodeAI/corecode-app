@@ -397,35 +397,70 @@ func usageSemanticFromUsage(relayInfo *relaycommon.RelayInfo, usage *dto.Usage) 
 	return "openai"
 }
 
-func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage, extraContent []*common.Message) {
-	originUsage := usage
-	billingUsage := effectiveBillingUsage(usage)
-	if usage == nil {
-		extraContent = append(extraContent, common.NewMessage("Upstream returned no usage"))
-	}
-	if originUsage != nil {
-		ObserveChannelAffinityUsageCacheByRelayFormat(ctx, billingUsage, relayInfo.GetFinalRequestRelayFormat())
-	}
+// textCharge is what one model's pricing charges for a request's usage.
+type textCharge struct {
+	summary      textQuotaSummary
+	tieredResult *billingexpr.TieredResult
+	// tiered reports an expression price. Its tieredResult is nil when the
+	// expression failed and the charge is only the reservation.
+	tiered bool
+	usage  *dto.Usage
+}
 
-	adminRejectReason := common.GetContextKeyString(ctx, constant.ContextKeyAdminRejectReason)
-	summary := calculateTextQuotaSummary(ctx, relayInfo, billingUsage)
+// chargeText prices the usage. After a refusal fallback it also prices it at
+// the model the customer asked for and charges the lower: they did not choose
+// the model that answered, so it must not cost them more. relayInfo is left
+// with the pricing that was charged, which the log then explains.
+func chargeText(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage) textCharge {
+	if relayInfo.RequestedPricing == nil {
+		return priceText(ctx, relayInfo, usage)
+	}
+	// Both prices are taken at the group that served the request, which a retry
+	// may have changed since either model was priced.
+	priceAtGroup := func() textCharge {
+		if _, err := refreshTieredBillingGroup(relayInfo); err != nil {
+			logger.LogError(ctx, common.LogText("cannot refresh the group of a tiered price: %s", err.Error()))
+		}
+		return priceText(ctx, relayInfo, usage)
+	}
+	clamp := relayInfo.QuotaClamp
+	answering := priceAtGroup()
+	answeringPricing, answeringClamp := relayInfo.Pricing(), relayInfo.QuotaClamp
 
+	relayInfo.QuotaClamp = clamp
+	useRequestedPricing(relayInfo)
+	requested := priceAtGroup()
+	// A failed expression charges the reservation, which is not a price.
+	if !requested.failed() && (answering.failed() || requested.summary.Quota < answering.summary.Quota) {
+		return requested
+	}
+	relayInfo.SetPricing(answeringPricing)
+	relayInfo.QuotaClamp = answeringClamp
+	return answering
+}
+
+func (charge textCharge) failed() bool {
+	return charge.tiered && charge.tieredResult == nil
+}
+
+// priceText prices the usage at the pricing relayInfo currently holds.
+func priceText(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage) textCharge {
+	summary := calculateTextQuotaSummary(ctx, relayInfo, usage)
 	var tieredResult *billingexpr.TieredResult
-	var tieredTokens billingexpr.TokenParams
 	tieredBillingApplied := false
 	snap := relayInfo.TieredBillingSnapshot
 	// Providers normally estimate missing usage before settlement. Preserve the
 	// same prompt estimate when a fixed-price expression reaches us without it;
 	// its conditions must still run and may select a token-priced fallback.
-	if billingUsage == nil && snap != nil && billingexpr.UsesFixedPricingByHash(snap.ExprString, snap.ExprHash) {
-		billingUsage = &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens, TotalTokens: summary.TotalTokens}
+	if usage == nil && snap != nil && billingexpr.UsesFixedPricingByHash(snap.ExprString, snap.ExprHash) {
+		usage = &dto.Usage{PromptTokens: summary.PromptTokens, CompletionTokens: summary.CompletionTokens, TotalTokens: summary.TotalTokens}
 	}
-	if billingUsage != nil {
+	if usage != nil {
 		var tieredUsedVars map[string]bool
-		if snap := relayInfo.TieredBillingSnapshot; snap != nil {
+		if snap != nil {
 			tieredUsedVars = billingexpr.UsedVarsByHash(snap.ExprString, snap.ExprHash)
 		}
-		tieredTokens = BuildTieredTokenParams(billingUsage, summary.IsClaudeUsageSemantic, tieredUsedVars)
+		tieredTokens := BuildTieredTokenParams(usage, summary.IsClaudeUsageSemantic, tieredUsedVars)
 		tieredOk, tieredQuota, tieredRes := TryTieredSettle(relayInfo, tieredTokens)
 		if tieredOk {
 			tieredBillingApplied = true
@@ -437,6 +472,24 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 			}
 		}
 	}
+	return textCharge{summary: summary, tieredResult: tieredResult, tiered: tieredBillingApplied, usage: usage}
+}
+
+func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, usage *dto.Usage, extraContent []*common.Message) {
+	originUsage := usage
+	billingUsage := effectiveBillingUsage(usage)
+	if usage == nil {
+		extraContent = append(extraContent, common.NewMessage("Upstream returned no usage"))
+	}
+	if originUsage != nil {
+		ObserveChannelAffinityUsageCacheByRelayFormat(ctx, billingUsage, relayInfo.GetFinalRequestRelayFormat())
+	}
+
+	adminRejectReason := common.GetContextKeyString(ctx, constant.ContextKeyAdminRejectReason)
+	// The log names the model that answered, whichever model's price is charged.
+	logModel := relayInfo.GetBillingModelName()
+	charge := chargeText(ctx, relayInfo, billingUsage)
+	summary, tieredResult, billingUsage := charge.summary, charge.tieredResult, charge.usage
 
 	for _, item := range summary.ToolSurchargeItems {
 		q := decimal.NewFromFloat(item.Price).
@@ -467,7 +520,6 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		logger.LogError(ctx, common.LogText("error settling billing: %s", err.Error()))
 	}
 
-	logModel := summary.ModelName
 	if strings.HasPrefix(logModel, "gpt-4-gizmo") {
 		logModel = "gpt-4-gizmo-*"
 		extraContent = append(extraContent, common.NewMessage("Model {{model}}", map[string]any{"model": summary.ModelName}))
@@ -500,6 +552,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	}
 	appendUpstreamRefusalForLog(ctx, other)
 	if message := appendRefusalFallbackForLog(ctx, relayInfo, other); message != nil {
+		extraContent = append(extraContent, message)
+	}
+	if message := lowerPriceMessage(ctx, relayInfo); message != nil {
 		extraContent = append(extraContent, message)
 	}
 	if billingUsage != nil && billingUsage.CompletionTokenDetails.ReasoningTokens > 0 {
@@ -547,7 +602,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		// prompt/cache fields here, otherwise old upstream payloads may be double-counted.
 		other.SetPublic("input_tokens_total", billingUsage.InputTokens)
 	}
-	if tieredBillingApplied {
+	if charge.tiered {
 		InjectTieredBillingInfo(other, relayInfo, tieredResult)
 
 	}
