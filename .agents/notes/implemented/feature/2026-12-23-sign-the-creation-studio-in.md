@@ -27,6 +27,8 @@ later deleted, disabled or expired stayed in the studio until they replaced it b
 - **No consent screen.** Only the site's own studio can receive the code.
 - **Stable failure codes.** `STUDIO_CODE_INVALID`, `STUDIO_KEY_LIMIT` and
   `STUDIO_SIGN_IN_FAILED`; the studio words them in its own language.
+- **`/api/status` answers other origins.** The studio reads the display currency there. Without
+  the header a site priced in rubles showed the balance in US dollars.
 
 ## Alternatives considered
 
