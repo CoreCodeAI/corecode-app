@@ -220,6 +220,8 @@ export function PriceBoard(props: {
   models: PricingModel[]
   groupRatio: Record<string, number>
   usableGroup: Record<string, unknown>
+  /** The groups that accept only Claude Code; each card is badged from this, not its description. */
+  claudeCodeOnlyGroups?: readonly string[]
   priceRate: number
   usdExchangeRate: number
   /** The currency prices are shown in; CNY when absent. */
@@ -472,9 +474,7 @@ export function PriceBoard(props: {
     const cardCombined = groupDiscountAt(name)
     const isDiscount = showsDiscount(name, cardCombined)
     const active = name === group
-    const forClaudeCode = /claude code/i.test(
-      groupDescription(props.usableGroup[name])
-    )
+    const forClaudeCode = props.claudeCodeOnlyGroups?.includes(name) ?? false
     return (
       <button
         key={name}

@@ -174,6 +174,7 @@ it('puts Claude first and selects it even when another pool is cheaper', () => {
       models={[opus, gpt]}
       groupRatio={{ [GROUP]: 1.9, GPT: 0.8 }}
       usableGroup={{ [GROUP]: '仅限 Claude Code CLI 使用', GPT: '' }}
+      claudeCodeOnlyGroups={[GROUP]}
       priceRate={1}
       usdExchangeRate={6.8}
       {...boardControls()}
@@ -187,6 +188,34 @@ it('puts Claude first and selects it even when another pool is cheaper', () => {
   expect(within(radios[0]).getByText('Claude Code')).toBeVisible()
   expect(screen.getByText('Claude, made for Claude Code')).toBeVisible()
   expect(screen.getByText('OpenAI')).toBeVisible()
+})
+
+it('badges only the Claude Code only groups, not a description that names Claude Code', () => {
+  const gemini: PricingModel = {
+    ...opus,
+    id: 10,
+    model_name: 'gemini-4-neon',
+    enable_groups: ['Gemini-Ultra'],
+  }
+  render(
+    <PriceBoard
+      models={[opus, gemini]}
+      groupRatio={{ [GROUP]: 1.9, 'Gemini-Ultra': 1.3 }}
+      usableGroup={{
+        [GROUP]: '上游渠道满血号池',
+        'Gemini-Ultra': '推荐在 Claude Code 中使用',
+      }}
+      claudeCodeOnlyGroups={[GROUP]}
+      priceRate={1}
+      usdExchangeRate={6.8}
+      {...boardControls()}
+      onModelClick={vi.fn()}
+    />
+  )
+
+  const [claude, gemini4] = screen.getAllByRole('radio')
+  expect(within(claude).getByText('Claude Code')).toBeVisible()
+  expect(within(gemini4).queryByText('Claude Code')).toBeNull()
 })
 
 it('shows a marked-up model at its official price and explains its saving', async () => {
