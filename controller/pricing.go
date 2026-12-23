@@ -2,6 +2,7 @@ package controller
 
 import (
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
@@ -39,6 +40,20 @@ func filterPricingByUsableGroups(pricing []model.Pricing, usableGroup map[string
 	return filtered
 }
 
+// claudeCodeOnlyGroups lists, sorted, the usable groups that accept only Claude
+// Code. CoreCode: the pricing page marks these, and only these, as Claude Code
+// groups; a description that merely mentions Claude Code is not one.
+func claudeCodeOnlyGroups(usableGroup map[string]string) []string {
+	groups := []string{}
+	for group := range usableGroup {
+		if operation_setting.IsClaudeCodeOnlyGroup(group) {
+			groups = append(groups, group)
+		}
+	}
+	slices.Sort(groups)
+	return groups
+}
+
 func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
@@ -67,8 +82,10 @@ func GetPricing(c *gin.Context) {
 		"usable_group":       usableGroup,
 		"supported_endpoint": model.GetSupportedEndpointMap(),
 		"auto_groups":        service.GetUserAutoGroup(userGroup),
-		"model_order":        service.BuildModelSquareOrder(pricing),
-		"pricing_version":    "a42d372ccf0b5dd13ecf71203521f9d2",
+		// CoreCode: see claudeCodeOnlyGroups.
+		"claude_code_only_groups": claudeCodeOnlyGroups(usableGroup),
+		"model_order":             service.BuildModelSquareOrder(pricing),
+		"pricing_version":         "a42d372ccf0b5dd13ecf71203521f9d2",
 		// CoreCode: HKD per CNY of price, for the pricing page's HKD view; 0
 		// while no rate is known. See pricingHKDPerCNY.
 		"hkd_per_cny": pricingHKDPerCNY(),

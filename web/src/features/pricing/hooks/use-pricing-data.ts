@@ -74,6 +74,7 @@ export function usePricingData(enabled = true) {
     usableGroup: data?.usable_group ?? {},
     endpointMap: data?.supported_endpoint ?? {},
     autoGroups: data?.auto_groups ?? [],
+    claudeCodeOnlyGroups: data?.claude_code_only_groups ?? [],
     hkdPerCny: data?.hkd_per_cny ?? 0,
     priceCurrencies,
     modelOrder: data?.model_order,

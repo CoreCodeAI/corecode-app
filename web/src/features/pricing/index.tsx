@@ -49,6 +49,7 @@ export function Pricing() {
     usableGroup,
     endpointMap,
     autoGroups,
+    claudeCodeOnlyGroups,
     modelOrder,
     isLoading,
     priceRate,
@@ -141,6 +142,7 @@ export function Pricing() {
               models={models || []}
               groupRatio={groupRatio || {}}
               usableGroup={usableGroup || {}}
+              claudeCodeOnlyGroups={claudeCodeOnlyGroups}
               priceRate={priceRate}
               usdExchangeRate={usdExchangeRate}
               money={money}
