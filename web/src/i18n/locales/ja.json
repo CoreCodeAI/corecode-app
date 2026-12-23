@@ -8198,6 +8198,8 @@
     "The account is suspended.": "このアカウントは停止中です。",
     "Creation Studio": "クリエイションスタジオ",
     "Unable to open the Creation Studio.": "クリエイションスタジオを開けませんでした。",
+    "This sign-in link is incomplete. Open the Creation Studio and sign in again.": "ログインリンクが不完全です。クリエイションスタジオを開いて、もう一度ログインしてください。",
+    "Opening the Creation Studio…": "クリエイションスタジオを開いています…",
     "The Creation Studio needs an auto-group key": "クリエイションスタジオには auto グループのキーが必要です",
     "The Creation Studio draws images and videos as well as text, and only a key in the auto group reaches all of those models. You have no enabled key in that group.": "クリエイションスタジオはテキストに加えて画像や動画も生成するため、これらのモデルをすべて使えるのは auto グループのキーだけです。有効な auto グループのキーがありません。",
     "Create Creation Studio key": "クリエイションスタジオ用キーを作成",

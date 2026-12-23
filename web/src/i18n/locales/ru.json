@@ -8198,6 +8198,8 @@
     "The account is suspended.": "Аккаунт приостановлен.",
     "Creation Studio": "Студия творчества",
     "Unable to open the Creation Studio.": "Не удалось открыть Студию творчества.",
+    "This sign-in link is incomplete. Open the Creation Studio and sign in again.": "Ссылка для входа неполная. Откройте Студию творчества и войдите снова.",
+    "Opening the Creation Studio…": "Открываем Студию творчества…",
     "The Creation Studio needs an auto-group key": "Для Студии творчества нужен ключ группы auto",
     "The Creation Studio draws images and videos as well as text, and only a key in the auto group reaches all of those models. You have no enabled key in that group.": "Студия творчества создаёт не только текст, но и изображения и видео, а все эти модели доступны только ключу группы auto. У вас нет включённого ключа этой группы.",
     "Create Creation Studio key": "Создать ключ для Студии творчества",

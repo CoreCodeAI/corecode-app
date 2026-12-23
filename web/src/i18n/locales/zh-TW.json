@@ -8198,6 +8198,8 @@
     "The account is suspended.": "該帳號已暫停。",
     "Creation Studio": "創作台",
     "Unable to open the Creation Studio.": "無法開啟創作台。",
+    "This sign-in link is incomplete. Open the Creation Studio and sign in again.": "登入連結不完整，請開啟創作台重新登入。",
+    "Opening the Creation Studio…": "正在開啟創作台…",
     "The Creation Studio needs an auto-group key": "創作台需要一個 auto 分組的金鑰",
     "The Creation Studio draws images and videos as well as text, and only a key in the auto group reaches all of those models. You have no enabled key in that group.": "創作台除文字外還要生成圖片和影片，只有 auto 分組的金鑰才能同時使用這些模型。你目前沒有已啟用的 auto 分組金鑰。",
     "Create Creation Studio key": "建立創作台金鑰",
