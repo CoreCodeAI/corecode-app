@@ -198,6 +198,10 @@ type RelayInfo struct {
 	TieredBillingSnapshot *billingexpr.BillingSnapshot
 	BillingRequestInput   *billingexpr.RequestInput
 	BillingImageCount     *int
+	// RequestedPricing is the pricing of the model the customer asked for,
+	// kept once a refusal fallback prices the request at another one. The
+	// request is charged at whichever of the two costs less.
+	RequestedPricing *RequestPricing
 	// ImageRequestCount is the effective quantity sent on the current attempt;
 	// ImageQuotaBeforeGroup is the frozen legacy estimate before request ratios.
 	ImageRequestCount     int
@@ -873,6 +877,33 @@ func (info *RelayInfo) GetOriginModelName() string {
 		return ""
 	}
 	return info.OriginModelName
+}
+
+// RequestPricing is everything a settlement reads to price a request at one
+// model.
+type RequestPricing struct {
+	BillingModelName      string
+	PriceData             hosttypes.PriceData
+	TieredBillingSnapshot *billingexpr.BillingSnapshot
+	BillingRequestInput   *billingexpr.RequestInput
+}
+
+// Pricing returns the pricing the request currently settles by.
+func (info *RelayInfo) Pricing() RequestPricing {
+	return RequestPricing{
+		BillingModelName:      info.BillingModelName,
+		PriceData:             info.PriceData,
+		TieredBillingSnapshot: info.TieredBillingSnapshot,
+		BillingRequestInput:   info.BillingRequestInput,
+	}
+}
+
+// SetPricing makes the request settle by pricing.
+func (info *RelayInfo) SetPricing(pricing RequestPricing) {
+	info.BillingModelName = pricing.BillingModelName
+	info.PriceData = pricing.PriceData
+	info.TieredBillingSnapshot = pricing.TieredBillingSnapshot
+	info.BillingRequestInput = pricing.BillingRequestInput
 }
 
 // GetBillingModelName returns the effective pricing identity without changing

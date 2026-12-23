@@ -203,7 +203,30 @@ func refreshTieredBillingGroup(relayInfo *relaycommon.RelayInfo) (*billingexpr.B
 // state before an upstream attempt. An existing session reserves any higher
 // estimate before sending. If the initial group was free and skipped
 // pre-consume, switching to a paid group creates the session at that point.
+//
+// After a refusal fallback only the requested model's price is reserved: the
+// charge never exceeds it.
 func PrepareTieredBillingForSelectedGroup(c *gin.Context, relayInfo *relaycommon.RelayInfo) *types.NewAPIError {
+	if relayInfo == nil || relayInfo.RequestedPricing == nil {
+		return prepareTieredBilling(c, relayInfo)
+	}
+	answering := relayInfo.Pricing()
+	useRequestedPricing(relayInfo)
+	apiErr := prepareTieredBilling(c, relayInfo)
+	*relayInfo.RequestedPricing = relayInfo.Pricing()
+	relayInfo.SetPricing(answering)
+	return apiErr
+}
+
+// useRequestedPricing makes the request settle by the price of the model the
+// customer asked for, at the group the request is served from.
+func useRequestedPricing(relayInfo *relaycommon.RelayInfo) {
+	group := relayInfo.PriceData.GroupRatioInfo
+	relayInfo.SetPricing(*relayInfo.RequestedPricing)
+	relayInfo.PriceData.GroupRatioInfo = group
+}
+
+func prepareTieredBilling(c *gin.Context, relayInfo *relaycommon.RelayInfo) *types.NewAPIError {
 	snap, err := refreshTieredBillingGroup(relayInfo)
 	if err != nil {
 		return types.NewErrorWithStatusCode(

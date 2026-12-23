@@ -43,7 +43,15 @@ field either, so a client that sends one loses it here first.
   `controller.Relay` moves `OriginModelName`, prices the request again
   (`relay.RepriceAfterModelSwitch`) and sends it to the planned channel. The attempt does not
   spend `RetryTimes`; the chain's length bounds it, and `Chain` drops a repeated model. The
-  reservation is kept, and raised only when an operator chained a dearer model.
+  reservation stays the one made for the requested model.
+- **The customer pays the lower of two prices.** Settlement prices the actual usage at the
+  requested model and at the one that answered, both at the group that served it, and charges
+  the lower (`service.chargeText`). A lower model is not always a cheaper one: a newer model can
+  be priced below the older one it falls back to, and the customer did not choose the switch.
+  The whole charge is compared, not one rate, because input, output and cache rates can differ
+  in opposite directions. The log carries the rates that were charged and says when they are the
+  requested model's; its model is still the one that answered. A price expression that fails is
+  not a price, so the other model's is charged.
 - **The refusing channel is asked first.** Channel priority is supplier price order, and that
   channel answered: only its model declined. It is neither penalized nor treated as tried. If
   it does not serve the model, ordinary selection picks from the highest priority. Pins, strict
@@ -83,11 +91,15 @@ field either, so a client that sends one loses it here first.
   still answers the customer with a refusal the official API would have answered.
 - **Buffer every stream.** The gate arms only for a model with a chain, so nothing else pays
   for it.
+- **Charge the price of the model that answered.** Anthropic bills its own fallback that way.
+  Where the older model is priced higher, a customer would pay more for a model they did not ask
+  for.
 
 ## Consequences
 
 - With the feature on, a `bio` or `cyber` refusal costs one extra upstream attempt and is
-  answered. The customer is billed at the model that answered, which is the cheaper one.
+  answered. The customer never pays more than the requested model would have charged for the
+  same usage. CoreCode bears the difference when the answering model is dearer.
 - The console does not expose `refusal_fallback_setting` or `trust_after_lifts` yet; both are
   set through `PUT /api/option/`, which validates them. The violation list labels `fallback`.
 - CoreCode pays for the refused attempt. The customer pays for the answer only.
@@ -109,15 +121,16 @@ field either, so a client that sends one loses it here first.
   streaming and not. It covers a chain walked with no retries configured, the refusing channel
   asked first, a retry of the fallback model, a refusal after a fallback counted as a violation,
   forwarded bodies, the key's model limit, a pinned turn whose channel does not serve the model,
-  expression pricing left behind, the headers, the log sentence, the settled quota and the
-  keepalive. The unit tests beside the setting, the service and the stream gate cover the rest.
+  expression pricing left behind, the lower of the two prices for ratio, expression and mixed
+  pricing on the first and later turns, the reservation, the headers, the log sentences, the
+  settled quota and the keepalive. The unit tests beside the setting, the service and the stream gate cover the rest.
 - `go vet ./...` and `go test ./...` pass, as do the `tokenkit`, `relaykit` and `pluginkit`
   modules. The controller tests above pass under `-race`. `go test -race ./service` fails only in
   `TestReadPoolUsageReadsBothSidesForOneProvider`, a race inside that test that the base commit
   has too.
 - Console: `typecheck`, `lint:check`, `format:check`, and the `system-settings`, `usage-logs` and
   `i18n` tests pass.
-- 38 mutations of the relay loop, planner, stream gate, guard, chain, filter, billing and option
+- 54 mutations of the relay loop, planner, stream gate, guard, chain, filter, billing and option
   checks each fail a named test. One is not caught: leaving the keepalive running while the
   headers are set is a race no test forces.
 - `TestViolationStrikePolicy` passes on PostgreSQL 17.12 and 18.6, three runs each. On both, the

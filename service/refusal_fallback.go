@@ -324,6 +324,16 @@ func appendRefusalFallbackForLog(c *gin.Context, info *relaycommon.RelayInfo, ot
 	return common.NewMessage("Answered by {{model}}, because {{requested}} declined this request under its usage policy", params)
 }
 
+// lowerPriceMessage says that the request was charged at the price of the model
+// the customer asked for, or returns nil when the answering model's applied.
+func lowerPriceMessage(c *gin.Context, info *relaycommon.RelayInfo) *common.Message {
+	requested, served := RefusalFallbackModels(c, info)
+	if requested == "" || info.RequestedPricing == nil || info.BillingModelName != info.RequestedPricing.BillingModelName {
+		return nil
+	}
+	return common.NewMessage("Charged at the price of {{requested}}, which is lower than that of {{model}}", map[string]any{"requested": requested, "model": served})
+}
+
 // stickyFallback is the model and channel that answered a refused conversation
 // and how long later turns of it keep going there.
 type stickyFallback struct {
