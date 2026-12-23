@@ -94,6 +94,10 @@ const (
 	ContextKeyUpstreamRefusal         ContextKey = "upstream_refusal"
 	ContextKeyUpstreamRefusalCategory ContextKey = "upstream_refusal_category"
 
+	// ContextKeyRefusalFallback holds the state of a request whose refusal
+	// another model may answer. It is set only where the caller asks that model.
+	ContextKeyRefusalFallback ContextKey = "refusal_fallback"
+
 	// ContextKeyLanguage stores the user's language preference for i18n
 	ContextKeyLanguage             ContextKey = "language"
 	ContextKeyIsStream             ContextKey = "is_stream"

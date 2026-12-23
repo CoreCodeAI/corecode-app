@@ -205,6 +205,8 @@ export interface LogOtherData {
   // its input and cache writes. The category is the policy tag, e.g. cyber.
   upstream_refusal?: boolean
   upstream_refusal_category?: string
+  /** The requested model, when another one answered after it refused. */
+  fallback_from?: string
   admin_info?: {
     request_policy?: PolicyEvent[]
     request_plugins?: RequestPluginAdminStep[]

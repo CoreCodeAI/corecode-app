@@ -81,6 +81,11 @@ const (
 	ErrorCodeViolationModelRefusalBlocked ErrorCode = "violation_model_refusal_blocked"
 	ErrorCodeRiskGateBlocked              ErrorCode = "risk_gate_blocked"
 
+	// ErrorCodeUpstreamRefusalFallback is internal: the upstream refused the
+	// request, nothing of the refusal has reached the client, and the relay
+	// loop has a model and channel to ask instead. It never reaches a customer.
+	ErrorCodeUpstreamRefusalFallback ErrorCode = "upstream_refusal_fallback"
+
 	// new api error
 	ErrorCodeCountTokenFailed   ErrorCode = "count_token_failed"
 	ErrorCodeModelPriceError    ErrorCode = "model_price_error"

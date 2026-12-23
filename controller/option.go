@@ -457,9 +457,17 @@ func UpdateOption(c *gin.Context) {
 			return
 		}
 	case "violation_guard_setting.mode", "violation_guard_setting.suspend_hours",
-		"violation_guard_setting.ban_strikes", "violation_guard_setting.strike_window_days":
+		"violation_guard_setting.ban_strikes", "violation_guard_setting.strike_window_days",
+		"violation_guard_setting.trust_after_lifts":
 		field := strings.TrimPrefix(option.Key, "violation_guard_setting.")
 		err = operation_setting.ValidateViolationGuardOption(field, option.Value.(string))
+		if err != nil {
+			common.ApiError(c, err)
+			return
+		}
+	case "refusal_fallback_setting.chains", "refusal_fallback_setting.sticky_seconds":
+		field := strings.TrimPrefix(option.Key, "refusal_fallback_setting.")
+		err = operation_setting.ValidateRefusalFallbackOption(field, option.Value.(string))
 		if err != nil {
 			common.ApiError(c, err)
 			return

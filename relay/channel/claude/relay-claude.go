@@ -25,11 +25,17 @@ func stopReasonClaude2OpenAI(reason string) string {
 	return relayconvert.StopReasonClaudeToOpenAI(reason)
 }
 
+// isClaudeRefusal reports whether a stop reason is the upstream's usage-policy
+// refusal.
+func isClaudeRefusal(stopReason string) bool {
+	return strings.EqualFold(stopReason, "refusal")
+}
+
 func maybeMarkClaudeRefusal(c *gin.Context, info *relaycommon.RelayInfo, stopReason string, details *dto.ClaudeStopDetails) {
 	if c == nil {
 		return
 	}
-	if strings.EqualFold(stopReason, "refusal") {
+	if isClaudeRefusal(stopReason) {
 		info.PerformanceBusinessRejection = true
 		common.SetContextKey(c, constant.ContextKeyAdminRejectReason, "claude_stop_reason=refusal")
 		common.SetContextKey(c, constant.ContextKeyUpstreamRefusal, true)
@@ -354,12 +360,34 @@ func ClaudeStreamHandler(c *gin.Context, resp *http.Response, info *relaycommon.
 		Usage:        &dto.Usage{},
 	}
 	var err *types.NewAPIError
+	// The gate holds the opening events back while a refusal is still
+	// possible, so a refused attempt can be replaced by a fallback model's
+	// answer instead of reaching the client.
+	gate := newRefusalFallbackGate(c, info)
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
-		err = HandleStreamResponseData(c, info, claudeInfo, data)
-		if err != nil {
+		events, fallbackErr := gate.feed(c, info, data)
+		if fallbackErr != nil {
+			err = fallbackErr
 			sr.Stop(err)
+			return
+		}
+		for _, event := range events {
+			err = HandleStreamResponseData(c, info, claudeInfo, event)
+			if err != nil {
+				sr.Stop(err)
+				return
+			}
 		}
 	})
+	if err == nil {
+		// A stream that ended while the gate still held events delivers them:
+		// the client receives what the upstream sent.
+		for _, event := range gate.drain() {
+			if err = HandleStreamResponseData(c, info, claudeInfo, event); err != nil {
+				break
+			}
+		}
+	}
 	info.StreamStatus.RequireTerminal()
 	if err != nil {
 		return nil, err
@@ -394,6 +422,11 @@ func HandleClaudeResponseData(c *gin.Context, info *relaycommon.RelayInfo, claud
 		return types.NewError(fmt.Errorf("invalid error response"), types.ErrorCodeBadResponseBody)
 	}
 	info.ObserveResponseModel(claudeResponse.Model)
+	// A refusal another model may answer stops here, before any of this
+	// response is written, so the relay can ask that model instead.
+	if fallbackErr := planRefusalFallback(c, info, &claudeResponse); fallbackErr != nil {
+		return fallbackErr
+	}
 	maybeMarkClaudeRefusal(c, info, claudeResponse.StopReason, claudeResponse.StopDetails)
 	if claudeInfo.Usage == nil {
 		claudeInfo.Usage = &dto.Usage{}
