@@ -59,6 +59,30 @@ func PrepareRequestBilling(c *gin.Context, info *relaycommon.RelayInfo) *types.N
 	return service.PreConsumeBilling(c, priceData.QuotaToPreConsume, info)
 }
 
+// RepriceAfterModelSwitch prices the request again after a refusal sent it to
+// a fallback model, so it is billed at the model that answers it. The
+// reservation of the requested model is kept, and raised only when an operator
+// chained a dearer one.
+func RepriceAfterModelSwitch(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
+	// The requested model's expression would settle a ratio-priced fallback.
+	info.BillingModelName, info.TieredBillingSnapshot, info.BillingRequestInput = "", nil, nil
+	priceData, err := helper.ModelPriceHelper(c, info, info.GetEstimatePromptTokens(), &types.TokenCountMeta{})
+	if err != nil {
+		return types.NewError(err, types.ErrorCodeModelPriceError, types.ErrOptionWithStatusCode(http.StatusBadRequest), types.ErrOptionWithSkipRetry())
+	}
+	if priceData.FreeModel {
+		return nil
+	}
+	if info.Billing == nil {
+		return service.PreConsumeBilling(c, priceData.QuotaToPreConsume, info)
+	}
+	if err := info.Billing.Reserve(priceData.QuotaToPreConsume); err != nil {
+		return types.NewError(err, types.ErrorCodeUpdateDataError, types.ErrOptionWithSkipRetry())
+	}
+	info.FinalPreConsumedQuota = info.Billing.GetPreConsumedQuota()
+	return nil
+}
+
 // claudeThreadKeptTokens is the context a Claude thread continuation carries
 // upstream beyond its own messages: it sends only the new turn, and Anthropic
 // bills the conversation it keeps. 0 for any other request, or when the

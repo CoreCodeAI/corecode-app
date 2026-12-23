@@ -1025,6 +1025,15 @@ func (info *RelayInfo) SetFirstResponseTime() {
 	}
 }
 
+// DiscardAttemptOutput forgets what an attempt received when none of it reached
+// the client, so the latency and event count of the attempt that answers are
+// its own.
+func (info *RelayInfo) DiscardAttemptOutput() {
+	info.isFirstResponse = true
+	info.FirstResponseTime = info.StartTime.Add(-time.Second)
+	info.ReceivedResponseCount = 0
+}
+
 func (info *RelayInfo) HasSendResponse() bool {
 	return info.FirstResponseTime.After(info.StartTime)
 }

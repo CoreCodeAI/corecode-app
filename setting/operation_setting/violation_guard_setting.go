@@ -65,6 +65,12 @@ type ViolationGuardSetting struct {
 	// uncounted models once the upstream has refused this many of them within
 	// ModelRefusalWindowSeconds; 0 always forwards them.
 	ModelRefusalLimit int `json:"model_refusal_limit"`
+	// TrustAfterLifts is how often an operator must have lifted a customer's
+	// violations before a lenient refusal of theirs stays a warning instead of
+	// counting as a strike. Repeated lifts are the operators' own verdict that
+	// the upstream classifier misreads this customer's work. 0 turns it off; a
+	// category that is not lenient still counts, whatever this is.
+	TrustAfterLifts int `json:"trust_after_lifts"`
 	// FeishuWebhook is the custom bot told about each suspension, each ban
 	// and each customer who reached BanStrikes by a lenient category; empty
 	// sends nothing. FeishuSecret signs the message when the bot asks for a
@@ -154,6 +160,9 @@ var violationGuardSetting = ViolationGuardSetting{
 	// Three refusals in a day show the client's context keeps being refused;
 	// the customer can use another model meanwhile.
 	ModelRefusalLimit: 3,
+	// Two lifts of the same customer say the operators do not believe the
+	// classifier about them.
+	TrustAfterLifts: 2,
 }
 
 func init() {
@@ -172,7 +181,7 @@ func ValidateViolationGuardOption(field string, value string) error {
 		if value != ViolationGuardModeObserve && value != ViolationGuardModeEnforce {
 			return fmt.Errorf("Violation guard mode must be observe or enforce")
 		}
-	case "suspend_hours", "suspend_strikes", "ban_strikes", "client_check_limit", "lenient_warnings", "model_refusal_limit":
+	case "suspend_hours", "suspend_strikes", "ban_strikes", "client_check_limit", "lenient_warnings", "model_refusal_limit", "trust_after_lifts":
 		if number, err := strconv.Atoi(value); err != nil || number < 0 {
 			return fmt.Errorf("Violation guard %s must be a non-negative whole number", field)
 		}

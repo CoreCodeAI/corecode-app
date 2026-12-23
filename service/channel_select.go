@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
@@ -211,18 +210,16 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 	return channel, param.TokenGroup, nil
 }
 
-// untriedChannelFilters extends filters to exclude every channel in the
-// request's channel trail. It returns nil before the first attempt.
+// untriedChannelFilters extends filters to exclude every channel the request
+// has failed on. It returns nil when there is none.
 func untriedChannelFilters(c *gin.Context, filters []dto.ChannelFilter) []dto.ChannelFilter {
-	tried := c.GetStringSlice("use_channel")
+	tried := triedChannels(c)
 	if len(tried) == 0 {
 		return nil
 	}
 	untried := slices.Clone(filters)
-	for _, id := range tried {
-		if channelID, err := strconv.Atoi(id); err == nil {
-			untried = append(untried, dto.ChannelFilter{Kind: dto.FilterExcludedChannel, ExcludedChannelID: channelID})
-		}
+	for _, channelID := range tried {
+		untried = append(untried, dto.ChannelFilter{Kind: dto.FilterExcludedChannel, ExcludedChannelID: channelID})
 	}
 	return untried
 }
@@ -483,14 +480,7 @@ func AddUsedChannelPreference(c *gin.Context) {
 	if c == nil {
 		return
 	}
-	used := make([]int, 0, 2)
-	for _, raw := range c.GetStringSlice("use_channel") {
-		channelID, err := strconv.Atoi(raw)
-		if err != nil || channelID <= 0 {
-			continue
-		}
-		used = append(used, channelID)
-	}
+	used := triedChannels(c)
 	if len(used) == 0 {
 		return
 	}

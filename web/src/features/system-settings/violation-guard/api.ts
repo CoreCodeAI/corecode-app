@@ -23,6 +23,7 @@ import { createServerError } from '@/lib/server-error-message'
 export type ViolationAction =
   | 'merged'
   | 'warn'
+  | 'fallback'
   | 'client_check'
   | 'model_refusal'
   | 'strike'

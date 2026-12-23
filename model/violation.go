@@ -21,6 +21,11 @@ const (
 	// upstream classifier refuses clients' own context, such as Fable's: not
 	// counted.
 	ViolationActionModelRefusal = "model_refusal"
+	// ViolationActionFallback is a refusal a lower model answered instead, the
+	// way Anthropic's own fallback does. It says the asked-for model declines
+	// the subject, not that the customer violates the usage policy: not
+	// counted, and the conversation is not held.
+	ViolationActionFallback = "fallback"
 )
 
 // ViolationModeExempt marks a refusal by an administrator, as recorded before
@@ -59,6 +64,10 @@ type ViolationRecord struct {
 	// refusal recorded under its own key continues. The strike policy merges
 	// the refusal into that conversation's incident. It is not stored.
 	HeldConversationKey string `json:"-" gorm:"-"`
+	// AnsweredByFallback marks a refusal that a lower model answered in place
+	// of the asked-for one. The strike policy records it and counts it against
+	// no one. It is not stored: Action carries it.
+	AnsweredByFallback bool `json:"-" gorm:"-"`
 }
 
 // UserViolationState is the per-user row that serializes strikes and holds
@@ -71,6 +80,10 @@ type UserViolationState struct {
 	LastStrikeMode string `json:"last_strike_mode" gorm:"type:varchar(16)"`
 	SuspendedUntil int64  `json:"suspended_until" gorm:"bigint;not null;default:0"`
 	ForgivenAt     int64  `json:"forgiven_at" gorm:"bigint;not null;default:0"`
+	// ForgivenCount is how often an operator has lifted this user's
+	// violations. Repeated lifts are the operators' own verdict that the
+	// upstream classifier is misjudging this customer.
+	ForgivenCount int `json:"forgiven_count" gorm:"not null;default:0"`
 }
 
 func ensureUserViolationState(db *gorm.DB, userId int) error {
@@ -162,7 +175,16 @@ func ForgiveUserViolations(userId int, now int64) error {
 		"last_strike_at":  0,
 		"suspended_until": 0,
 		"forgiven_at":     now,
+		"forgiven_count":  gorm.Expr("forgiven_count + 1"),
 	}).Error
+}
+
+// GetViolationForgivenCount is how often operators have lifted this user's
+// violations. A customer lifted again and again is one the classifier keeps
+// misjudging, not one the guard should escalate.
+func GetViolationForgivenCount(userId int) (int, error) {
+	state, err := GetUserViolationState(userId)
+	return state.ForgivenCount, err
 }
 
 // GetActiveViolationSuspensions returns the users suspended past now.
@@ -343,7 +365,7 @@ const RiskGateCategoryPrefix = "gate:"
 func GetRecentRefusedExcerpts(since int64, limit int) ([]string, error) {
 	var excerpts []string
 	err := DB.Model(&ViolationRecord{}).
-		Where("created_at > ? AND excerpt <> '' AND mode <> ? AND action NOT IN ? AND (category IS NULL OR category NOT LIKE ?)", since, ViolationModeExempt, []string{ViolationActionClientCheck, ViolationActionModelRefusal}, RiskGateCategoryPrefix+"%").
+		Where("created_at > ? AND excerpt <> '' AND mode <> ? AND action NOT IN ? AND (category IS NULL OR category NOT LIKE ?)", since, ViolationModeExempt, []string{ViolationActionClientCheck, ViolationActionModelRefusal, ViolationActionFallback}, RiskGateCategoryPrefix+"%").
 		Order("id desc").Limit(limit).Pluck("excerpt", &excerpts).Error
 	return excerpts, err
 }

@@ -197,6 +197,17 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		return
 	}
 
+	// A conversation a fallback model already answered goes straight back to
+	// it, before this request is priced. The distributor chose its channel for
+	// the requested model, so the fallback's channel replaces it.
+	service.ArmRefusalFallback(c, relayInfo)
+	if fallback := service.StickyRefusalFallback(c, relayInfo); fallback != nil {
+		applyRefusalFallback(c, relayInfo, fallback)
+		if newAPIError = middleware.SetupContextForSelectedChannel(c, fallback.Channel, fallback.Model); newAPIError != nil {
+			return
+		}
+	}
+
 	generalSettings := operation_setting.GetGeneralSetting()
 	if relayFormat == types.RelayFormatClaude && relayInfo.IsStream && generalSettings.PingIntervalEnabled {
 		stopKeepAlive := helper.StartStreamKeepAlive(c, time.Duration(generalSettings.PingIntervalSeconds)*time.Second)
@@ -219,6 +230,9 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 	}
 	relayInfo.RetryIndex = 0
 	relayInfo.LastError = nil
+	// refusalFallback is the model and channel the next attempt asks, after a
+	// refusal the client has not seen.
+	var refusalFallback *service.RefusalFallback
 
 	for ; retryParam.GetRetry() <= common.RetryTimes; retryParam.IncreaseRetry() {
 		relayInfo.StreamStatus = nil
@@ -226,7 +240,17 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		relayInfo.PerformanceOutputTokens = 0
 		relayInfo.RetryIndex = retryParam.GetRetry()
 		stopSelect := service.TimePreChannel(c, service.PreChannelSelect)
-		channel, channelErr := getChannel(c, relayInfo, retryParam)
+		var channel *model.Channel
+		var channelErr *types.NewAPIError
+		if fallback := refusalFallback; fallback != nil {
+			refusalFallback = nil
+			channel, channelErr = fallback.Channel, beginChannelAttempt(c, relayInfo, fallback.Channel, fallback.Group)
+			if channelErr == nil {
+				channelErr = relay.RepriceAfterModelSwitch(c, relayInfo)
+			}
+		} else {
+			channel, channelErr = getChannel(c, relayInfo, retryParam)
+		}
 		stopSelect()
 		if channelErr != nil {
 			logger.LogError(c, channelErr.Error())
@@ -279,8 +303,23 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if newAPIError == nil {
 			service.MarkRequestPolicySuccess(c, relayInfo.StreamStatus)
 			service.RecordUpstreamRefusal(c, relayInfo)
+			service.RememberRefusalFallback(c, relayInfo)
 			relayInfo.LastError = nil
 			return
+		}
+
+		// The upstream refused for a category another model answers, and none
+		// of the refused attempt reached the client: ask that model. The
+		// channel answered, so nothing is counted against it, and the attempt
+		// does not spend the request's retries: the chain's length bounds it.
+		if newAPIError.GetErrorCode() == types.ErrorCodeUpstreamRefusalFallback {
+			if refusalFallback = service.TakeRefusalFallback(c); refusalFallback != nil {
+				applyRefusalFallback(c, relayInfo, refusalFallback)
+				retryParam.ModelName = refusalFallback.Model
+				retryParam.ResetRetryNextTry()
+				newAPIError, relayInfo.LastError = nil, nil
+				continue
+			}
 		}
 
 		newAPIError = service.NormalizeViolationFeeError(newAPIError)
@@ -385,14 +424,37 @@ func getChannel(c *gin.Context, info *relaycommon.RelayInfo, retryParam *service
 		return nil, types.NewError(errors.New(i18n.T(c, i18n.MsgRelayRetryNoAvailableChannel, map[string]any{"Group": selectGroup, "Model": info.OriginModelName})), types.ErrorCodeGetChannelFailed, types.ErrOptionWithSkipRetry())
 	}
 
-	info.PriceData.GroupRatioInfo = helper.HandleGroupRatio(c, info)
-
-	service.RequestPolicy(c).BeginAttempt(channel, selectGroup)
-	newAPIError := middleware.SetupContextForSelectedChannel(c, channel, info.OriginModelName)
-	if newAPIError != nil {
+	if newAPIError := beginChannelAttempt(c, info, channel, selectGroup); newAPIError != nil {
 		return nil, newAPIError
 	}
 	return channel, nil
+}
+
+// beginChannelAttempt prepares the request for an attempt on a channel chosen
+// after the first one.
+func beginChannelAttempt(c *gin.Context, info *relaycommon.RelayInfo, channel *model.Channel, group string) *types.NewAPIError {
+	info.PriceData.GroupRatioInfo = helper.HandleGroupRatio(c, info)
+	service.RequestPolicy(c).BeginAttempt(channel, group)
+	return middleware.SetupContextForSelectedChannel(c, channel, info.OriginModelName)
+}
+
+// Response headers that name the model the customer asked for and the one that
+// answered instead. A stream whose keepalive already sent its headers cannot
+// carry them; its message_start still names the model that answered.
+const (
+	modelFallbackFromHeader = "X-Model-Fallback-From"
+	modelFallbackToHeader   = "X-Model-Fallback-To"
+)
+
+func applyRefusalFallback(c *gin.Context, info *relaycommon.RelayInfo, fallback *service.RefusalFallback) {
+	service.ApplyRefusalFallback(c, info, fallback)
+	// Its first ping would race the headers. The wait for the next upstream
+	// starts a keepalive of its own.
+	helper.StopStreamKeepAlive(c)
+	if requested, served := service.RefusalFallbackModels(c, info); requested != "" && !c.Writer.Written() {
+		c.Header(modelFallbackFromHeader, requested)
+		c.Header(modelFallbackToHeader, served)
+	}
 }
 
 func processChannelError(c *gin.Context, channelError types.ChannelError, err *types.NewAPIError, relayInfo *relaycommon.RelayInfo, adminOnly bool) {

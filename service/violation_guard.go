@@ -288,59 +288,80 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 // already been sent; the database work runs off the request.
 func RecordUpstreamRefusal(c *gin.Context, info *relaycommon.RelayInfo) {
 	setting := *operation_setting.GetViolationGuardSetting()
-	if !setting.Enabled || info == nil || !common.GetContextKeyBool(c, constant.ContextKeyUpstreamRefusal) {
+	if !setting.Enabled || info == nil {
 		return
 	}
-	category := common.GetContextKeyString(c, constant.ContextKeyUpstreamRefusalCategory)
 	record := model.ViolationRecord{
 		UserId:    info.UserId,
 		TokenId:   info.TokenId,
 		ChannelId: info.ChannelId,
 		ModelName: info.OriginModelName,
 		RequestId: info.RequestId,
-		Category:  category[:min(len(category), 64)],
+		Category:  common.GetContextKeyString(c, constant.ContextKeyUpstreamRefusalCategory),
 	}
-	if messages := humanMessages(info.Request); len(messages) > 0 {
-		keys := violationConversationKeys(messages)
-		record.ConversationKey = keys[len(keys)-1]
-		// A lenient refusal of a conversation the upstream already refused
-		// merges into the earlier refusal. Within lenientBlockSeconds of that
-		// refusal it is recorded under the earlier conversation, which blocks
-		// the conversation. Later it is recorded under its own key, which only
-		// holds the conversation again: the refused request is not resent, and
-		// the customer can continue.
-		if setting.LenientCategory(record.Category) {
-			now := common.GetTimestamp()
-			windowStart := now - int64(setting.StrikeWindowDays)*86400
-			violationGuardState.RLock()
-			for _, key := range keys {
-				conversation, ok := violationGuardState.conversations[info.UserId][key]
-				if !ok || conversation.RefusedAt <= windowStart {
-					continue
-				}
-				if conversation.RefusedAt > now-lenientBlockSeconds {
-					record.ConversationKey = key
-					record.HeldConversationKey = ""
-					break
-				}
-				if record.HeldConversationKey == "" {
-					record.HeldConversationKey = key
-				}
-			}
-			violationGuardState.RUnlock()
+	if !common.GetContextKeyBool(c, constant.ContextKeyUpstreamRefusal) {
+		// A refusal another model answered is recorded for the operators to
+		// read and counted against no one. One the customer received is judged
+		// like any other, whichever model of the chain gave it.
+		answered := answeredRefusal(c)
+		if answered == nil {
+			return
 		}
+		record.AnsweredByFallback = true
+		record.ModelName, record.Category, record.ChannelId = answered.Model, answered.Category, answered.ChannelId
+	}
+	record.Category = record.Category[:min(len(record.Category), 64)]
+	if messages := humanMessages(info.Request); len(messages) > 0 {
 		excerpt := strings.TrimSuffix(messages[len(messages)-1], "\n")
 		record.Excerpt = strings.ToValidUTF8(excerpt[:min(len(excerpt), maxViolationExcerptBytes)], "")
+		// A conversation another model answered is neither held nor blocked:
+		// its later turns go to that model, so it gets no conversation key.
+		if !record.AnsweredByFallback {
+			record.ConversationKey, record.HeldConversationKey = refusedConversationKeys(setting, info.UserId, messages, record.Category)
+		}
 	}
 	gopool.Go(func() {
 		if err := applyViolationStrike(setting, record, common.GetTimestamp()); err != nil {
 			common.SysError(common.LogText("violation guard: failed to record a refusal for user %d: %s", record.UserId, err.Error()))
 			return
 		}
-		if user, err := model.GetUserCache(record.UserId); err == nil && !violationExempt(user.Role) && !clientCheckRefusal(setting, record) && !modelRefusal(setting, record) {
+		if user, err := model.GetUserCache(record.UserId); err == nil && !violationExempt(user.Role) &&
+			!record.AnsweredByFallback && !clientCheckRefusal(setting, record) && !modelRefusal(setting, record) {
 			rememberRefusedMessage(record.Excerpt)
 		}
 	})
+}
+
+// refusedConversationKeys is the conversation a refusal is recorded under, and
+// the earlier conversation it continues.
+func refusedConversationKeys(setting operation_setting.ViolationGuardSetting, userId int, messages []string, category string) (string, string) {
+	keys := violationConversationKeys(messages)
+	conversationKey, heldKey := keys[len(keys)-1], ""
+	// A lenient refusal of a conversation the upstream already refused merges
+	// into the earlier refusal. Within lenientBlockSeconds of that refusal it
+	// is recorded under the earlier conversation, which blocks the
+	// conversation. Later it is recorded under its own key, which only holds
+	// the conversation again: the refused request is not resent, and the
+	// customer can continue.
+	if setting.LenientCategory(category) {
+		now := common.GetTimestamp()
+		windowStart := now - int64(setting.StrikeWindowDays)*86400
+		violationGuardState.RLock()
+		defer violationGuardState.RUnlock()
+		for _, key := range keys {
+			conversation, ok := violationGuardState.conversations[userId][key]
+			if !ok || conversation.RefusedAt <= windowStart {
+				continue
+			}
+			if conversation.RefusedAt > now-lenientBlockSeconds {
+				return key, ""
+			}
+			if heldKey == "" {
+				heldKey = key
+			}
+		}
+	}
+	return conversationKey, heldKey
 }
 
 // clientCheckRefusal reports whether a refusal judged a request the client
@@ -451,7 +472,12 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 	// A refused client check, or a lenient refusal by an uncounted model, is
 	// recorded and its conversation held, but it neither starts nor joins an
 	// incident.
-	if clientCheckRefusal(setting, record) {
+	if record.AnsweredByFallback {
+		// Another model answered the request. Anthropic routes these
+		// categories to a lower model instead of refusing, so the customer
+		// did nothing the guard should act on.
+		record.Action = model.ViolationActionFallback
+	} else if clientCheckRefusal(setting, record) {
 		record.Action = model.ViolationActionClientCheck
 	} else if modelRefusal(setting, record) {
 		record.Action = model.ViolationActionModelRefusal
@@ -490,6 +516,14 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 					return err
 				}
 				warn = incidents < int64(setting.LenientWarnings)
+				// Operators who keep lifting a customer have judged that the
+				// classifier misreads their work. A lenient refusal of theirs
+				// stays a warning instead of escalating; a category that is
+				// not lenient still counts, so a real violation is unaffected.
+				if !warn && setting.TrustAfterLifts > 0 && state.ForgivenCount >= setting.TrustAfterLifts {
+					common.SysLog(common.LogText("violation guard: user %d has been lifted %d times; keeping this %s refusal a warning", record.UserId, state.ForgivenCount, record.Category))
+					warn = true
+				}
 			}
 			strikes, err := model.CountViolationStrikes(record.UserId, record.Mode, windowStart)
 			if err != nil {
@@ -602,6 +636,9 @@ func ForgiveViolations(userId int) error {
 		return err
 	}
 	releaseRiskGateHolds(userId)
+	// The customer's sessions are released from the models a fallback pinned
+	// them to, so a lift returns them to the model they asked for.
+	ForgetFallbacks(userId)
 	violationGuardState.Lock()
 	defer violationGuardState.Unlock()
 	violationGuardState.generation++

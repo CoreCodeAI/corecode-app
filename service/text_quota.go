@@ -499,6 +499,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other.SetAdmin("reject_reason", adminRejectReason)
 	}
 	appendUpstreamRefusalForLog(ctx, other)
+	if message := appendRefusalFallbackForLog(ctx, relayInfo, other); message != nil {
+		extraContent = append(extraContent, message)
+	}
 	if billingUsage != nil && billingUsage.CompletionTokenDetails.ReasoningTokens > 0 {
 		// The model-behavior view tracks how much a model thinks.
 		other.SetPublic("reasoning_tokens", billingUsage.CompletionTokenDetails.ReasoningTokens)

@@ -30,6 +30,7 @@ import type { ViolationAction, ViolationRecord } from './api'
 const ACTION_VARIANTS: Record<ViolationAction, StatusVariant> = {
   merged: 'neutral',
   warn: 'cyan',
+  fallback: 'neutral',
   client_check: 'neutral',
   model_refusal: 'neutral',
   strike: 'warning',
@@ -53,6 +54,7 @@ export function useViolationColumns(
     const actionLabels: Record<ViolationAction, string> = {
       merged: t('Merged into earlier strike'),
       warn: t('Warning (not counted)'),
+      fallback: t('Answered by another model (not counted)'),
       client_check: t('Client check (not counted)'),
       model_refusal: t('Model refusal (not counted)'),
       strike: t('Strike'),

@@ -43,6 +43,9 @@ const (
 	// FilterExcludedChannel keeps a request's retries off a channel whose
 	// upstream already said it cannot serve the request.
 	FilterExcludedChannel ChannelFilterKind = "excluded_channel"
+	// FilterModelRewrite keeps a request whose model the relay changed off a
+	// channel that forwards the received body, which still names the old one.
+	FilterModelRewrite ChannelFilterKind = "model_rewrite"
 	// FilterPreferUnusedChannel makes a retry pick a channel this request has
 	// not tried yet. It is a preference, not a constraint: when every channel
 	// in the target priority tier is already used, the selection falls back to

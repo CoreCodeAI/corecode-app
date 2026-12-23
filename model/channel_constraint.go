@@ -14,6 +14,7 @@ var filterEvalOrder = []dto.ChannelFilterKind{
 	dto.FilterTaskPluginIdentity,
 	dto.FilterResponsesWebSocket,
 	dto.FilterExcludedChannel,
+	dto.FilterModelRewrite,
 }
 
 // ChannelSatisfiesFilters reports whether ch passes every filter.
@@ -146,6 +147,16 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		}
 	case dto.FilterExcludedChannel:
 		return ch.Id != filter.ExcludedChannelID
+	case dto.FilterModelRewrite:
+		// A provider plugin decides per route whether it forwards the body.
+		if ch.Type == constant.ChannelTypeTaskPlugin || ch.GetSetting().PassThroughBodyEnabled {
+			return false
+		}
+		if !constant.IsAdvancedCustomChannel(ch.Type) {
+			return true
+		}
+		route, matched := ch.GetOtherSettings().AdvancedCustom.MatchPathForModel(filter.RequestPath, modelName)
+		return !matched || !route.PassThroughBodyEnabled
 	default:
 		return true
 	}
