@@ -120,9 +120,7 @@ field either, so a client that sends one loses it here first.
 - 38 mutations of the relay loop, planner, stream gate, guard, chain, filter, billing and option
   checks each fail a named test. One is not caught: leaving the keepalive running while the
   headers are set is a race no test forces.
-- MySQL and PostgreSQL were not run: no server, and Docker is not available on this machine.
-  The schema change is one additive `int` column with a default, and the lift counter uses
-  `gorm.Expr("forgiven_count + 1")`, the increment pattern `model/crm_lead.go` and
-  `model/risk_gate.go` already use on all three dialects. Run the strike policy test on
-  PostgreSQL before merging.
+- `TestViolationStrikePolicy` passes on PostgreSQL 17.12 and 18.6, three runs each. On both, the
+  base schema with 50 rows was migrated twice: every row kept, `forgiven_count` 0, and two lifts
+  counted 2. MySQL was not run: no server on this machine.
 - No live upstream was asked. The first enabled run on production is the first real refusal.
