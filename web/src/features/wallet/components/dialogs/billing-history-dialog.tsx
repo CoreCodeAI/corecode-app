@@ -24,9 +24,10 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
+  FileText,
   Receipt,
 } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Dialog } from '@/components/dialog'
@@ -60,6 +61,7 @@ import { formatCurrencyFromUSD } from '@/lib/currency'
 import { formatQuota } from '@/lib/format'
 
 import {
+  hasStripeInvoice,
   hasStripeReceipt,
   useBillingHistory,
   type BillingHistoryScope,
@@ -70,6 +72,12 @@ import {
   formatTimestamp,
 } from '../../lib/billing'
 import { formatPaymentMoney } from '../../lib/format'
+
+const StripeInvoiceDialog = lazy(() =>
+  import('./stripe-invoice-dialog').then((module) => ({
+    default: module.StripeInvoiceDialog,
+  }))
+)
 
 interface BillingHistoryDialogProps {
   open: boolean
@@ -105,6 +113,7 @@ export function BillingHistoryDialog({
   } = useBillingHistory({ enabled: open })
 
   const [confirmTradeNo, setConfirmTradeNo] = useState<string | null>(null)
+  const [invoiceTradeNo, setInvoiceTradeNo] = useState<string | null>(null)
   const { copyToClipboard, copiedText } = useCopyToClipboard({ notify: false })
 
   const totalPages = Math.ceil(total / pageSize)
@@ -371,6 +380,20 @@ export function BillingHistoryDialog({
                               />
                             </Button>
                           )}
+                          {hasStripeInvoice(record) && (
+                            <Button
+                              size='sm'
+                              variant='outline'
+                              className='relative after:absolute pointer-coarse:after:-inset-x-1 pointer-coarse:after:-inset-y-2'
+                              onClick={() => setInvoiceTradeNo(record.trade_no)}
+                            >
+                              <FileText
+                                data-icon='inline-start'
+                                aria-hidden='true'
+                              />
+                              {t('Invoice')}
+                            </Button>
+                          )}
                           {isAdmin && record.status === 'pending' && (
                             <Button
                               size='sm'
@@ -426,6 +449,15 @@ export function BillingHistoryDialog({
           )}
         </div>
       </Dialog>
+
+      {invoiceTradeNo && (
+        <Suspense fallback={null}>
+          <StripeInvoiceDialog
+            tradeNo={invoiceTradeNo}
+            onClose={() => setInvoiceTradeNo(null)}
+          />
+        </Suspense>
+      )}
 
       {/* Confirm Complete Order Dialog */}
       <AlertDialog

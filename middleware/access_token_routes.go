@@ -132,6 +132,8 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/user/topup/self":                     accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/order":                    accessTokenScopeRule("wallet:read"),
 	"GET /api/user/topup/receipt":                  accessTokenScopeRule("wallet:read"),
+	"GET /api/user/topup/invoice":                  accessTokenScopeRule("wallet:read"),
+	"POST /api/user/topup/invoice":                 accessTokenScopeRule("wallet:write"),
 	"POST /api/user/topup":                         accessTokenScopeRule("wallet:write"),
 	"POST /api/user/pay":                           accessTokenScopeRule("wallet:write"),
 	"POST /api/user/amount":                        accessTokenScopeRule("wallet:read"),

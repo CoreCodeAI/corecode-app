@@ -46,6 +46,14 @@ export function hasStripeReceipt(record: TopupRecord): boolean {
 }
 
 /**
+ * Whether an order can have a Stripe invoice: Stripe took the payment and it
+ * was not refunded.
+ */
+export function hasStripeInvoice(record: TopupRecord): boolean {
+  return record.payment_provider === 'stripe' && record.status === 'success'
+}
+
+/**
  * Whose orders the list shows. An admin's list reads every user's orders when
  * set to `all`; everyone else, and an admin on `self`, sees their own.
  */

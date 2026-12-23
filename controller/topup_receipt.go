@@ -39,27 +39,27 @@ func GetTopUpReceipt(c *gin.Context) {
 		common.ApiErrorT(c, "Payment information has not been configured by administrator")
 		return
 	}
-	url, err := stripeReceiptURL(topUp)
+	paid, err := stripePaidCharge(topUp)
 	if err != nil {
 		logger.LogError(c.Request.Context(), common.LogText("Stripe failed to read the receipt trade_no=%s error=%q", topUp.TradeNo, err.Error()))
 		common.ApiErrorT(c, "Failed to load the receipt")
 		return
 	}
-	if url == "" {
+	if paid == nil || paid.ReceiptURL == "" {
 		common.ApiErrorT(c, "This order has no Stripe receipt")
 		return
 	}
-	common.ApiSuccess(c, gin.H{"url": url})
+	common.ApiSuccess(c, gin.H{"url": paid.ReceiptURL})
 }
 
-// stripeReceiptURL finds the receipt of a Stripe top-up. The order keeps
+// stripePaidCharge finds the charge that paid a Stripe top-up. The order keeps
 // only its reference, which Stripe holds as the Checkout Session's
 // client_reference_id and cannot filter by; so it lists the complete
 // sessions created around the order, takes the one with that reference,
-// and reads the receipt from its PaymentIntent's charge. It returns "" when
-// Stripe holds no paid charge for the order, such as one an administrator
-// completed by hand. Reading charges needs the key's Charges read permission.
-func stripeReceiptURL(topUp *model.TopUp) (string, error) {
+// and reads its PaymentIntent's paid charge. It returns nil when Stripe holds
+// no paid charge for the order, such as one an administrator completed by
+// hand. Reading charges needs the key's Charges read permission.
+func stripePaidCharge(topUp *model.TopUp) (*stripe.Charge, error) {
 	stripe.Key = setting.StripeApiSecret
 	sessions := session.List(&stripe.CheckoutSessionListParams{
 		Status: stripe.String(string(stripe.CheckoutSessionStatusComplete)),
@@ -77,13 +77,13 @@ func stripeReceiptURL(topUp *model.TopUp) (string, error) {
 		}
 	}
 	if err := sessions.Err(); err != nil || paymentIntent == "" {
-		return "", err
+		return nil, err
 	}
 	charges := charge.List(&stripe.ChargeListParams{PaymentIntent: stripe.String(paymentIntent)})
 	for charges.Next() {
-		if paid := charges.Charge(); paid.Paid && paid.ReceiptURL != "" {
-			return paid.ReceiptURL, nil
+		if paid := charges.Charge(); paid.Paid {
+			return paid, nil
 		}
 	}
-	return "", charges.Err()
+	return nil, charges.Err()
 }
