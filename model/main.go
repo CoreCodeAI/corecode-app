@@ -418,6 +418,7 @@ func migrateDB() error {
 		&UserAcquisition{},
 		&CampaignLink{},
 		&CrmLead{},
+		&BalanceReminder{},
 	)
 	if err != nil {
 		return err

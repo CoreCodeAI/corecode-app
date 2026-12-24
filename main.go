@@ -176,6 +176,9 @@ func main() {
 	// Invitation commission settlement, hourly
 	service.StartAffiliateSettlementTask()
 
+	// Balance reminders by time left, for customers who spend heavily
+	service.StartBalanceReminderTask()
+
 	// Cancels invoice applications whose tax went unpaid
 	service.StartInvoiceExpiryTask()
 
