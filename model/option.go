@@ -208,6 +208,7 @@ func InitOptionMap() {
 	common.OptionMap["QuotaPerUnit"] = strconv.FormatFloat(common.QuotaPerUnit, 'f', -1, 64)
 	common.OptionMap["RetryTimes"] = strconv.Itoa(common.RetryTimes)
 	common.OptionMap["RelayMaxAttempts"] = requestPolicyDefaults["RelayMaxAttempts"]
+	common.OptionMap["RelayStreamFirstByteTimeoutSeconds"] = requestPolicyDefaults["RelayStreamFirstByteTimeoutSeconds"]
 	common.OptionMap["DataExportInterval"] = strconv.Itoa(common.DataExportInterval)
 	common.OptionMap["DataExportDefaultTime"] = common.DataExportDefaultTime
 	common.OptionMap["DefaultCollapseSidebar"] = strconv.FormatBool(common.DefaultCollapseSidebar)

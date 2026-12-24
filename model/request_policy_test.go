@@ -82,6 +82,9 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 			assert.Equal(t, 2, CurrentRequestPolicy().RetryTimes)
 			assert.Equal(t, 3, CurrentRequestPolicy().RelayMaxAttempts)
 			assert.Equal(t, 2, common.RetryTimes, "the runtime global follows the same write")
+			assert.Zero(t, defaults.StreamFirstByteTimeoutSeconds, "the limit is off until an operator sets it")
+			require.NoError(t, UpdateOption("RelayStreamFirstByteTimeoutSeconds", "60"))
+			assert.Equal(t, 60, CurrentRequestPolicy().StreamFirstByteTimeoutSeconds)
 			require.NoError(t, UpdateOption("AutomaticRetryStatusCodes", "429,500-503"))
 			assert.Equal(t, "429,500-503", CurrentRequestPolicy().Options["AutomaticRetryStatusCodes"])
 			assert.Equal(t, "429,500-503", operation_setting.AutomaticRetryStatusCodesToString())
@@ -100,6 +103,11 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 			assert.Equal(t, 3, snapshot.RelayMaxAttempts)
 			for _, value := range []string{"-1", "1.5", "bad", ""} {
 				assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"RelayMaxAttempts": value, "RetryTimes": "8"}))
+				assert.Same(t, snapshot, CurrentRequestPolicy())
+			}
+			assert.Equal(t, 60, snapshot.StreamFirstByteTimeoutSeconds)
+			for _, value := range []string{"-1", "1.5", "bad", "", "1801"} {
+				assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"RelayStreamFirstByteTimeoutSeconds": value}))
 				assert.Same(t, snapshot, CurrentRequestPolicy())
 			}
 			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"channel_affinity_setting.session_mode": "unknown"}))

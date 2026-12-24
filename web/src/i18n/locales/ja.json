@@ -200,7 +200,6 @@
     "24 Hours": "24時間",
     "24 hours ago": "24時間前",
     "29 Days": "29日",
-    "2xx, 504 and 524 are always excluded.": "2xx・504・524 は常に除外されます。",
     "3. Enter your Gotify server URL and token above": "3. 上記にGotifyサーバーのURLとトークンを入力します",
     "3. Review mappings": "3. マッピングを確認",
     "30 days": "30 日",
@@ -10422,7 +10421,10 @@
     "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ のチャージで $1 のクレジット",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ のチャージで $1 のクレジット。参考レートは $1 = {{rate}} ₽ です。",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "このモデルの公式価格はベンダー自身のルーブル表示価格のため、この手順でドル換算を元に戻します。",
-    "Official ruble price": "公式ルーブル価格"
+    "Official ruble price": "公式ルーブル価格",
+    "2xx is always excluded.": "2xx は常に除外されます。",
+    "Streaming first byte timeout (seconds)": "ストリーミングの初回バイトタイムアウト（秒）",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "この時間内に上流から何も届かず、ほかに利用できるチャネルがある場合、リクエストはそのチャネルに移ります。中断した試行にも上流で課金されることがあります。0 でこの上限を無効にします。"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

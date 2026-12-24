@@ -200,7 +200,6 @@
     "24 Hours": "24 heures",
     "24 hours ago": "Il y a 24 heures",
     "29 Days": "29 jours",
-    "2xx, 504 and 524 are always excluded.": "2xx, 504 et 524 sont toujours exclus.",
     "3. Enter your Gotify server URL and token above": "3. Saisissez l'URL de votre serveur Gotify et le jeton ci-dessus",
     "3. Review mappings": "3. Vérifier les correspondances",
     "30 days": "30 jours",
@@ -10422,7 +10421,10 @@
     "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ rechargés donnent 1 $ de crédit",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ rechargés donnent 1 $ de crédit ; le taux de référence est 1 $ = {{rate}} ₽.",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Le prix officiel de ce modèle est le tarif du fournisseur en roubles ; cette étape annule donc la conversion en dollars.",
-    "Official ruble price": "Prix officiel en roubles"
+    "Official ruble price": "Prix officiel en roubles",
+    "2xx is always excluded.": "2xx est toujours exclu.",
+    "Streaming first byte timeout (seconds)": "Délai du premier octet en streaming (secondes)",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Si l'amont n'a encore rien envoyé et qu'un autre canal est disponible, la requête passe à ce canal. La tentative abandonnée peut quand même être facturée par l'amont. 0 désactive cette limite."
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"

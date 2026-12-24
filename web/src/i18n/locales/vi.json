@@ -200,7 +200,6 @@
     "24 Hours": "24 giờ",
     "24 hours ago": "24 giờ trước",
     "29 Days": "29 ngày",
-    "2xx, 504 and 524 are always excluded.": "2xx, 504 và 524 luôn bị loại trừ.",
     "3. Enter your Gotify server URL and token above": "3. Nhập URL máy chủ Gotify và mã thông báo của bạn ở trên",
     "3. Review mappings": "3. Kiểm tra ánh xạ",
     "30 days": "30 ngày",
@@ -10422,7 +10421,10 @@
     "₽{{price}} recharged buys $1 of credit": "Nạp {{price}} ₽ được $1 tín dụng",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "Nạp {{price}} ₽ được $1 tín dụng; tỷ giá tham chiếu là $1 = {{rate}} ₽.",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Giá chính thức của mô hình này là bảng giá rúp của chính nhà cung cấp, nên bước này hoàn tác việc quy đổi sang đô la.",
-    "Official ruble price": "Giá chính thức bằng rúp"
+    "Official ruble price": "Giá chính thức bằng rúp",
+    "2xx is always excluded.": "2xx luôn bị loại trừ.",
+    "Streaming first byte timeout (seconds)": "Thời gian chờ byte đầu tiên khi streaming (giây)",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Nếu hết thời gian này upstream chưa gửi gì và còn kênh khác khả dụng, yêu cầu sẽ chuyển sang kênh đó. Lần thử bị bỏ vẫn có thể bị upstream tính phí. Đặt 0 để tắt giới hạn này."
   },
   "Payment received!": "Đã nhận thanh toán!",
   "Failed to load plans": "Không tải được danh sách gói"

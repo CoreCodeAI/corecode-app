@@ -111,14 +111,17 @@ type RelayInfo struct {
 	RequestHeaders     map[string]string
 	ShouldIncludeUsage bool
 	DisablePing        bool // 是否禁止向下游发送自定义 Ping
-	ClientWs           *websocket.Conn
-	TargetWs           *websocket.Conn
-	InputAudioFormat   string
-	OutputAudioFormat  string
-	RealtimeTools      []dto.RealTimeTool
-	IsFirstRequest     bool
-	AudioUsage         bool
-	ReasoningEffort    string
+	// FirstByteTimeout bounds this attempt's wait for the upstream's response
+	// headers. The relay loop sets it for every attempt; 0 is no limit.
+	FirstByteTimeout  time.Duration
+	ClientWs          *websocket.Conn
+	TargetWs          *websocket.Conn
+	InputAudioFormat  string
+	OutputAudioFormat string
+	RealtimeTools     []dto.RealTimeTool
+	IsFirstRequest    bool
+	AudioUsage        bool
+	ReasoningEffort   string
 	// ReasoningConversion is the suffix-derived reasoning intent attached
 	// after model mapping. Converters read it via ReasoningState().
 	ReasoningConversion *dto.ReasoningConversionState

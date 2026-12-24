@@ -200,7 +200,6 @@
     "24 Hours": "24 小時",
     "24 hours ago": "24 小時前",
     "29 Days": "29 日",
-    "2xx, 504 and 524 are always excluded.": "2xx、504、524 一律排除。",
     "3. Enter your Gotify server URL and token above": "3. 在上方輸入您的 Gotify 伺服器 URL 和令牌",
     "3. Review mappings": "3. 確認對應結果",
     "30 days": "30 天",
@@ -10422,7 +10421,10 @@
     "₽{{price}} recharged buys $1 of credit": "儲值 {{price}} ₽ 可獲得 $1 額度",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "儲值 {{price}} ₽ 可獲得 $1 額度；參考匯率為 $1 = {{rate}} ₽。",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "該模型的官方價格就是供應商自己的盧布標價，所以這一步會撤銷美元換算。",
-    "Official ruble price": "官網盧布價"
+    "Official ruble price": "官網盧布價",
+    "2xx is always excluded.": "2xx 一律排除。",
+    "Streaming first byte timeout (seconds)": "串流首位元組逾時（秒）",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "到時上游仍無任何回傳且還有其他可用渠道時，請求換到其他渠道。被放棄的那次上游仍可能計費。0 關閉此上限。"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "載入方案失敗"

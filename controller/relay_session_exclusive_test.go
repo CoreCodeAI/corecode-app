@@ -42,10 +42,13 @@ func (r *refusalRelay) turn(tokenID int, session, messages string) (*httptest.Re
 		common.SetContextKey(c, constant.ContextKeyTokenGroup, "default")
 		common.SetContextKey(c, constant.ContextKeyUserQuota, fallbackQuota)
 		c.Set("token_unlimited_quota", true)
+		if r.prepare != nil {
+			r.prepare(c)
+		}
 	}, middleware.Distribute(), func(c *gin.Context) { Relay(c, types.RelayFormatClaude) })
 	userID := fmt.Sprintf(`{"device_id":"d","account_uuid":"","session_id":%q}`, session)
 	request := httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(
-		fmt.Sprintf(`{"model":%q,"max_tokens":64,"metadata":{"user_id":%q},"messages":[%s]}`, opus55, userID, messages)))
+		fmt.Sprintf(`{"model":%q,"max_tokens":64,"stream":%t,"metadata":{"user_id":%q},"messages":[%s]}`, opus55, r.stream, userID, messages)))
 	request.Header.Set("Content-Type", "application/json")
 	recorder := httptest.NewRecorder()
 	router.ServeHTTP(recorder, request)
