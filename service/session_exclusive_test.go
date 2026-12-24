@@ -93,8 +93,11 @@ func TestSessionExclusiveDetectsSignedConversationHistory(t *testing.T) {
 		name string
 		body string
 		want bool
+		// answered is whether the body carries a turn an upstream wrote.
+		answered bool
 	}{
 		{name: "plain messages", body: `{"messages":[{"role":"user","content":"hello"}]}`, want: false},
+		{name: "unsigned answer", body: `{"messages":[{"role":"user","content":"hello"},{"role":"assistant","content":"hi"}]}`, answered: true},
 		{
 			name: "claude signed thinking",
 			body: `{"messages":[{"role":"assistant","content":[{"type":"thinking","thinking":"x","signature":"sig"}]}]}`,
@@ -113,7 +116,9 @@ func TestSessionExclusiveDetectsSignedConversationHistory(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := newSessionExclusiveContext(t, tc.body, 1, 2, "default", channelAffinityMeta{})
-			assert.Equal(t, tc.want, requestHasSignedHistory(ctx))
+			signed, continues := requestHistory(ctx)
+			assert.Equal(t, tc.want, signed)
+			assert.Equal(t, tc.want || tc.answered, continues)
 		})
 	}
 }
@@ -239,7 +244,7 @@ func TestSessionExclusiveConcurrentFirstTurn(t *testing.T) {
 	}
 }
 
-func TestSessionExclusiveLocksExclusiveSessionAcrossPriorityRecoveryAndDisable(t *testing.T) {
+func TestSessionExclusiveSessionStaysThroughPriorityRecoveryAndLeavesADisabledOwner(t *testing.T) {
 	resetSessionExclusiveMemoryForTest(t)
 	db := setupChannelSelectAutoGroupsTest(t)
 	const modelName = "exclusive-test-model"
@@ -265,14 +270,137 @@ func TestSessionExclusiveLocksExclusiveSessionAcrossPriorityRecoveryAndDisable(t
 	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", 301).Update("status", 2).Error)
 	require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", 301).Update("enabled", false).Error)
 	model.InitChannelCache()
+	ctx, channel, selectErr = selectForSessionKey(t, "exclusive-session", `{"messages":[{"role":"user","content":"hi"}]}`)
+	require.Nil(t, selectErr)
+	require.Equal(t, 302, channel.Id, "a disabled owner's session moves to an ordinary channel")
+	RecordSessionExclusiveSuccess(ctx, channel.Id)
+
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", 301).Updates(map[string]any{"status": 1, "priority": int64(900)}).Error)
+	require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", 301).Updates(map[string]any{"enabled": true, "priority": int64(900)}).Error)
+	model.InitChannelCache()
 	_, channel, selectErr = selectForSessionKey(t, "exclusive-session", `{"messages":[{"role":"user","content":"hi"}]}`)
+	require.Nil(t, selectErr)
+	assert.Equal(t, 302, channel.Id, "the session does not return to its enabled owner")
+}
+
+const (
+	unsignedFirstTurn = `{"messages":[{"role":"user","content":"hi"}]}`
+	signedLaterTurn   = `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":[{"type":"thinking","signature":"sig"}]},{"role":"user","content":"go on"}]}`
+)
+
+// bindExclusiveSession answers a new session's first turn on the exclusive channel.
+func bindExclusiveSession(t *testing.T, key string, channelID int) {
+	t.Helper()
+	ctx, channel, selectErr := selectForSessionKey(t, key, unsignedFirstTurn)
+	require.Nil(t, selectErr)
+	require.Equal(t, channelID, channel.Id)
+	RecordSessionExclusiveSuccess(ctx, channel.Id)
+}
+
+func retryAfterFailure(t *testing.T, ctx *gin.Context, failed int) (*model.Channel, error) {
+	t.Helper()
+	AppendUsedChannel(ctx, failed)
+	retry := len(ctx.GetStringSlice("use_channel"))
+	channel, _, err := CacheGetRandomSatisfiedChannel(&RetryParam{Ctx: ctx, TokenGroup: "default", ModelName: "exclusive-test-model", Retry: &retry})
+	return channel, err
+}
+
+func TestSessionExclusiveSessionLeavesAFailedOwnerForGood(t *testing.T) {
+	for _, backend := range []string{"memory", "redis"} {
+		t.Run(backend, func(t *testing.T) {
+			resetSessionExclusiveMemoryForTest(t)
+			db := setupChannelSelectAutoGroupsTest(t)
+			createSessionExclusiveChannel(t, db, 601, "default", "exclusive-test-model", 100, true)
+			createSessionExclusiveChannel(t, db, 602, "default", "exclusive-test-model", 50, false)
+			createSessionExclusiveChannel(t, db, 603, "default", "exclusive-test-model", 90, true)
+			model.InitChannelCache()
+			old, enabled := common.RDB, common.RedisEnabled
+			t.Cleanup(func() { common.RDB, common.RedisEnabled = old, enabled })
+			common.RedisEnabled = backend == "redis"
+			if common.RedisEnabled {
+				srv := miniredis.RunT(t)
+				client := redis.NewClient(&redis.Options{Addr: srv.Addr()})
+				t.Cleanup(func() { client.Close() })
+				common.RDB = client
+			}
+			bindExclusiveSession(t, "s", 601)
+
+			slow, channel, selectErr := selectForSessionKey(t, "s", signedLaterTurn)
+			require.Nil(t, selectErr)
+			require.Equal(t, 601, channel.Id, "a healthy owner keeps its session")
+
+			failing, channel, selectErr := selectForSessionKey(t, "s", signedLaterTurn)
+			require.Nil(t, selectErr)
+			next, err := retryAfterFailure(t, failing, channel.Id)
+			require.NoError(t, err)
+			require.Equal(t, 602, next.Id, "the retry skips the other exclusive channel, which did not write the history")
+
+			_, channel, selectErr = selectForSessionKey(t, "s", signedLaterTurn)
+			require.Nil(t, selectErr)
+			assert.Equal(t, 601, channel.Id, "the owner keeps the session until another channel has answered")
+
+			RecordSessionExclusiveSuccess(failing, next.Id)
+			_, channel, selectErr = selectForSessionKey(t, "s", signedLaterTurn)
+			require.Nil(t, selectErr)
+			assert.Equal(t, 602, channel.Id, "the session does not return")
+
+			RecordSessionExclusiveSuccess(slow, 601)
+			_, channel, selectErr = selectForSessionKey(t, "s", signedLaterTurn)
+			require.Nil(t, selectErr)
+			assert.Equal(t, 602, channel.Id, "a slower turn on the old owner does not take the session back")
+		})
+	}
+}
+
+func TestSessionExclusiveOwnerWithoutAlternativeKeepsItsSession(t *testing.T) {
+	resetSessionExclusiveMemoryForTest(t)
+	db := setupChannelSelectAutoGroupsTest(t)
+	createSessionExclusiveChannel(t, db, 611, "default", "exclusive-test-model", 100, true)
+	model.InitChannelCache()
+	bindExclusiveSession(t, "s", 611)
+
+	ctx, channel, selectErr := selectForSessionKey(t, "s", signedLaterTurn)
+	require.Nil(t, selectErr)
+	next, err := retryAfterFailure(t, ctx, channel.Id)
+	require.NoError(t, err)
+	assert.Equal(t, 611, next.Id, "the only channel is asked again")
+
+	_, channel, selectErr = selectForSessionKey(t, "unknown", signedLaterTurn)
+	assert.Nil(t, channel)
+	require.NotNil(t, selectErr)
+	assert.Equal(t, types.ErrorCodeNewConversationRequired, selectErr.Code, "no ordinary channel can continue the conversation")
+
+	require.NoError(t, db.Model(&model.Channel{}).Where("id = ?", 611).Update("status", 2).Error)
+	require.NoError(t, db.Model(&model.Ability{}).Where("channel_id = ?", 611).Update("enabled", false).Error)
+	model.InitChannelCache()
+	_, channel, selectErr = selectForSessionKey(t, "s", signedLaterTurn)
 	assert.Nil(t, channel)
 	require.NotNil(t, selectErr)
 	assert.Equal(t, http.StatusServiceUnavailable, selectErr.StatusCode)
 	assert.Equal(t, "session_binding_unavailable", selectErr.Message)
 }
 
-func TestSessionExclusiveOrdinarySessionRetriesOrdinaryOnlyAndMissingHistoryFailsClosed(t *testing.T) {
+func TestSessionExclusiveOwnerKeepsItsSessionWhenItLacksOneModel(t *testing.T) {
+	resetSessionExclusiveMemoryForTest(t)
+	db := setupChannelSelectAutoGroupsTest(t)
+	createSessionExclusiveChannel(t, db, 621, "default", "exclusive-test-model", 100, true)
+	createSessionExclusiveChannel(t, db, 622, "default", "small-model", 50, false)
+	createSessionExclusiveChannel(t, db, 623, "default", "exclusive-test-model", 40, false)
+	model.InitChannelCache()
+	bindExclusiveSession(t, "s", 621)
+
+	ctx := newSessionExclusiveContext(t, unsignedFirstTurn, 21, 31, "default", channelAffinityMeta{AffinityValue: "s"})
+	channel, _, selectErr := SelectChannelForRequest(ctx, "small-model", &RetryParam{Ctx: ctx, TokenGroup: "default", ModelName: "small-model"})
+	require.Nil(t, selectErr)
+	require.Equal(t, 622, channel.Id)
+	RecordSessionExclusiveSuccess(ctx, channel.Id)
+
+	_, channel, selectErr = selectForSessionKey(t, "s", signedLaterTurn)
+	require.Nil(t, selectErr)
+	assert.Equal(t, 621, channel.Id)
+}
+
+func TestSessionExclusiveOrdinaryAndUnknownSessionsStayOnOrdinaryChannels(t *testing.T) {
 	resetSessionExclusiveMemoryForTest(t)
 	db := setupChannelSelectAutoGroupsTest(t)
 	const modelName = "exclusive-test-model"
@@ -317,10 +445,15 @@ func TestSessionExclusiveOrdinarySessionRetriesOrdinaryOnlyAndMissingHistoryFail
 	require.NotNil(t, fallback)
 	assert.Equal(t, 402, fallback.Id, "a new unbound session may leave a failed higher tier before its first success")
 
-	signedBody := `{"messages":[{"role":"assistant","content":[{"type":"thinking","signature":"sig"}]}]}`
-	_, missingChannel, missingErr := selectForSessionKey(t, "unknown-session", signedBody)
-	assert.Nil(t, missingChannel)
-	require.NotNil(t, missingErr)
-	assert.Equal(t, http.StatusBadRequest, missingErr.StatusCode)
-	assert.Equal(t, types.ErrorCodeNewConversationRequired, missingErr.Code)
+	for name, body := range map[string]string{
+		"signed":   signedLaterTurn,
+		"unsigned": `{"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":"hello"},{"role":"user","content":"go on"}]}`,
+	} {
+		ctx, channel, selectErr := selectForSessionKey(t, "unknown-"+name, body)
+		require.Nil(t, selectErr, name)
+		require.Equal(t, 402, channel.Id, "%s: a conversation with an unknown owner starts on an ordinary channel", name)
+		next, err := retryAfterFailure(t, ctx, channel.Id)
+		require.NoError(t, err)
+		assert.Equal(t, 403, next.Id, "%s: and retries on ordinary channels", name)
+	}
 }

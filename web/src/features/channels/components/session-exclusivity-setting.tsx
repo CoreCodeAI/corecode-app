@@ -44,7 +44,7 @@ export function SessionExclusivitySetting(props: { disabled?: boolean }) {
             <FormLabel>{t('Session Exclusivity')}</FormLabel>
             <FormDescription>
               {t(
-                'Lock each new session to the channel that serves it, even when higher-priority channels recover'
+                'Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.'
               )}
             </FormDescription>
           </div>

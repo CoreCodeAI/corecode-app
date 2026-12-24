@@ -5502,7 +5502,7 @@
     "Session behavior prevents switching channels": "Cài đặt duy trì phiên ngăn việc chuyển kênh",
     "Session defaults": "Mặc định phiên",
     "Session Exclusivity": "Độc quyền phiên",
-    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "Khóa mỗi phiên mới vào kênh phục vụ nó, ngay cả khi kênh ưu tiên cao hơn phục hồi",
+    "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "Giữ mỗi phiên mới trên kênh phục vụ nó, ngay cả khi kênh ưu tiên cao hơn phục hồi. Nếu kênh đó lỗi, phiên chuyển sang kênh không bật cài đặt này và không quay lại.",
     "Session expired!": "Phiên hết hạn!",
     "Session expired?": "Phiên đã hết hạn?",
     "Your session expired. Please sign in again.": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",

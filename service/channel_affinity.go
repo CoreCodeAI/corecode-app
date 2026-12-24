@@ -890,8 +890,8 @@ func ShouldSkipRetryAfterChannelAffinityFailure(c *gin.Context) bool {
 	}
 	// In a session-exclusive group the exclusive binding owns the retry lock:
 	// new sessions may fail over until their first successful response,
-	// ordinary bindings retry ordinary channels only, and exclusive bindings
-	// retry their own channel. Legacy strict pins stay strict elsewhere.
+	// and ordinary and exclusive bindings retry ordinary channels only. Legacy
+	// strict pins stay strict elsewhere.
 	if state := getSessionExclusiveState(c); state != nil && state.Affected {
 		return false
 	}

@@ -5502,7 +5502,7 @@
     "Session behavior prevents switching channels": "Настройка сессии запрещает переключение каналов",
     "Session defaults": "Настройки сеанса по умолчанию",
     "Session Exclusivity": "Эксклюзивность сессии",
-    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "Закрепляет новую сессию за обслуживающим её каналом, даже если каналы с более высоким приоритетом восстановятся",
+    "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "Оставляет новую сессию на обслуживающем её канале, даже если каналы с более высоким приоритетом восстановятся. Если канал даёт сбой, сессия переходит на канал без этой настройки и не возвращается.",
     "Session expired!": "Сессия истекла!",
     "Session expired?": "Сессия истекла?",
     "Your session expired. Please sign in again.": "Сеанс истёк. Войдите снова.",

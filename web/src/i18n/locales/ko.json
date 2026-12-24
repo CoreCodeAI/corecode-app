@@ -5502,7 +5502,7 @@
     "Session behavior prevents switching channels": "세션 동작 때문에 채널을 전환할 수 없습니다",
     "Session defaults": "세션 기본값",
     "Session Exclusivity": "세션 독점",
-    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "우선순위가 높은 채널이 복구되어도 새 세션을 처음 서비스한 채널에 고정합니다",
+    "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "우선순위가 높은 채널이 복구되어도 새 세션을 처음 서비스한 채널에 유지합니다. 해당 채널이 실패하면 세션은 이 설정이 꺼진 채널로 옮겨 가고 돌아오지 않습니다.",
     "Session expired!": "세션이 만료되었습니다!",
     "Session expired?": "세션이 만료되었나요?",
     "Your session expired. Please sign in again.": "세션이 만료되었습니다. 다시 로그인하세요.",
