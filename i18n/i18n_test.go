@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"net/http"
 	"net/http/httptest"
 	"slices"
 	"strconv"
@@ -76,9 +77,9 @@ func TestStatedLangLoadsTheUserOnlyWithoutLoadedSettings(t *testing.T) {
 	assert.Equal(t, 1, loads)
 }
 
-// A saved language or an Accept-Language header selects the language of a
-// backend message. A reader who states neither gets DEFAULT_LANGUAGE, which is
-// English when unset.
+// A saved language, the console's language cookie or an Accept-Language header
+// selects the language of a backend message, in that order. A reader who states
+// none of them gets DEFAULT_LANGUAGE, which is English when unset.
 func TestBackendMessageLanguage(t *testing.T) {
 	require.NoError(t, Init())
 	t.Cleanup(func() { common.DefaultLanguage = "" })
@@ -90,19 +91,24 @@ func TestBackendMessageLanguage(t *testing.T) {
 		name            string
 		defaultLanguage string
 		saved           string
+		consoleLanguage string
 		acceptLanguage  string
 		want            string
 	}{
-		{"nothing stated", "", "", "", english},
-		{"no preference header", "", "", "*", english},
-		{"nothing stated with a Chinese default", "zh-CN", "", "", chinese},
-		{"nothing stated with an English default", "en", "", "", english},
-		{"header wins over the default", "zh-CN", "", "en-US,en;q=0.9", english},
-		{"header in a language without a locale", "zh-CN", "", "fr-FR", english},
-		{"saved language wins over the header", "", "zhTW", "en-US", "額度不足：錢包 $0.10。請儲值：https://corecode.live/wallet"},
-		{"saved language", "zh-CN", "en", "", english},
-		{"Russian header", "", "", "ru-RU,ru;q=0.9,en;q=0.8", russian},
-		{"nothing stated with a Russian default", "ru", "", "", russian},
+		{"nothing stated", "", "", "", "", english},
+		{"no preference header", "", "", "", "*", english},
+		{"nothing stated with a Chinese default", "zh-CN", "", "", "", chinese},
+		{"nothing stated with an English default", "en", "", "", "", english},
+		{"header wins over the default", "zh-CN", "", "", "en-US,en;q=0.9", english},
+		{"header in a language without a locale", "zh-CN", "", "", "fr-FR", english},
+		{"saved language wins over the header", "", "zhTW", "", "en-US", "額度不足：錢包 $0.10。請儲值：https://corecode.live/wallet"},
+		{"saved language", "zh-CN", "en", "", "", english},
+		{"Russian header", "", "", "", "ru-RU,ru;q=0.9,en;q=0.8", russian},
+		{"nothing stated with a Russian default", "ru", "", "", "", russian},
+		{"Russian console in a Chinese browser", "", "", "ru", "zh-CN,zh;q=0.9", russian},
+		{"Chinese console in a Russian browser", "ru", "", "zhCN", "ru-RU", chinese},
+		{"console in a language without a locale", "ru", "", "ko", "ru-RU", english},
+		{"saved language wins over the console's", "", "en", "ru", "", english},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			common.DefaultLanguage = tc.defaultLanguage
@@ -110,6 +116,9 @@ func TestBackendMessageLanguage(t *testing.T) {
 			c.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
 			if tc.acceptLanguage != "" {
 				c.Request.Header.Set("Accept-Language", tc.acceptLanguage)
+			}
+			if tc.consoleLanguage != "" {
+				c.Request.AddCookie(&http.Cookie{Name: "i18next", Value: tc.consoleLanguage})
 			}
 			if tc.saved != "" {
 				c.Set(string(constant.ContextKeyUserSetting), dto.UserSetting{Language: tc.saved})

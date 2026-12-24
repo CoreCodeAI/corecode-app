@@ -383,10 +383,10 @@ var languageHintAttempts sync.Map
 // rememberLanguageHint records the language of a console browser on a user who
 // saved none, so errors that reach their API clients (which send no
 // Accept-Language) speak the language they read the console in. It writes only
-// when the browser's language differs from the recorded one, and never over a
+// when the console's language differs from the recorded one, and never over a
 // saved language.
 func rememberLanguageHint(c *gin.Context, user *model.UserBase) {
-	hint := i18n.ParseAcceptLanguage(c.GetHeader("Accept-Language"))
+	hint := i18n.RequestLang(c)
 	if hint == "" {
 		return
 	}
