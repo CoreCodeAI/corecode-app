@@ -212,6 +212,7 @@ import {
 import type { Channel } from '../../types'
 import { ChannelPluginExtensions } from '../channel-plugin-extensions'
 import { ChannelQuickOptions } from '../channel-quick-options'
+import { SessionExclusivitySetting } from '../session-exclusivity-setting'
 import { ChannelTypeLogo } from '../channel-type-badge'
 import { useChannels } from '../channels-provider'
 import { AdvancedCustomEditorDialog } from '../dialogs/advanced-custom-editor-dialog'
@@ -342,6 +343,7 @@ const SENSITIVE_FORM_FIELDS = [
   'tls_insecure_skip_verify',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
+  'session_exclusive',
   'system_prompt',
   'system_prompt_override',
   'allow_service_tier',
@@ -5068,6 +5070,9 @@ export function ChannelMutateDrawer({
                 {ollamaOpenAIChatFields}
                 {thinkingFields}
                 {passthroughFields}
+                <SessionExclusivitySetting
+                  disabled={sensitiveLocked || isSubmitting}
+                />
                 {systemPromptFields}
                 {systemPromptOverrideFields}
               </fieldset>

@@ -5490,6 +5490,8 @@
     "Session behavior": "Maintien de session",
     "Session behavior prevents switching channels": "Le comportement de session empêche le changement de canal",
     "Session defaults": "Sessions par défaut",
+    "Session Exclusivity": "Exclusivité de session",
+    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "Verrouille chaque nouvelle session sur le canal qui la sert, même lorsque des canaux de priorité supérieure se rétablissent",
     "Session expired!": "Session expirée !",
     "Session expired?": "Session expirée ?",
     "Your session expired. Please sign in again.": "Votre session a expiré. Veuillez vous reconnecter.",

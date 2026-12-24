@@ -12,6 +12,23 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestExcludeSessionExclusive(t *testing.T) {
+	private := &Channel{Id: 1, Group: "first,second", Status: common.ChannelStatusManuallyDisabled}
+	private.SetSetting(kitdto.ChannelSettings{SessionExclusive: true})
+	filters := []dto.ChannelFilter{{Kind: dto.FilterExcludeSessionExclusive}}
+	ok, reason := ChannelSatisfiesFilters(private, "m", filters)
+	require.False(t, ok)
+	assert.Equal(t, dto.FilterExcludeSessionExclusive, reason)
+	channelSyncLock.Lock()
+	defer channelSyncLock.Unlock()
+	old := channelsIDM
+	defer func() { channelsIDM = old }()
+	channelsIDM = map[int]*Channel{1: private, 2: {Id: 2, Group: "ordinary"}}
+	assert.Equal(t, map[string]bool{"first": true, "second": true}, indexExclusiveGroups(channelsIDM))
+	ids, _ := filterCandidateIDs([]int{1, 2}, "m", filters)
+	assert.Equal(t, []int{2}, ids)
+}
+
 func TestFilterCandidateIDs(t *testing.T) {
 	alphaSetting := `{"task_plugin_key":"alpha"}`
 	betaSetting := `{"task_plugin_key":"beta"}`

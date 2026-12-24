@@ -42,7 +42,8 @@ const (
 	FilterResponsesWebSocket ChannelFilterKind = "responses_websocket"
 	// FilterExcludedChannel keeps a request's retries off a channel whose
 	// upstream already said it cannot serve the request.
-	FilterExcludedChannel ChannelFilterKind = "excluded_channel"
+	FilterExcludedChannel         ChannelFilterKind = "excluded_channel"
+	FilterExcludeSessionExclusive ChannelFilterKind = "exclude_session_exclusive"
 	// FilterModelRewrite keeps a request whose model the relay changed off a
 	// channel that forwards the received body, which still names the old one.
 	FilterModelRewrite ChannelFilterKind = "model_rewrite"

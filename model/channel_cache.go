@@ -24,6 +24,51 @@ var channelsIDM map[int]*Channel                     // all channels include dis
 // path-aware selection avoids re-parsing JSON per request. Refreshed on full sync.
 var channel2advancedCustomConfig map[int]*kitdto.AdvancedCustomConfig
 var channelSyncLock sync.RWMutex
+var exclusiveSessionGroups map[string]bool
+
+// SessionExclusive reads the routing flag without repairing malformed settings
+// or writing to a cached channel while the picker holds a read lock.
+func (channel *Channel) SessionExclusive() bool {
+	if channel == nil || channel.Setting == nil || *channel.Setting == "" {
+		return false
+	}
+	var setting struct {
+		SessionExclusive bool `json:"session_exclusive"`
+	}
+	return common.Unmarshal([]byte(*channel.Setting), &setting) == nil && setting.SessionExclusive
+}
+
+func indexExclusiveGroups(channels map[int]*Channel) map[string]bool {
+	groups := make(map[string]bool)
+	for _, ch := range channels {
+		if ch.SessionExclusive() {
+			for _, group := range ch.GetGroups() {
+				groups[group] = true
+			}
+		}
+	}
+	return groups
+}
+
+// Disabled channels still own sessions. Dropping the group on disable would
+// allow those conversations to continue on an unrelated upstream.
+func GroupHasSessionExclusive(group string) bool {
+	if common.MemoryCacheEnabled {
+		channelSyncLock.RLock()
+		defer channelSyncLock.RUnlock()
+		return exclusiveSessionGroups[group]
+	}
+	if DB == nil {
+		return false
+	}
+	var channels []*Channel
+	if err := DB.Select("group", "setting").Where("setting LIKE ?", "%session_exclusive%").Find(&channels).Error; err != nil {
+		return true
+	}
+	return slices.ContainsFunc(channels, func(ch *Channel) bool {
+		return ch.SessionExclusive() && slices.Contains(ch.GetGroups(), group)
+	})
+}
 
 // channelCacheReloadLock runs one channel cache reload at a time, so a reload
 // that read the database earlier never publishes over a later one.
@@ -49,6 +94,7 @@ func InitChannelCache() {
 			}
 		}
 	}
+	newExclusiveGroups := indexExclusiveGroups(newChannelId2channel)
 	var abilities []*Ability
 	DB.Find(&abilities)
 	groups := make(map[string]bool)
@@ -102,6 +148,7 @@ func InitChannelCache() {
 		}
 	}
 	channelsIDM = newChannelId2channel
+	exclusiveSessionGroups = newExclusiveGroups
 	channel2advancedCustomConfig = newChannel2advancedCustomConfig
 	channelSyncLock.Unlock()
 	// Lock ordering: InvalidatePricingCache acquires updatePricingLock, and
@@ -383,6 +430,7 @@ func CacheUpdateChannel(channel *Channel) {
 		logger.LogDebug(nil, "CacheUpdateChannel before: id=%d, name=%s, status=%d, polling_index=%d", channel.Id, channel.Name, channel.Status, oldChannel.ChannelInfo.MultiKeyPollingIndex)
 	}
 	channelsIDM[channel.Id] = channel
+	exclusiveSessionGroups = indexExclusiveGroups(channelsIDM)
 	if channel2advancedCustomConfig == nil {
 		channel2advancedCustomConfig = make(map[int]*kitdto.AdvancedCustomConfig)
 	}

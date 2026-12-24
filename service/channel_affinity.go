@@ -58,6 +58,7 @@ type channelAffinityMeta struct {
 	KeySourcePath  string
 	KeyHint        string
 	KeyFingerprint string
+	AffinityValue  string
 	UsingGroup     string
 	ModelName      string
 	RequestPath    string
@@ -789,6 +790,7 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 			KeySourcePath:  strings.TrimSpace(usedSource.Path),
 			KeyHint:        buildChannelAffinityKeyHint(affinityValue),
 			KeyFingerprint: affinityFingerprint(affinityValue),
+			AffinityValue:  affinityValue,
 			UsingGroup:     usingGroup,
 			ModelName:      modelName,
 			RequestPath:    path,
@@ -812,6 +814,9 @@ func GetPreferredChannelByAffinity(c *gin.Context, modelName string, usingGroup 
 		// Serving it on the channel that answered this token's previous request
 		// keeps its cache readable instead of re-writing the same prefix
 		// somewhere else.
+		if SessionExclusiveRequestAffected(c, usingGroup) {
+			return 0, false
+		}
 		if lastChannelID, ok := getPreferredLastChannel(c, modelName, usingGroup); ok {
 			if meta, ok := getChannelAffinityMeta(c); ok {
 				meta.LastChannelFallback = true
@@ -866,6 +871,9 @@ func preferLastChannelWithoutKey(c *gin.Context, setting *operation_setting.Chan
 	if mode == "off" {
 		return 0, false
 	}
+	if SessionExclusiveRequestAffected(c, usingGroup) {
+		return 0, false
+	}
 	lastChannelID, ok := getPreferredLastChannel(c, modelName, usingGroup)
 	if !ok {
 		return 0, false
@@ -878,6 +886,13 @@ func preferLastChannelWithoutKey(c *gin.Context, setting *operation_setting.Chan
 
 func ShouldSkipRetryAfterChannelAffinityFailure(c *gin.Context) bool {
 	if c == nil {
+		return false
+	}
+	// In a session-exclusive group the exclusive binding owns the retry lock:
+	// new sessions may fail over until their first successful response,
+	// ordinary bindings retry ordinary channels only, and exclusive bindings
+	// retry their own channel. Legacy strict pins stay strict elsewhere.
+	if state := getSessionExclusiveState(c); state != nil && state.Affected {
 		return false
 	}
 	v, ok := c.Get(ginKeyChannelAffinitySkipRetry)

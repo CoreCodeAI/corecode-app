@@ -5490,6 +5490,8 @@
     "Session behavior": "会话保持",
     "Session behavior prevents switching channels": "会话保持设置阻止切换渠道",
     "Session defaults": "会话默认设置",
+    "Session Exclusivity": "会话独占",
+    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "将会话锁定到首个为它提供服务的渠道，即使更高优先级的渠道恢复也不切换",
     "Session expired!": "会话已过期！",
     "Session expired?": "会话已过期？",
     "Your session expired. Please sign in again.": "登录已过期，请重新登录。",

@@ -243,6 +243,7 @@ func (s *responsesWSSession) runRequest(state *responsesWSCallState, message []b
 }
 
 func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState, create responsesWSCreateRequest) (apiErr *types.NewAPIError) {
+	defer service.ReleaseSessionFirstTurn(c)
 	policy := service.RequestPolicy(c)
 	modelName := create.Request.Model
 	started := time.Now()
@@ -539,6 +540,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 					if !accepted {
 						// Like HTTP, bind the session only once upstream accepted the request.
 						service.RecordChannelAffinity(c, s.lockedChannelID)
+						service.RecordSessionExclusiveSuccess(c, s.lockedChannelID)
 					}
 					accepted = true
 					if event.Response != nil && event.Response.ID != "" {

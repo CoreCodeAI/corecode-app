@@ -5490,6 +5490,8 @@
     "Session behavior": "Поведение сессии",
     "Session behavior prevents switching channels": "Настройка сессии запрещает переключение каналов",
     "Session defaults": "Настройки сеанса по умолчанию",
+    "Session Exclusivity": "Эксклюзивность сессии",
+    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "Закрепляет новую сессию за обслуживающим её каналом, даже если каналы с более высоким приоритетом восстановятся",
     "Session expired!": "Сессия истекла!",
     "Session expired?": "Сессия истекла?",
     "Your session expired. Please sign in again.": "Сеанс истёк. Войдите снова.",
