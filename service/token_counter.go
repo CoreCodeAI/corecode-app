@@ -17,6 +17,7 @@ import (
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/tokenkit"
 
+	"github.com/bytedance/gopkg/util/gopool"
 	"github.com/gin-gonic/gin"
 )
 
@@ -45,18 +46,62 @@ func getImageToken(c *gin.Context, fileMeta *types.FileMeta, model string, strea
 	return tokenkit.ImageTokens(model, img), nil
 }
 
+// backgroundCountMinBytes is the prompt text above which a GPT request is
+// reserved on the weighted estimate while tiktoken counts it in the background.
+// tiktoken takes about 60 ms per MB on a laptop and several times that on the
+// relay, all of it before a channel is chosen; at this size it is about 1 ms.
+const backgroundCountMinBytes = 16 << 10
+
+// EstimateRequestToken returns the prompt tokens the quota reservation uses.
+// For a long GPT prompt that is a quick estimate, and info receives the exact
+// count once it is done; see RelayInfo.GetEstimatePromptTokens.
 func EstimateRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relaycommon.RelayInfo) (int, error) {
 	// 是否统计token
 	if !constant.CountToken {
 		return 0, nil
 	}
-	return CountRequestToken(c, meta, info)
+	if meta == nil || meta.TokenType == types.TokenTypeTextNumber || len(meta.CombineText) <= backgroundCountMinBytes {
+		return CountRequestToken(c, meta, info)
+	}
+	model := common.GetContextKeyString(c, constant.ContextKeyOriginalModel)
+	if tokenkit.ModelFamily(model) != tokenkit.FamilyOpenAI {
+		return CountRequestToken(c, meta, info)
+	}
+	text, estimated := meta.CombineText, 0
+	tokens, err := countRequestToken(c, meta, info, func(model, text string) int {
+		estimated = tokenkit.Estimate(model, text)
+		return estimated
+	})
+	if err != nil {
+		return tokens, err
+	}
+	info.SetPromptTokenCorrection(inBackground(func() int { return tokenkit.Count(model, text) - estimated }))
+	return tokens, nil
+}
+
+// inBackground starts fn and returns a function that waits for its result. The
+// result is 0 when fn panics. Only fn's goroutine holds what fn captures, so a
+// long stream does not keep the prompt text alive.
+func inBackground(fn func() int) func() int {
+	result, done := 0, make(chan struct{})
+	gopool.Go(func() {
+		defer close(done)
+		result = fn()
+	})
+	return func() int {
+		<-done
+		return result
+	}
 }
 
 // CountRequestToken counts request tokens regardless of the billing estimation
 // switch. Utility endpoints such as Claude's messages/count_tokens must remain
 // available even when operators disable request-token estimation for relays.
 func CountRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relaycommon.RelayInfo) (int, error) {
+	return countRequestToken(c, meta, info, tokenkit.Count)
+}
+
+func countRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relaycommon.RelayInfo, countText func(model, text string) int) (int, error) {
 	if meta == nil {
 		return 0, errors.New("token count meta is nil")
 	}
@@ -100,7 +145,7 @@ func CountRequestToken(c *gin.Context, meta *types.TokenCountMeta, info *relayco
 	if meta.TokenType == types.TokenTypeTextNumber {
 		tkm += utf8.RuneCountInString(meta.CombineText)
 	} else {
-		tkm += tokenkit.Count(model, meta.CombineText)
+		tkm += countText(model, meta.CombineText)
 	}
 
 	if info.RelayFormat == types.RelayFormatOpenAI {
