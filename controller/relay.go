@@ -338,7 +338,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		if decision.Action != "retry" {
 			break
 		}
-		if service.UpstreamHasNoChannel(newAPIError) {
+		if service.UpstreamHasNoChannel(newAPIError) || service.UpstreamRefusesForeignTurn(newAPIError) {
 			// Asking the same upstream again gets the same answer, so the
 			// retry goes to another channel or the request stops here.
 			service.GetChannelConstraints(c).AddFilter(taskdto.ChannelFilter{Kind: taskdto.FilterExcludedChannel, ExcludedChannelID: channel.Id})

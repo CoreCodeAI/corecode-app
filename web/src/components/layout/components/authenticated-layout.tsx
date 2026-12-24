@@ -47,6 +47,14 @@ const LazyCrmPrompt = lazy(() =>
   }))
 )
 
+// Loaded the same way: it asks a heavy customer to top up before the balance
+// runs out.
+const LazyBalancePrompt = lazy(() =>
+  import('@/features/balance-prompt/components/balance-prompt').then((m) => ({
+    default: m.BalancePrompt,
+  }))
+)
+
 type AuthenticatedLayoutProps = {
   children?: React.ReactNode
 }
@@ -71,6 +79,7 @@ export function AuthenticatedLayout(props: AuthenticatedLayoutProps) {
       <Suspense fallback={null}>
         <LazyTermsConsentPrompt />
         <LazyCrmPrompt />
+        <LazyBalancePrompt />
       </Suspense>
       <SidebarProvider defaultOpen={defaultOpen} className='flex-col'>
         <SkipToMain />

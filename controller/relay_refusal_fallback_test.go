@@ -49,6 +49,7 @@ type refusalRelay struct {
 	calls    []string
 	refuse   map[string]string        // model -> refusal category
 	fail     map[string]int           // "channel:model" -> status
+	failBody map[string]string        // "channel:model" -> error message, "slow down" by default
 	delay    map[string]time.Duration // model -> wait before the first byte
 	channels map[string]*model.Channel
 	prepare  func(c *gin.Context)
@@ -96,7 +97,7 @@ func newRefusalRelay(t *testing.T, retryTimes int) *refusalRelay {
 		require.NoError(t, sqlDB.Close())
 	})
 
-	r := &refusalRelay{t: t, db: db, refuse: map[string]string{}, fail: map[string]int{}, delay: map[string]time.Duration{}, channels: map[string]*model.Channel{}}
+	r := &refusalRelay{t: t, db: db, refuse: map[string]string{}, fail: map[string]int{}, failBody: map[string]string{}, delay: map[string]time.Duration{}, channels: map[string]*model.Channel{}}
 	require.NoError(t, db.Create(&model.User{Id: fallbackUser, Username: "fallback", AffCode: "fallback", Password: "unused", Group: "default", Quota: fallbackQuota, Status: common.UserStatusEnabled, Role: common.RoleCommonUser}).Error)
 	for i, name := range []string{"pool", "backup"} {
 		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) { r.serve(name, w, req) }))
@@ -131,12 +132,15 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 	r.calls = append(r.calls, call)
 	r.held = append(r.held, held)
 	category, refused := r.refuse[body.Model]
-	status, delay := r.fail[call], r.delay[body.Model]
+	status, message, delay := r.fail[call], r.failBody[call], r.delay[body.Model]
 	r.mu.Unlock()
 	time.Sleep(delay)
 	if status != 0 {
 		w.WriteHeader(status)
-		_, _ = fmt.Fprint(w, `{"type":"error","error":{"type":"rate_limit_error","message":"slow down"}}`)
+		if message == "" {
+			message = "slow down"
+		}
+		_, _ = fmt.Fprintf(w, `{"type":"error","error":{"type":"rate_limit_error","message":%q}}`, message)
 		return
 	}
 	stop, content, output := `"stop_reason":"end_turn"`, `[{"type":"text","text":"ANSWER"}]`, 10
@@ -214,6 +218,13 @@ func (r *refusalRelay) spent() int {
 	var user model.User
 	require.NoError(r.t, r.db.First(&user, fallbackUser).Error)
 	return fallbackQuota - user.Quota
+}
+
+// refundedTo waits for spending to return to want: a failed request is refunded
+// after it is answered.
+func (r *refusalRelay) refundedTo(want int, message string) {
+	r.t.Helper()
+	assert.Eventually(r.t, func() bool { return r.spent() == want }, 5*time.Second, 5*time.Millisecond, message)
 }
 
 func (r *refusalRelay) consumeLog() (model.Log, map[string]any) {

@@ -28,10 +28,11 @@ binding and would not keep ordinary conversations off exclusive channels.
 
 ## Consequences
 
-An unavailable exclusive channel can interrupt its own conversations. Disable it
-without removing its group or clearing its exclusivity while conversations drain.
-When signed history has no reliable owner, starting a new conversation is safer
-than guessing where to send it.
+A failed or disabled exclusive channel
+[loses its conversations](2026-12-24-move-exclusive-sessions-off-a-failed-channel.md)
+to ordinary channels. In a group without ordinary channels they are interrupted.
+Disable the channel without removing its group or clearing its exclusivity, so that
+other conversations stay out when it returns.
 
 ## Verification
 

@@ -50,5 +50,5 @@ func TestRelayReportsOneErrorWhenEveryChannelFailsAfterPings(t *testing.T) {
 	assert.Equal(t, []string{"pool:" + opus55, "backup:" + opus55}, calls)
 	require.Contains(t, body, ": PING")
 	assert.Equal(t, 1, strings.Count(body, "event: error"))
-	assert.Zero(t, r.spent())
+	r.refundedTo(0, "a failed request costs nothing")
 }

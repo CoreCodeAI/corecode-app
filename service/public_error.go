@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
+	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
@@ -49,6 +50,10 @@ func PublicRelayError(c *gin.Context, err *types.NewAPIError) *types.NewAPIError
 	}
 	if status == http.StatusBadRequest && invalidThinkingSignature(err.Error()) {
 		message = i18n.TBilingual(c, i18n.MsgRelayThinkingSignatureHint)
+	}
+	if UpstreamRefusesForeignTurn(err) {
+		code = string(types.ErrorCodeNewConversationRequired)
+		message = i18n.T(c, i18n.MsgDistributorNewConversation, map[string]any{"Group": common.GetContextKeyString(c, constant.ContextKeyUsingGroup)})
 	}
 	out := types.WithOpenAIError(types.OpenAIError{Message: message, Type: types.ClaudeErrorTypeForStatus(status), Code: code}, status)
 	if status == http.StatusNotFound {
