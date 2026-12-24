@@ -122,10 +122,16 @@ func (p *RetryParam) ResetRetryNextTry() {
 // A retry first takes the highest priority that still has a channel the
 // request has not tried; the walk above applies once every candidate was tried.
 func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, error) {
+	state := getSessionExclusiveState(param.Ctx)
+	exclusiveBound := state != nil && state.Affected && state.Bound && state.ExclusiveBound
+	if exclusiveBound && slices.Contains(triedChannels(param.Ctx), state.Binding.ChannelID) &&
+		leaveSessionExclusiveOwner(param.Ctx, state, param.ModelName, param.TokenGroup, GetChannelConstraints(param.Ctx)) {
+		exclusiveBound = false
+	}
 	filters := GetChannelConstraints(param.Ctx).Filters
 	untried := untriedChannelFilters(param.Ctx, filters)
 	affinityRetryOffset := param.Ctx.GetInt(ginKeyChannelAffinityRetryOffset)
-	if state := getSessionExclusiveState(param.Ctx); state != nil && state.Affected && state.Bound && state.ExclusiveBound {
+	if exclusiveBound {
 		channel, group, selectErr := selectBoundSessionExclusiveChannel(param.Ctx, state, param.ModelName, param.TokenGroup, filters)
 		if selectErr != nil {
 			return nil, param.TokenGroup, errors.New(selectErr.Message)
@@ -397,15 +403,14 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		}
 		if exclusiveState != nil && exclusiveState.Affected && exclusiveState.Bound && exclusiveState.ExclusiveBound {
 			boundChannel, boundGroup, boundErr := selectBoundSessionExclusiveChannel(c, exclusiveState, modelName, usingGroup, constraints.Filters)
-			if boundErr != nil {
-				return nil, "", boundErr
+			if boundErr == nil && boundChannel != nil {
+				MarkChannelAffinityUsed(c, boundGroup, boundChannel.Id)
+				noteSessionExclusiveSelected(c, boundChannel, boundGroup)
+				return boundChannel, boundGroup, nil
 			}
-			if boundChannel == nil {
+			if !leaveSessionExclusiveOwner(c, exclusiveState, modelName, usingGroup, constraints) {
 				return nil, "", sessionExclusiveBindingUnavailable()
 			}
-			MarkChannelAffinityUsed(c, boundGroup, boundChannel.Id)
-			noteSessionExclusiveSelected(c, boundChannel, boundGroup)
-			return boundChannel, boundGroup, nil
 		}
 		if preferredChannelID != 0 || preferredFound {
 			affinityUsable := false

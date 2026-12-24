@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -52,17 +53,23 @@ type sessionExclusiveState struct {
 	Reservation string
 	// ExplicitlyInitialized distinguishes the first selection from a retry in
 	// the same Gin request.
-	Initialized       bool
-	UsingGroup        string
-	SessionKey        string
-	BindingKey        string
-	BindingTTL        time.Duration
-	Thinking          bool
-	FailClosed        bool
-	Bound             bool
-	ExclusiveBound    bool
-	Legacy            bool
-	Binding           *sessionExclusiveBinding
+	Initialized bool
+	UsingGroup  string
+	SessionKey  string
+	BindingKey  string
+	BindingTTL  time.Duration
+	Thinking    bool
+	// Continues marks a request that carries an assistant turn, so another
+	// request already answered part of the conversation.
+	Continues      bool
+	FailClosed     bool
+	Bound          bool
+	ExclusiveBound bool
+	Legacy         bool
+	Binding        *sessionExclusiveBinding
+	// Left is the exclusive binding this request gave up. A success elsewhere
+	// replaces it, so the conversation does not return.
+	Left              *sessionExclusiveBinding
 	SelectedChannelID int
 	SelectedGroup     string
 }
@@ -81,7 +88,7 @@ func getSessionExclusiveState(c *gin.Context) *sessionExclusiveState {
 
 // SessionExclusiveRequestAffected reports whether the request's token group
 // contains a channel that owns session-exclusive conversations. Disabled
-// channels still count: their bound sessions must not drift elsewhere.
+// channels still count: other conversations must stay out once they return.
 func SessionExclusiveRequestAffected(c *gin.Context, usingGroup string) bool {
 	if c == nil {
 		return false
@@ -112,7 +119,7 @@ func prepareSessionExclusiveState(c *gin.Context, usingGroup string) *sessionExc
 		UsingGroup:  usingGroup,
 	}
 	if state.Affected {
-		state.Thinking = requestHasSignedHistory(c)
+		state.Thinking, state.Continues = requestHistory(c)
 	}
 	c.Set(ginKeySessionExclusiveState, state)
 	return state
@@ -136,7 +143,7 @@ func finalizeSessionExclusiveSelection(
 	state.BindingTTL = sessionExclusiveBindingTTL(meta)
 
 	if state.BindingKey == "" {
-		if state.Thinking {
+		if state.Thinking && !ordinaryChannelAvailable(c, modelName, usingGroup, constraints) {
 			state.FailClosed = true
 			return sessionExclusiveBindingUnavailable()
 		}
@@ -205,9 +212,16 @@ func finalizeSessionExclusiveSelection(
 		}
 	}
 
+	if state.Continues && ordinaryChannelAvailable(c, modelName, usingGroup, constraints) {
+		// An exclusive channel refuses turns it did not write. Ordinary
+		// channels accept them, whichever channel wrote them.
+		addExcludeSessionExclusiveFilter(constraints)
+		return nil
+	}
 	if state.Thinking {
-		// The binding is scoped to the group and expires, so no retry finds
-		// one: a 4xx, because clients resend a 409 or a 5xx on their own.
+		// Only exclusive channels serve the group. The binding is scoped to
+		// the group and expires, so no retry finds one: a 4xx, because
+		// clients resend a 409 or a 5xx on their own.
 		state.FailClosed = true
 		return &ChannelSelectError{
 			StatusCode: http.StatusBadRequest, Code: types.ErrorCodeNewConversationRequired,
@@ -227,6 +241,44 @@ func addExcludeSessionExclusiveFilter(constraints *dto.ChannelConstraints) {
 		}
 	}
 	constraints.Filters = append(constraints.Filters, dto.ChannelFilter{Kind: dto.FilterExcludeSessionExclusive})
+}
+
+// ordinaryChannelAvailable reports whether a channel without session
+// exclusivity that this request has not tried can serve it.
+func ordinaryChannelAvailable(c *gin.Context, modelName, usingGroup string, constraints *dto.ChannelConstraints) bool {
+	filters := slices.Clone(constraints.Filters)
+	filters = append(filters, dto.ChannelFilter{Kind: dto.FilterExcludeSessionExclusive})
+	if untried := untriedChannelFilters(c, filters); untried != nil {
+		filters = untried
+	}
+	groups := []string{usingGroup}
+	if usingGroup == "auto" {
+		groups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+	}
+	for _, group := range groups {
+		if channel, err := model.GetRandomSatisfiedChannel(group, modelName, 0, filters); err == nil && channel != nil {
+			return true
+		}
+	}
+	return false
+}
+
+// leaveSessionExclusiveOwner sends the rest of the request to ordinary
+// channels. It returns false, and changes nothing, when none can serve it.
+// An owner that failed or is disabled loses the conversation once another
+// channel answers; an owner that only does not serve this request keeps it.
+func leaveSessionExclusiveOwner(c *gin.Context, state *sessionExclusiveState, modelName, usingGroup string, constraints *dto.ChannelConstraints) bool {
+	if !ordinaryChannelAvailable(c, modelName, usingGroup, constraints) {
+		return false
+	}
+	owner, err := model.CacheGetChannel(state.Binding.ChannelID)
+	healthy := err == nil && owner != nil && owner.Status == common.ChannelStatusEnabled
+	if !healthy || slices.Contains(triedChannels(c), owner.Id) {
+		state.Left = state.Binding
+	}
+	state.Bound, state.ExclusiveBound, state.Binding = false, false, nil
+	addExcludeSessionExclusiveFilter(constraints)
+	return true
 }
 
 func sessionExclusiveBindingUnavailable() *ChannelSelectError {
@@ -333,7 +385,7 @@ func claimSessionExclusiveBinding(key string, binding sessionExclusiveBinding, t
 	return true, binding, nil
 }
 
-// A slow request must never replace or release a newer reservation.
+// A slow request must never replace or release a newer reservation or binding.
 var finishFirstTurn = redis.NewScript(`
 if redis.call('get', KEYS[1]) ~= ARGV[1] then return 0 end
 if ARGV[2] == '' then return redis.call('del', KEYS[1]) end
@@ -343,8 +395,14 @@ return 1`)
 func (s *sessionExclusiveState) finishReservation(binding *sessionExclusiveBinding) bool {
 	owner := s.Reservation
 	s.Reservation = ""
+	return s.replaceBinding(sessionExclusiveBinding{Pending: owner}, binding)
+}
+
+// replaceBinding stores binding, or deletes the entry when it is nil, only
+// while the entry still holds expected.
+func (s *sessionExclusiveState) replaceBinding(expected sessionExclusiveBinding, binding *sessionExclusiveBinding) bool {
 	if sessionExclusiveBindingRedisEnabled() {
-		before, err := common.Marshal(sessionExclusiveBinding{Pending: owner})
+		before, err := common.Marshal(expected)
 		if err != nil {
 			return false
 		}
@@ -361,7 +419,7 @@ func (s *sessionExclusiveState) finishReservation(binding *sessionExclusiveBindi
 	sessionExclusiveMemoryStore.Lock()
 	defer sessionExclusiveMemoryStore.Unlock()
 	entry := sessionExclusiveMemoryStore.entries[s.BindingKey]
-	if entry.binding.Pending != owner || !entry.expiresAt.After(time.Now()) {
+	if entry.binding != expected || !entry.expiresAt.After(time.Now()) {
 		return false
 	}
 	if binding == nil {
@@ -397,9 +455,9 @@ func touchSessionExclusiveBinding(key string, ttl time.Duration) {
 }
 
 // selectBoundSessionExclusiveChannel resolves the channel owned by an
-// exclusive session. Priority recovery, retries, failures and channel
-// disabling never move the session to another channel: a missing or disabled
-// owner fails closed instead.
+// exclusive session. A recovered higher priority never moves the session. An
+// error means the owner cannot serve this request, and the caller then asks
+// leaveSessionExclusiveOwner for another channel.
 func selectBoundSessionExclusiveChannel(
 	c *gin.Context,
 	state *sessionExclusiveState,
@@ -516,6 +574,14 @@ func recordSessionExclusiveSuccessOnChannel(c *gin.Context, channelID int) {
 		state.Binding, state.Bound, state.ExclusiveBound = &binding, true, binding.Exclusive
 		return
 	}
+	if left := state.Left; left != nil {
+		state.Left = nil
+		if state.replaceBinding(*left, &binding) {
+			state.Binding, state.Bound, state.ExclusiveBound = &binding, true, binding.Exclusive
+			return
+		}
+		// The binding expired or a concurrent request replaced it first.
+	}
 	claimed, actual, err := claimSessionExclusiveBinding(state.BindingKey, binding, state.BindingTTL)
 	if err != nil {
 		logger.LogError(c, common.LogText("session exclusive binding claim failed: err=%v", err))
@@ -536,29 +602,37 @@ func recordSessionExclusiveSuccessOnChannel(c *gin.Context, channelID int) {
 	touchSessionExclusiveBinding(state.BindingKey, state.BindingTTL)
 }
 
-// requestHasSignedHistory detects signed thinking/reasoning blocks in the
-// request's conversation history. Such a conversation cannot safely start on
-// another upstream when its exclusive binding is missing.
-func requestHasSignedHistory(c *gin.Context) bool {
+// requestHistory reports whether the request's conversation history carries
+// signed thinking/reasoning blocks, and whether it carries any turn an
+// upstream wrote. An exclusive channel may refuse either from another upstream.
+func requestHistory(c *gin.Context) (signed, continues bool) {
 	if c == nil || c.Request == nil {
-		return false
+		return false, false
 	}
 	storage, err := common.GetBodyStorage(c)
 	if err != nil || storage == nil {
-		return false
+		return false, false
 	}
 	raw, err := storage.Bytes()
 	if err != nil || len(raw) == 0 {
-		return false
+		return false, false
 	}
 	var body struct {
 		Messages []any `json:"messages"`
 		Input    []any `json:"input"`
 	}
 	if err := common.Unmarshal(raw, &body); err != nil {
-		return false
+		return false, false
 	}
-	return containsSignedHistory(body.Messages) || containsSignedHistory(body.Input)
+	signed = containsSignedHistory(body.Messages) || containsSignedHistory(body.Input)
+	return signed, signed || hasAssistantTurn(body.Messages) || hasAssistantTurn(body.Input)
+}
+
+func hasAssistantTurn(turns []any) bool {
+	return slices.ContainsFunc(turns, func(turn any) bool {
+		message, _ := turn.(map[string]any)
+		return message["role"] == "assistant"
+	})
 }
 
 func containsSignedHistory(value any) bool {

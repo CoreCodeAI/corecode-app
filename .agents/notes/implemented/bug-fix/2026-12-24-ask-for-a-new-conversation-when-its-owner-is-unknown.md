@@ -15,6 +15,9 @@ changing the group leaves it behind, and it expires after an idle hour by defaul
 
 ## Decision
 
+These answers apply when no ordinary channel can take the conversation. Otherwise it
+[moves to one](../feature/2026-12-24-move-exclusive-sessions-off-a-failed-channel.md).
+
 - That refusal is a 400 with the code `new_conversation_required`. The message, in the client's
   language, asks for a new conversation, names `/clear`, and says what causes it.
 - It writes one error log on channel 0 with the same code. The site insights count it as a client
@@ -29,13 +32,12 @@ changing the group leaves it behind, and it expires after an idle hour by defaul
 - **Answer 409.** It describes the state, but Anthropic's SDK resends a 409.
 - **Log it as `no_channel`.** The group does serve the model, and `corecode-infra`'s relay-watch
   pages a group outage on those rows.
-- **Send the conversation to an ordinary channel.** The exclusivity decision refuses to guess an
-  owner. This change only words that refusal.
+- **Send the conversation to an ordinary channel.** Left out of this change, which only words the
+  refusal. The linked decision adopted it later.
 
 ## Consequences
 
-Conversations are refused exactly when they were before. The user now has to start over or, after
-a group change, change the group back.
+A refused user has to start over or, after a group change, change the group back.
 
 ## Verification
 
