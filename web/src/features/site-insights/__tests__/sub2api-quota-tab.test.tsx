@@ -31,6 +31,7 @@ import en from '../../../i18n/locales/en.json'
 import { getPoolOutlook } from '../api'
 import { outlook } from '../components/__tests__/outlook-fixture'
 import { PoolTab } from '../components/sub2api-quota-tab'
+import { getSub2APILimits } from '../sub2api-limits'
 import {
   getSub2APIQuota,
   type Sub2APIQuotaAccount,
@@ -47,6 +48,11 @@ vi.mock('../sub2api-quota', async (importOriginal) => {
   return { ...original, getSub2APIQuota: vi.fn() }
 })
 
+vi.mock('../sub2api-limits', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../sub2api-limits')>()
+  return { ...original, getSub2APILimits: vi.fn() }
+})
+
 const quotaMock = vi.mocked(getSub2APIQuota)
 const outlookMock = vi.mocked(getPoolOutlook)
 const minutesAgo = (minutes: number) =>
@@ -61,6 +67,7 @@ beforeAll(() => {
 beforeEach(() => {
   quotaMock.mockReset()
   outlookMock.mockReset()
+  vi.mocked(getSub2APILimits).mockResolvedValue({ platforms: [], accounts: [] })
   outlookMock.mockResolvedValue(outlook({ configured: false }))
 })
 

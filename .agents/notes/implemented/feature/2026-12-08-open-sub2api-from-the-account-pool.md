@@ -12,7 +12,7 @@ Keep `/site-insights?tab=pool` and `GET /api/site-insights/sub2api-quota` behind
 
 Return account IDs, provider, operational availability, quota windows, observation timestamps and collection status. Keep prior observations when one account fails. Preserve the last complete snapshot on a collection failure. A snapshot older than ten minutes and an observation older than fifteen minutes receive visible age warnings. A passed reset marks the window old. Missing quota remains unknown. Percentages remain per account because plan capacities differ.
 
-The secondary management link opens `http://localhost:8080/admin/accounts` through `./tunnel.sh` for account changes.
+The secondary management link opens `http://localhost:8080/admin/accounts` through `./tunnel.sh` for account changes. Usage limits are set in the tab itself ([note](2026-12-24-set-pool-account-limits.md)).
 
 ## Alternatives considered
 
