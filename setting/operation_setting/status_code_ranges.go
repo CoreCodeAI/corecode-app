@@ -18,8 +18,8 @@ var AutomaticDisableStatusCodeRanges = []StatusCodeRange{{Start: 401, End: 401}}
 
 // Default behavior matches legacy hardcoded retry rules in controller/relay.go shouldRetry:
 // retry for 1xx, 3xx, 4xx(except 400/408), and 5xx. Gateway timeouts (504,
-// 524) are retried too; the relay loop refuses to retry once a response has
-// started streaming, so a timeout after the first bytes still ends the request.
+// 524) are retried too; the relay loop refuses to retry once a response
+// carries output, so a timeout after the first output still ends the request.
 var AutomaticRetryStatusCodeRanges = []StatusCodeRange{
 	{Start: 100, End: 199},
 	{Start: 300, End: 399},

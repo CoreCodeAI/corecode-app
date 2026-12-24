@@ -31,10 +31,11 @@ keeps its charge.
 - When the stream ends and no chunk carried output or usage, the handler returns
   `empty_response` with status 502 and writes nothing. The relay loop then refunds the
   pre-consumed quota through `RefundFailedRequestBilling`, and `DecideRelayRetry` retries a 502
-  on another channel while `c.Writer.Written()` is false. The client receives the localized
-  `relay.upstream_empty_stream` message: a JSON error when nothing was written, or an error
-  event on the stream when a keepalive ping already committed it, in which case the request
-  is not retried and not billed.
+  on another channel while the client has received no output
+  ([keepalive pings do not count](2026-12-24-retry-after-only-keepalive-pings.md)). When no
+  attempt answers, the client receives the localized `relay.upstream_empty_stream` message: a
+  JSON error when nothing was written, or an error event on the stream when a keepalive ping
+  already committed it, and the request is not billed.
 - A stream the client left first (`client_gone`) keeps the old settlement: the upstream was cut
   off and may have charged for the prompt.
 
