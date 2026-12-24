@@ -23,7 +23,15 @@ import { describe, expect, test } from 'vitest'
 
 import { Form } from '@/components/ui/form'
 
-import { CHANNEL_FORM_DEFAULT_VALUES, buildSettingJSON, channelFormSchema, transformChannelToFormDefaults, transformFormDataToCreatePayload, transformFormDataToUpdatePayload, type ChannelFormValues } from '../../lib/channel-form'
+import {
+  CHANNEL_FORM_DEFAULT_VALUES,
+  buildSettingJSON,
+  channelFormSchema,
+  transformChannelToFormDefaults,
+  transformFormDataToCreatePayload,
+  transformFormDataToUpdatePayload,
+  type ChannelFormValues,
+} from '../../lib/channel-form'
 import { channelSchema } from '../../types'
 import { SessionExclusivitySetting } from '../session-exclusivity-setting'
 
@@ -136,9 +144,7 @@ describe('Session Exclusivity channel setting', () => {
 
   test('locked channel settings prevent toggling', async () => {
     const user = userEvent.setup()
-    render(
-      <SettingsForm disabled enabled onSave={() => undefined} />
-    )
+    render(<SettingsForm disabled enabled onSave={() => undefined} />)
     const toggle = screen.getByRole('switch', { name: 'Session Exclusivity' })
     expect(toggle).toHaveAttribute('aria-disabled', 'true')
     await user.click(toggle)
