@@ -391,7 +391,8 @@ export function LimitsDialog(props: {
     LIMIT_WINDOWS.some(differs) || nextConcurrency !== setConcurrency
 
   const save = useMutation({
-    mutationFn: () => saveSub2APILimits(target, {
+    mutationFn: () =>
+      saveSub2APILimits(target, {
         limits: next,
         concurrency: nextConcurrency,
       }),

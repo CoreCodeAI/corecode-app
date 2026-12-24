@@ -297,7 +297,9 @@ describe('pool account limits', () => {
     ).toBeInTheDocument()
     fireEvent.click(slots.getByRole('switch'))
     // The accounts do not share a number, so none is offered.
-    const input = slots.getByLabelText('Most requests an account serves at once')
+    const input = slots.getByLabelText(
+      'Most requests an account serves at once'
+    )
     expect(input).toHaveValue('')
     expect(slots.queryByText(/^Enter a whole number/)).not.toBeInTheDocument()
     expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()

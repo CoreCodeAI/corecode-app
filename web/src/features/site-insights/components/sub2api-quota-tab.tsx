@@ -841,10 +841,7 @@ function AccountsPanel(props: {
   const concurrencyCell = (account: Sub2APIQuotaAccount) => {
     const set = accountLimits.get(account.id)
     return set ? (
-      <ConcurrencyLine
-        limits={set}
-        onEdit={() => setEditing({ account })}
-      />
+      <ConcurrencyLine limits={set} onEdit={() => setEditing({ account })} />
     ) : (
       <span>{account.concurrency ?? '-'}</span>
     )
