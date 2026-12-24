@@ -473,10 +473,13 @@ it('prices a ruble site in rubles and names its recharge rate in rubles', () => 
   expect(within(row).getByText('Official ₽328')).toBeVisible()
   expect(screen.getByText('₽20 recharged buys $1 of credit')).toBeVisible()
   expect(screen.queryByText(/¥/)).not.toBeInTheDocument()
+  expect(screen.getByText(/Usage is charged in rubles/)).toBeVisible()
+  expect(screen.queryByText(/charged in USD/)).not.toBeInTheDocument()
 })
 
 it('keeps the yuan recharge line on CoreCode', () => {
   renderBoard(1, 6.8)
 
   expect(screen.getByText('¥1 recharged buys $1 of credit')).toBeVisible()
+  expect(screen.getByText(/Usage is charged in USD/)).toBeVisible()
 })

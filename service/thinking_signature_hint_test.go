@@ -53,6 +53,7 @@ func TestThinkingSignatureHintFollowsTheReaderLanguage(t *testing.T) {
 	const message = "messages.1.content.0: Invalid `signature` in `thinking` block"
 	chinese := i18n.Translate(i18n.LangZhCN, i18n.MsgRelayThinkingSignatureHint)
 	english := i18n.Translate(i18n.LangEn, i18n.MsgRelayThinkingSignatureHint)
+	russian := i18n.Translate(i18n.LangRu, i18n.MsgRelayThinkingSignatureHint)
 	gloss := i18n.Translate(i18n.LangEn, i18n.MsgRelayThinkingSignatureHintGloss)
 
 	for _, tc := range []struct {
@@ -60,7 +61,8 @@ func TestThinkingSignatureHintFollowsTheReaderLanguage(t *testing.T) {
 	}{
 		{name: "English", language: "en-US", want: english, notWant: chinese},
 		{name: "Chinese", language: "zh-CN", want: chinese, notWant: english},
-		{name: "another language reads English", language: "ru-RU", want: english, notWant: chinese},
+		{name: "Russian", language: "ru-RU", want: russian, notWant: english},
+		{name: "another language reads English", language: "fr-FR", want: english, notWant: chinese},
 		{name: "no language is bilingual", want: chinese + "（" + gloss + "）"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

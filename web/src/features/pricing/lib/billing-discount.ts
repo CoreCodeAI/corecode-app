@@ -71,6 +71,16 @@ export function hasMarkup(markup: number): boolean {
 }
 
 /**
+ * CoreCode fork: the locale key that explains a markup. A site that sells below
+ * the vendor's list price stores a markup under 1, which costs nobody more.
+ */
+export function getMarkupHelp(markup: number): string {
+  return markup < 1
+    ? 'The base price of this model is {{markup}}× the official price. The group ratio applies on top of it.'
+    : 'This model costs more to serve, so it is priced at {{markup}}× the official price before the group discount.'
+}
+
+/**
  * CoreCode fork: whether a model's base price is the vendor's own CNY list
  * price rather than a USD one. Its markup then equals the site's exchange
  * rate, so the official figure comes out as that CNY price; the markup undoes

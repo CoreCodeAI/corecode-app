@@ -23,6 +23,7 @@ import { cn } from '@/lib/utils'
 import {
   getBillingDiscount,
   getDiscountKind,
+  getMarkupHelp,
   getOfficialPriceMarkup,
   hasMarkup,
 } from '../lib/billing-discount'
@@ -55,10 +56,9 @@ export function DiscountBadge(props: {
     <span
       title={
         hasMarkup(markup)
-          ? t(
-              'This model costs more to serve, so it is priced at {{markup}}× the official price before the group discount.',
-              { markup: String(Number(markup.toFixed(2))) }
-            )
+          ? t(getMarkupHelp(markup), {
+              markup: String(Number(markup.toFixed(2))),
+            })
           : t('Compared with the official price')
       }
       className={cn(
