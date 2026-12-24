@@ -548,7 +548,7 @@ function ModelBackendProviderSection(props: { model: PricingModel }) {
   if (model.vendor_name) {
     cells.push(
       <CatalogInfoCell key='provider' label={t('Provider')}>
-        <CatalogTextValue>{model.vendor_name}</CatalogTextValue>
+        <CatalogTextValue>{groupText(t, model.vendor_name)}</CatalogTextValue>
       </CatalogInfoCell>
     )
   }

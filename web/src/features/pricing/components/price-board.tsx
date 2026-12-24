@@ -44,6 +44,7 @@ import { EXCLUDED_GROUPS, QUOTA_TYPE_VALUES } from '../constants'
 import {
   getBillingDiscount,
   getGroupMarkupFloor,
+  getMarkupHelp,
   getDiscountKind,
   getOfficialPriceMarkup,
   hasMarkup,
@@ -252,7 +253,7 @@ export function PriceBoard(props: {
   const sectionTitle = (vendor: GroupVendor | null) => {
     if (!vendor) return t('More models')
     if (vendor.name === CLAUDE_VENDOR) return t('Claude, made for Claude Code')
-    return vendor.name
+    return groupText(t, vendor.name)
   }
   const [selected, setSelected] = useState<string | null>(null)
   const [query, setQuery] = useState(props.search)
@@ -411,10 +412,7 @@ export function PriceBoard(props: {
         >
           {isCnyListed(markup, props.usdExchangeRate)
             ? listedText
-            : t(
-                'This model costs more to serve, so it is priced at {{markup}}× the official price before the group discount.',
-                { markup: trimNumber(markup, 2) }
-              )}
+            : t(getMarkupHelp(markup), { markup: trimNumber(markup, 2) })}
         </PopoverContent>
       </Popover>
     )
@@ -563,9 +561,13 @@ export function PriceBoard(props: {
           {t('Pricing rules')}
         </span>
         <span className='text-muted-foreground'>
-          {t(
-            'The table shows what you actually pay. Usage is charged in USD at the same discount.'
-          )}
+          {money.base === 'rub'
+            ? t(
+                'The table shows what you actually pay. Usage is charged in rubles at the same prices.'
+              )
+            : t(
+                'The table shows what you actually pay. Usage is charged in USD at the same discount.'
+              )}
         </span>
         <span className='text-muted-foreground'>
           {money.base === 'rub'

@@ -23,6 +23,7 @@ import {
   getBillingDiscount,
   getDiscountKind,
   getGroupMarkupFloor,
+  getMarkupHelp,
   isCnyListed,
 } from '../billing-discount'
 
@@ -101,6 +102,13 @@ describe('getGroupMarkupFloor', () => {
     } as PricingModel
     expect(getGroupMarkupFloor([image])).toBe(1)
     expect(getGroupMarkupFloor([])).toBe(1)
+  })
+})
+
+describe('getMarkupHelp', () => {
+  test('claims a higher cost only for a price above the official one', () => {
+    expect(getMarkupHelp(1.5)).toMatch(/costs more to serve/)
+    expect(getMarkupHelp(0.4)).not.toMatch(/costs more/)
   })
 })
 

@@ -38,6 +38,8 @@ func TestLanguageFromUserSetting(t *testing.T) {
 		{"zh-Hant-TW", LangZhTW},
 		{"zh", LangZhCN},
 		{"en", LangEn},
+		{"ru", LangRu},
+		{"ru-RU", LangRu},
 		{"fr", LangEn},
 		{"ja", LangEn},
 	} {
@@ -83,6 +85,7 @@ func TestBackendMessageLanguage(t *testing.T) {
 	quota := map[string]any{"Remaining": "$0.10"}
 	const english = "Insufficient quota: wallet $0.10. Top up: https://corecode.live/wallet"
 	const chinese = "额度不足：钱包 $0.10。请充值：https://corecode.live/wallet"
+	const russian = "Недостаточно средств: на балансе $0.10. Пополнить: https://corecode.live/wallet"
 	for _, tc := range []struct {
 		name            string
 		defaultLanguage string
@@ -98,6 +101,8 @@ func TestBackendMessageLanguage(t *testing.T) {
 		{"header in a language without a locale", "zh-CN", "", "fr-FR", english},
 		{"saved language wins over the header", "", "zhTW", "en-US", "額度不足：錢包 $0.10。請儲值：https://corecode.live/wallet"},
 		{"saved language", "zh-CN", "en", "", english},
+		{"Russian header", "", "", "ru-RU,ru;q=0.9,en;q=0.8", russian},
+		{"nothing stated with a Russian default", "ru", "", "", russian},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			common.DefaultLanguage = tc.defaultLanguage

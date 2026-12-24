@@ -258,6 +258,17 @@ describe('ClientSetupGuide', () => {
     expect(writeText.mock.calls[0][0]).not.toContain('sk-your-key')
   })
 
+  it('offers no expired key, even one the server still lists as enabled', async () => {
+    const past = Math.floor(Date.now() / 1000) - 60
+    await renderGuide([
+      key({ id: 1, key: 'dead**********dead', expired_time: past }),
+      key({ expired_time: -1 }),
+    ])
+
+    expect(await screen.findByText('sk-abcd…wxyz')).toBeVisible()
+    expect(screen.queryByText('sk-dead…dead')).not.toBeInTheDocument()
+  })
+
   it('shows the key masked and says copying fills in the full one', async () => {
     await renderGuide([key({})])
 

@@ -312,9 +312,9 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
           {props.model.vendor_name && (
             <p
               className='text-muted-foreground mt-1 truncate text-xs'
-              title={props.model.vendor_name}
+              title={groupText(t, props.model.vendor_name)}
             >
-              {props.model.vendor_name}
+              {groupText(t, props.model.vendor_name)}
             </p>
           )}
         </div>

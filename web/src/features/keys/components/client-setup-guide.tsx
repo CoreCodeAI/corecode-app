@@ -78,6 +78,7 @@ import {
   TARGET_LABELS,
   TARGET_SOURCES,
 } from '../lib/setup-labels'
+import { useNow } from '../lib/use-now'
 import { useSetupClients } from '../lib/use-setup-clients'
 import type { ApiKey } from '../types'
 
@@ -115,7 +116,14 @@ export function ClientSetupGuide(props: ClientSetupGuideProps) {
   >(null)
   const [copied, setCopied] = useState<'copy' | 'key' | 'verify' | null>(null)
 
-  const listedKeys = props.keys.filter((key) => key.status === 1)
+  const now = useNow()
+  // The server marks a key expired on its first use after the expiry, so an
+  // unused expired key still has status 1.
+  const listedKeys = props.keys.filter(
+    (key) =>
+      key.status === 1 &&
+      !(key.expired_time > 0 && key.expired_time * 1000 <= now)
+  )
   const usableKeys =
     createdKey && !listedKeys.some((key) => key.id === createdKey.id)
       ? [...listedKeys, createdKey]
