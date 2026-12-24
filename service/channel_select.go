@@ -231,6 +231,28 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 	return channel, param.TokenGroup, nil
 }
 
+// hasUntriedChannel reports whether a retry could move to a channel the request
+// has not tried. It walks the groups the way CacheGetRandomSatisfiedChannel
+// does and changes no selection state. A conversation its exclusive channel owns
+// has none: moving it is for good, which a slow answer does not justify.
+func hasUntriedChannel(param *RetryParam) bool {
+	if state := getSessionExclusiveState(param.Ctx); state != nil && state.Affected && state.Bound && state.ExclusiveBound {
+		return false
+	}
+	groups := []string{param.TokenGroup}
+	if param.TokenGroup == "auto" {
+		groups = GetRequestAutoGroups(param.Ctx, common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup))
+		if current, ok := common.GetContextKeyType[int](param.Ctx, constant.ContextKeyAutoGroupIndex); ok {
+			groups = groups[min(max(current, 0), len(groups)):]
+		}
+	}
+	untried := untriedChannelFilters(param.Ctx, GetChannelConstraints(param.Ctx).Filters)
+	return slices.ContainsFunc(groups, func(group string) bool {
+		channel, err := model.GetRandomSatisfiedChannel(group, param.ModelName, 0, untried)
+		return err == nil && channel != nil
+	})
+}
+
 // untriedChannelFilters extends filters to exclude every channel the request
 // has failed on. It returns nil when there is none.
 func untriedChannelFilters(c *gin.Context, filters []dto.ChannelFilter) []dto.ChannelFilter {

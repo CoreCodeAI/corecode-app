@@ -200,7 +200,6 @@
     "24 Hours": "24 часа",
     "24 hours ago": "24 часа назад",
     "29 Days": "29 дней",
-    "2xx, 504 and 524 are always excluded.": "2xx, 504 и 524 всегда исключены.",
     "3. Enter your Gotify server URL and token above": "3. Введите URL вашего сервера Gotify и токен выше",
     "3. Review mappings": "3. Проверьте сопоставления",
     "30 days": "30 дней",
@@ -10437,7 +10436,10 @@
     "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ пополнения дают $1 кредита",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ пополнения дают $1 кредита; справочный курс — $1 = {{rate}} ₽.",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Официальная цена этой модели — прайс-лист поставщика в рублях, поэтому этот шаг отменяет перевод в доллары.",
-    "Official ruble price": "Официальная цена в рублях"
+    "Official ruble price": "Официальная цена в рублях",
+    "2xx is always excluded.": "2xx всегда исключены.",
+    "Streaming first byte timeout (seconds)": "Тайм-аут первого байта при стриминге (секунды)",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Если за это время вышестоящий сервис ничего не прислал и доступен другой канал, запрос переходит на него. Прерванная попытка всё равно может быть оплачена у вышестоящего сервиса. 0 отключает этот лимит."
   },
   "Payment received!": "Платёж получен!",
   "Failed to load plans": "Не удалось загрузить тарифы"

@@ -200,7 +200,6 @@
     "24 Hours": "24시간",
     "24 hours ago": "24시간 전",
     "29 Days": "29일",
-    "2xx, 504 and 524 are always excluded.": "2xx, 504, 524는 항상 제외됩니다.",
     "3. Enter your Gotify server URL and token above": "3. 위에 Gotify 서버 URL과 토큰을 입력합니다",
     "3. Review mappings": "3. 매핑을 검토합니다",
     "30 days": "30일",
@@ -10437,7 +10436,10 @@
     "₽{{price}} recharged buys $1 of credit": "{{price}} ₽ 충전 시 $1 상당의 크레딧을 받습니다",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "{{price}} ₽ 충전 시 $1 상당의 크레딧을 받습니다. 기준 환율은 $1 = {{rate}} ₽입니다.",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "이 모델의 공식 가격은 공급업체 자체의 루블 정가이므로, 이 단계에서 달러 환산을 되돌립니다.",
-    "Official ruble price": "공식 루블 가격"
+    "Official ruble price": "공식 루블 가격",
+    "2xx is always excluded.": "2xx는 항상 제외됩니다.",
+    "Streaming first byte timeout (seconds)": "스트리밍 첫 바이트 제한 시간(초)",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "이 시간 안에 업스트림이 아무것도 보내지 않고 사용할 수 있는 다른 채널이 있으면 요청이 그 채널로 넘어갑니다. 중단된 시도도 업스트림에서 과금될 수 있습니다. 0이면 이 제한이 해제됩니다."
   },
   "Payment received!": "결제가 확인되었습니다!",
   "Failed to load plans": "플랜을 불러오지 못했습니다"

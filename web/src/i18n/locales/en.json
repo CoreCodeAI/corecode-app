@@ -200,7 +200,6 @@
     "24 Hours": "24 Hours",
     "24 hours ago": "24 hours ago",
     "29 Days": "29 Days",
-    "2xx, 504 and 524 are always excluded.": "2xx, 504 and 524 are always excluded.",
     "3. Enter your Gotify server URL and token above": "3. Enter your Gotify server URL and token above",
     "3. Review mappings": "3. Review mappings",
     "30 days": "30 days",
@@ -10437,7 +10436,10 @@
     "₽{{price}} recharged buys $1 of credit": "₽{{price}} recharged buys $1 of credit",
     "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.": "₽{{price}} recharged buys $1 of credit; the reference rate is $1 = ₽{{rate}}.",
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.",
-    "Official ruble price": "Official ruble price"
+    "Official ruble price": "Official ruble price",
+    "2xx is always excluded.": "2xx is always excluded.",
+    "Streaming first byte timeout (seconds)": "Streaming first byte timeout (seconds)",
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit."
   },
   "Payment received!": "Payment received!",
   "Failed to load plans": "Failed to load plans"
