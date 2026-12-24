@@ -78,7 +78,14 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }`, jsplugin.Opt
 	chatOnly.SetOtherSettings(dto.ChannelOtherSettings{AdvancedCustom: &dto.AdvancedCustomConfig{
 		Routes: []dto.AdvancedCustomRoute{{IncomingPath: "/v1/chat/completions", UpstreamPath: "/v1/chat/completions"}},
 	}})
+	// A session-exclusive channel owns its conversations.
+	exclusive := &model.Channel{Type: constant.ChannelTypeAnthropic, Status: common.ChannelStatusEnabled, Name: "exclusive", Key: "exclusive-key", Group: "exclusive", Models: "claude-opus-5-5"}
+	exclusive.SetSetting(dto.ChannelSettings{SessionExclusive: true})
+	// A Claude Code conversation with signed thinking in its history.
+	const signedConversation = `{"model":"claude-opus-5-5","max_tokens":16,"metadata":{"user_id":"{\"device_id\":\"d\",\"account_uuid\":\"\",\"session_id\":\"5f0c1f4e-8f0b-4a52-9a53-0d6f3b1c2a77\"}"},"messages":[{"role":"user","content":"hi"},{"role":"assistant","content":[{"type":"thinking","thinking":"x","signature":"sig"},{"type":"text","text":"hello"}]},{"role":"user","content":"go on"}]}`
+	const newConversation = `{"model":"claude-opus-5-5","max_tokens":16,"metadata":{"user_id":"{\"device_id\":\"d\",\"account_uuid\":\"\",\"session_id\":\"0b7d9c52-3e1a-4c7e-8a44-6f1f2d9e5b10\"}"},"messages":[{"role":"user","content":"hi"}]}`
 	for _, channel := range []*model.Channel{
+		exclusive,
 		{Type: constant.ChannelTypeAnthropic, Status: common.ChannelStatusEnabled, Name: "claude", Key: "claude-key", Group: "claude", Models: "claude-opus-5-5"},
 		{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "gpt", Key: "gpt-key", Group: "gpt", Models: "gpt-6.1-sol"},
 		{Type: constant.ChannelTypeOpenAI, Status: common.ChannelStatusEnabled, Name: "welfare", Key: "welfare-key", Group: "welfare,staff", Models: "gpt-5.6-sol"},
@@ -102,7 +109,19 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }`, jsplugin.Opt
 			// inOtherGroups marks a refusal that names the groups serving the
 			// model, which carries its own error code.
 			inOtherGroups bool
+			// body replaces the one-message request.
+			body string
+			// wantLog is the log's content when it is not a no_channel log.
+			wantLog string
 		}{
+			{name: "conversation in the group that served it", group: "claude", path: "/v1/messages", model: "claude-opus-5-5", body: signedConversation, wantStatus: http.StatusNoContent},
+			{name: "the same conversation after its key moved to a group with an exclusive channel", group: "exclusive", path: "/v1/messages", model: "claude-opus-5-5", body: signedConversation,
+				wantStatus: http.StatusBadRequest, wantMessage: "Start a new conversation (run /clear in Claude Code) and try again.", recorded: true,
+				wantLog: "status_code=400, new_conversation_required: signed history has no owning channel in group exclusive"},
+			{name: "the same conversation, in Chinese", group: "exclusive", path: "/v1/messages", model: "claude-opus-5-5", lang: "zh-CN", body: signedConversation,
+				wantStatus: http.StatusBadRequest, wantMessage: "请新建会话（Claude Code 中输入 /clear）后重试", recorded: true,
+				wantLog: "status_code=400, new_conversation_required: signed history has no owning channel in group exclusive"},
+			{name: "a new conversation in that group", group: "exclusive", path: "/v1/messages", model: "claude-opus-5-5", body: newConversation, wantStatus: http.StatusNoContent},
 			{name: "gpt model on a claude key, messages", group: "claude", path: "/v1/messages", model: "gpt-6.1-sol",
 				wantStatus: http.StatusNotFound, wantMessage: "model: gpt-6.1-sol. This key's group claude does not offer model gpt-6.1-sol. Groups that offer it: gpt.", recorded: true, inOtherGroups: true},
 			{name: "gpt model on a claude key, responses", group: "claude", path: "/v1/responses", model: "gpt-6.1-sol",
@@ -136,10 +155,15 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }`, jsplugin.Opt
 				router.POST(tc.path, RequestId(), func(c *gin.Context) {
 					common.SetContextKey(c, constant.ContextKeyUsingGroup, tc.group)
 					common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
+					common.SetContextKey(c, constant.ContextKeyUserId, 9101)
+					common.SetContextKey(c, constant.ContextKeyTokenId, 9102)
 				}, Distribute(), func(c *gin.Context) {
 					c.Status(http.StatusNoContent)
 				})
 				body := []byte(fmt.Sprintf(`{"model":%q,"max_tokens":16,"messages":[{"role":"user","content":"hi"}]}`, tc.model))
+				if tc.body != "" {
+					body = []byte(tc.body)
+				}
 				request := httptest.NewRequest(http.MethodPost, tc.path, bytes.NewReader(body))
 				request.Header.Set("Content-Type", "application/json")
 				if tc.lang != "" {
@@ -183,6 +207,11 @@ export function parseTaskResult() { return {status: "SUCCESS"}; }`, jsplugin.Opt
 					return
 				}
 				require.Len(t, logs, 1)
+				if tc.wantLog != "" {
+					assert.Equal(t, tc.wantLog, logs[0].Content)
+					assert.Contains(t, logs[0].Other, `"error_code":"new_conversation_required"`)
+					return
+				}
 				assert.Equal(t, model.NoChannelErrorContent(tc.wantStatus, tc.group), logs[0].Content)
 				assert.Contains(t, logs[0].Other, `"error_code":"no_channel"`)
 			})

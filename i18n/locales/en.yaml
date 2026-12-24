@@ -50,6 +50,7 @@ distributor.model_in_other_groups: "This key's group {{.Group}} does not offer m
 distributor.model_wrong_endpoint: "Model {{.Model}} is not served on {{.Path}}. Send it to the endpoint its documentation names: {{.SiteURL}}/docs/api/"
 distributor.task_model_wrong_endpoint: "Model {{.Model}} generates asynchronously and is not served on {{.Path}}. Submit it as a task; a video model takes POST /v1/videos: {{.SiteURL}}/docs/api/videos/"
 distributor.task_model_in_other_groups: "Model {{.Model}} is a video (asynchronous) model: submit it as a task with POST /v1/videos, not {{.Path}} ({{.SiteURL}}/docs/api/videos/). This key's group {{.Group}} does not offer it. Groups that offer it: {{.Groups}}. Create a key of one of those groups on the API keys page of the console ({{.SiteURL}}/keys)"
+distributor.new_conversation_required: "This conversation cannot continue in this key's group {{.Group}}. Start a new conversation (run /clear in Claude Code) and try again. This happens after the key's group is changed or the conversation has been idle for a long time. If you just changed the group, changing it back may also let the conversation continue."
 quota.user_insufficient: "Insufficient quota: wallet {{.Remaining}}. Top up: {{.SiteURL}}/wallet"
 quota.user_insufficient_gloss: "Insufficient quota: wallet {{.Remaining}}"
 quota.pre_consume_insufficient: "Insufficient quota: this request needs {{.Required}} reserved; wallet {{.Remaining}}. Top up: {{.SiteURL}}/wallet"

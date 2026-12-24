@@ -1,6 +1,7 @@
 package service
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -141,6 +142,22 @@ func RecordRelayErrorLog(c *gin.Context, channelId int, err *types.NewAPIError, 
 // names. The check runs with or without the channel cache: the cache-free
 // path is one indexed count on the abilities table, which a refusal can afford.
 func RecordNoChannelErrorLog(c *gin.Context, modelName, group string, statusCode int) {
+	recordRefusalErrorLog(c, modelName, group, statusCode, model.ErrorNoChannel, model.NoChannelErrorContent(statusCode, group))
+}
+
+// RecordNewConversationErrorLog records a conversation refused before any
+// channel was tried because its history belongs to a channel the group has no
+// record of. It is not a no_channel log: the group serves the model, and
+// relay-watch pages a group outage on those.
+func RecordNewConversationErrorLog(c *gin.Context, modelName, group string, statusCode int) {
+	code := string(types.ErrorCodeNewConversationRequired)
+	recordRefusalErrorLog(c, modelName, group, statusCode, code,
+		fmt.Sprintf("status_code=%d, %s: signed history has no owning channel in group %s", statusCode, code, group))
+}
+
+// recordRefusalErrorLog writes the error log of a request refused before any
+// channel was tried, on channel 0.
+func recordRefusalErrorLog(c *gin.Context, modelName, group string, statusCode int, code, content string) {
 	if !constant.ErrorLogEnabled || !model.IsModelListed(modelName) {
 		return
 	}
@@ -149,8 +166,8 @@ func RecordNoChannelErrorLog(c *gin.Context, modelName, group string, statusCode
 		other.SetPublic("request_path", c.Request.URL.Path)
 	}
 	other.SetPublic("error_type", types.ErrorTypeNewAPIError)
-	other.SetPublic("error_code", model.ErrorNoChannel)
+	other.SetPublic("error_code", code)
 	other.SetPublic("status_code", statusCode)
-	model.RecordErrorLog(c, c.GetInt("id"), 0, modelName, c.GetString("token_name"), model.NoChannelErrorContent(statusCode, group),
+	model.RecordErrorLog(c, c.GetInt("id"), 0, modelName, c.GetString("token_name"), content,
 		c.GetInt("token_id"), 0, false, group, other, false)
 }

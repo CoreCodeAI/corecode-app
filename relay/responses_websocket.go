@@ -1101,6 +1101,9 @@ func selectResponsesWSChannel(c *gin.Context, modelName string, retryParam *serv
 		if selectErr.MessageID != "" {
 			message = i18n.T(c, selectErr.MessageID, selectErr.Params)
 		}
+		if selectErr.Code == types.ErrorCodeNewConversationRequired {
+			service.RecordNewConversationErrorLog(c, modelName, retryParam.TokenGroup, selectErr.StatusCode)
+		}
 		code := selectErr.Code
 		if code == "" {
 			code = types.ErrorCodeGetChannelFailed

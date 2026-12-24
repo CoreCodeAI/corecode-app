@@ -130,6 +130,9 @@ func Distribute() func(c *gin.Context) {
 				} else if selectErr.MessageID != "" {
 					message = i18n.T(c, selectErr.MessageID, selectErr.Params)
 				}
+				if selectErr.Code == types.ErrorCodeNewConversationRequired {
+					service.RecordNewConversationErrorLog(c, modelRequest.Model, usingGroup, selectErr.StatusCode)
+				}
 				abortWithOpenAiMessage(c, selectErr.StatusCode, message, selectErr.Code)
 				return
 			}
