@@ -35,8 +35,10 @@ import type { RoutingPolicyFormValues } from './routing-form'
 
 export function RetrySection({
   supportsAttemptLimit,
+  supportsFirstByteTimeout,
 }: {
   supportsAttemptLimit: boolean
+  supportsFirstByteTimeout: boolean
 }) {
   const { t } = useTranslation()
   const form = useFormContext<RoutingPolicyFormValues>()
@@ -92,6 +94,34 @@ export function RetrySection({
             )}
           />
         )}
+        {supportsFirstByteTimeout && (
+          <FormField
+            control={form.control}
+            name='RelayStreamFirstByteTimeoutSeconds'
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>
+                  {t('Streaming first byte timeout (seconds)')}
+                </FormLabel>
+                <FormControl>
+                  <Input
+                    type='number'
+                    min={0}
+                    max={1800}
+                    step={1}
+                    {...safeNumberFieldProps(field)}
+                  />
+                </FormControl>
+                <FormDescription>
+                  {t(
+                    'If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.'
+                  )}
+                </FormDescription>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        )}
         <FormField
           control={form.control}
           name='AutomaticRetryStatusCodes'
@@ -104,9 +134,7 @@ export function RetrySection({
                   placeholder={t('e.g. 401, 403, 429, 500-599')}
                 />
               </FormControl>
-              <FormDescription>
-                {t('2xx, 504 and 524 are always excluded.')}
-              </FormDescription>
+              <FormDescription>{t('2xx is always excluded.')}</FormDescription>
               <FormMessage />
             </FormItem>
           )}

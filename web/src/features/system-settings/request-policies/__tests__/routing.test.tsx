@@ -111,7 +111,7 @@ function show() {
     routeTree: createRootRoute(),
     history: createMemoryHistory({ initialEntries: ['/'] }),
   })
-  render(
+  return render(
     <QueryClientProvider client={client}>
       <RouterContextProvider router={router}>
         <Workspace />
@@ -211,6 +211,26 @@ it('saves and clears the request-wide limit independently of per-group retries',
       options: { RelayMaxAttempts: value },
     })
   }
+})
+it('saves the streaming first byte timeout only on a server that offers it', async () => {
+  const name = 'Streaming first byte timeout (seconds)'
+  const { unmount } = show()
+  await screen.findByRole('spinbutton', { name: 'Maximum retries' })
+  expect(screen.queryByRole('spinbutton', { name })).not.toBeInTheDocument()
+  unmount()
+
+  currentOptions.RelayStreamFirstByteTimeoutSeconds = '0'
+  show()
+  const limit = await screen.findByRole('spinbutton', { name })
+  expect(limit).toHaveValue(0)
+  fireEvent.change(limit, { target: { value: '60' } })
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() =>
+    expect(currentOptions.RelayStreamFirstByteTimeoutSeconds).toBe('60')
+  )
+  expect(vi.mocked(api.patch).mock.calls.at(-1)?.[1]).toEqual({
+    options: { RelayStreamFirstByteTimeoutSeconds: '60' },
+  })
 })
 it('editing a rule and retries saves one draft without dropping transforms or extension fields', async () => {
   show()

@@ -40,18 +40,21 @@ type PolicyEvent struct {
 // read the decision flow in the log details. Channel selection and the retry
 // decision stay in the relay flows; this state only records them.
 type RequestPolicyState struct {
-	FinalLogged       bool
-	StartedAt         time.Time
-	Attempts          int
-	RelayMaxAttempts  int
-	SelectedGroup     string
-	SessionMode       string
-	SessionModeSource string
-	RuleName          string
-	Successful        bool
-	OutcomeRecorded   bool
-	mu                sync.Mutex
-	events            []PolicyEvent
+	FinalLogged      bool
+	StartedAt        time.Time
+	Attempts         int
+	RelayMaxAttempts int
+	// StreamFirstByteTimeout is the policy's limit; StreamFirstByteTimeout
+	// (relay_error.go) decides whether an attempt gets it.
+	StreamFirstByteTimeout time.Duration
+	SelectedGroup          string
+	SessionMode            string
+	SessionModeSource      string
+	RuleName               string
+	Successful             bool
+	OutcomeRecorded        bool
+	mu                     sync.Mutex
+	events                 []PolicyEvent
 }
 
 func RequestPolicy(c *gin.Context) *RequestPolicyState {
@@ -60,9 +63,11 @@ func RequestPolicy(c *gin.Context) *RequestPolicyState {
 			return value.(*RequestPolicyState)
 		}
 	}
+	policy := model.CurrentRequestPolicy()
 	state := &RequestPolicyState{
-		StartedAt:        time.Now(),
-		RelayMaxAttempts: model.CurrentRequestPolicy().RelayMaxAttempts,
+		StartedAt:              time.Now(),
+		RelayMaxAttempts:       policy.RelayMaxAttempts,
+		StreamFirstByteTimeout: time.Duration(policy.StreamFirstByteTimeoutSeconds) * time.Second,
 	}
 	if c != nil {
 		c.Set(requestPolicyContextKey, state)

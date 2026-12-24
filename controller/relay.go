@@ -280,6 +280,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		}
 		c.Request.Body = io.NopCloser(bodyStorage)
 		service.BeginSessionCaptureAttempt(c, channel)
+		relayInfo.FirstByteTimeout = service.StreamFirstByteTimeout(c, relayInfo, retryParam, common.RetryTimes-retryParam.GetRetry())
 
 		// The request plugins' reply checks read the answer this attempt
 		// writes; without a reply instance nothing changes.

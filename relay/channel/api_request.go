@@ -1,6 +1,7 @@
 package channel
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -559,6 +560,25 @@ func keepUpstreamRedirectResponse(_ *http.Request, _ []*http.Request) error {
 	return http.ErrUseLastResponse
 }
 
+var errFirstByteTimeout = errors.New("no response headers within the first byte timeout")
+
+// limitFirstByte cancels the request when no response headers arrive within
+// limit; 0 leaves it unlimited. The returned function ends the wait and
+// reports whether the limit passed, after which a response that did arrive is
+// unusable because its body is canceled too. The body of a response in time is
+// not limited.
+func limitFirstByte(req *http.Request, limit time.Duration) (*http.Request, func() bool) {
+	if limit <= 0 {
+		return req, func() bool { return false }
+	}
+	ctx, cancel := context.WithCancelCause(req.Context())
+	timer := time.AfterFunc(limit, func() { cancel(errFirstByteTimeout) })
+	return req.WithContext(ctx), func() bool {
+		// A timer that can no longer be stopped may still be about to cancel.
+		return !timer.Stop() && req.Context().Err() == nil
+	}
+}
+
 func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http.Response, error) {
 	client, err := service.GetHttpClientWithProxySettings(info.ChannelSetting.Proxy, info.ChannelSetting)
 	if err != nil {
@@ -591,7 +611,16 @@ func doRequest(c *gin.Context, req *http.Request, info *common.RelayInfo) (*http
 	}
 
 	common2.SetContextKey(c, appconstant.ContextKeyUpstreamRequestOrigin, req.URL.Scheme+"://"+req.URL.Host)
+	req, timedOut := limitFirstByte(req, info.FirstByteTimeout)
 	resp, err := service.DoUpstreamHTTP(c, &relayClient, req)
+	if timedOut() {
+		if resp != nil {
+			_ = resp.Body.Close()
+		}
+		logger.LogError(c, common2.LogText("upstream %s sent no response within %s", req.URL.Host, info.FirstByteTimeout))
+		return nil, types.NewErrorWithStatusCode(fmt.Errorf("upstream sent no response within %s", info.FirstByteTimeout),
+			types.ErrorCodeDoRequestFailed, http.StatusGatewayTimeout)
+	}
 	if err == nil && resp != nil {
 		service.RecordUpstreamSticky(c, resp.Header.Get("X-Sticky-Status"), resp.Header.Get("X-Sticky-Account"))
 	}

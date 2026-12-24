@@ -50,9 +50,10 @@ type refusalRelay struct {
 	refuse   map[string]string        // model -> refusal category
 	fail     map[string]int           // "channel:model" -> status
 	failBody map[string]string        // "channel:model" -> error message, "slow down" by default
-	delay    map[string]time.Duration // model -> wait before the first byte
+	delay    map[string]time.Duration // model or "channel:model" -> wait before the first byte
 	channels map[string]*model.Channel
 	prepare  func(c *gin.Context)
+	stream   bool  // whether turn asks for a stream; send takes it as an argument
 	held     []int // quota taken from the user when each upstream call arrives
 }
 
@@ -132,7 +133,7 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 	r.calls = append(r.calls, call)
 	r.held = append(r.held, held)
 	category, refused := r.refuse[body.Model]
-	status, message, delay := r.fail[call], r.failBody[call], r.delay[body.Model]
+	status, message, delay := r.fail[call], r.failBody[call], r.delay[body.Model]+r.delay[call]
 	r.mu.Unlock()
 	time.Sleep(delay)
 	if status != 0 {

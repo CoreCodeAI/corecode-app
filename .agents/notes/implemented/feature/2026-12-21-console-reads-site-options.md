@@ -65,8 +65,10 @@ whatever the site.
 - The Magpie import still uses the id `corecode` and `/brand/logo.svg`, and
   the CC Switch balance script names the CoreCode console in Chinese. On Iskra
   both need a per-site value before those setup paths are offered there.
-- Iskra's sixteen Russian group descriptions have no locale entries here, so
-  readers in other languages see the Russian text until they are added.
+- The Russian text of an Iskra group description is its locale key. All eight
+  locale files carry the fifteen on sale (2026-12-24). A description changed in
+  `CoreCodeAI/iskra`'s `deploy/new-api/options.json` needs its new text here
+  too, or readers in other languages see it in Russian.
 - Nothing in the console edits the site options yet; an operator sets them
   through the options API.
 

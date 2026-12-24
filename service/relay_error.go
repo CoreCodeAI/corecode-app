@@ -25,6 +25,21 @@ func RelayAttemptsExhausted(c *gin.Context) bool {
 	return limit > 0 && len(c.GetStringSlice("use_channel")) >= limit
 }
 
+// StreamFirstByteTimeout returns how long the current streaming attempt may wait
+// for the upstream's response headers before the request moves to another
+// channel. It is 0, no limit, when nothing could take over: the attempt is the
+// last one, the request is held to its channel, or every channel was tried. The
+// channel being attempted must already be on the request's channel trail.
+func StreamFirstByteTimeout(c *gin.Context, info *relaycommon.RelayInfo, param *RetryParam, retryTimes int) time.Duration {
+	limit := RequestPolicy(c).StreamFirstByteTimeout
+	if limit <= 0 || !info.IsStream || !operation_setting.ShouldRetryByStatusCode(http.StatusGatewayTimeout) ||
+		retryTimes <= 0 || RelayAttemptsExhausted(c) || ShouldSkipRetryAfterChannelAffinityFailure(c) ||
+		GetChannelConstraints(c).SuppressesRetry() || !hasUntriedChannel(param) {
+		return 0
+	}
+	return limit
+}
+
 // DecideRelayRetry is the single retry decision for relay attempts. The reason
 // is recorded in the request policy decision events of the log details.
 func DecideRelayRetry(c *gin.Context, err *types.NewAPIError, retryTimes int) PolicyDecision {
