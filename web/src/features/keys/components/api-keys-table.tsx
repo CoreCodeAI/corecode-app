@@ -35,6 +35,7 @@ import { StatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
+import { displayKeyName } from '@/features/canvas-studio/lib/canvas-link'
 import { useTableUrlState } from '@/hooks/use-table-url-state'
 import { cn } from '@/lib/utils'
 
@@ -152,7 +153,7 @@ function ApiKeysMobileList({
             <div className='flex items-start justify-between gap-3'>
               <div className='min-w-0'>
                 <div className='text-sm leading-5 font-semibold break-words'>
-                  {apiKey.name}
+                  {displayKeyName(apiKey.name, t)}
                 </div>
               </div>
               {statusConfig && (

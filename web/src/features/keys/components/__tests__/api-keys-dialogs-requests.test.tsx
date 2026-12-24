@@ -20,6 +20,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
 
+import { CANVAS_KEY_NAME } from '@/features/canvas-studio/lib/canvas-link'
 import { api } from '@/lib/api'
 
 import { apiKeySchema } from '../../types'
@@ -42,12 +43,17 @@ const key = apiKeySchema.parse({
 })
 
 let openSetup: () => void = () => {}
+let openDeleteCanvasKey: () => void = () => {}
 
 function SetupOpener() {
   const { setCurrentRow, setOpen } = useApiKeys()
   openSetup = () => {
     setCurrentRow(key)
     setOpen('setup')
+  }
+  openDeleteCanvasKey = () => {
+    setCurrentRow({ ...key, name: CANVAS_KEY_NAME })
+    setOpen('delete')
   }
   return null
 }
@@ -104,4 +110,13 @@ it('opening the setup dialog loads the models of the key group', async () => {
       { params: { group: 'gpt' } },
     ])
   )
+})
+
+it('the delete dialog names the canvas key in the reader language', async () => {
+  renderDialogs()
+  act(() => openDeleteCanvasKey())
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent(
+    'Creation Studio'
+  )
+  expect(screen.queryByText(CANVAS_KEY_NAME)).not.toBeInTheDocument()
 })

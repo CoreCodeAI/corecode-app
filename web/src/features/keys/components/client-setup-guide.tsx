@@ -51,6 +51,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { displayKeyName } from '@/features/canvas-studio/lib/canvas-link'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useStatus } from '@/hooks/use-status'
 import { handleServerError } from '@/lib/handle-server-error'
@@ -311,7 +312,7 @@ export function ClientSetupGuide(props: ClientSetupGuideProps) {
                 >
                   <SelectValue>
                     <span className='truncate font-medium'>
-                      {selectedKey.name}
+                      {displayKeyName(selectedKey.name, t)}
                     </span>
                   </SelectValue>
                 </SelectTrigger>
@@ -319,7 +320,7 @@ export function ClientSetupGuide(props: ClientSetupGuideProps) {
                   <SelectGroup>
                     {usableKeys.map((key) => (
                       <SelectItem key={key.id} value={String(key.id)}>
-                        {key.name}
+                        {displayKeyName(key.name, t)}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -327,7 +328,7 @@ export function ClientSetupGuide(props: ClientSetupGuideProps) {
               </Select>
             ) : (
               <span className='max-w-full truncate text-sm font-medium'>
-                {selectedKey.name}
+                {displayKeyName(selectedKey.name, t)}
               </span>
             )}
             <span className='text-muted-foreground max-w-full truncate text-xs'>

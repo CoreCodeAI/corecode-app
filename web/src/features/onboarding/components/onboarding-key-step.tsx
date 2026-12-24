@@ -50,6 +50,7 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { displayKeyName } from '@/features/canvas-studio/lib/canvas-link'
 import { overviewKeysQueryOptions } from '@/features/dashboard/hooks/use-customer-overview'
 import { createApiKey, fetchTokenKey, getApiKey } from '@/features/keys/api'
 import {
@@ -358,21 +359,25 @@ export function OnboardingKeyStep(props: {
           >
             <SelectTrigger size='sm' aria-label={t('API key')} className='w-44'>
               <SelectValue>
-                <span className='truncate'>{selectedKey.name}</span>
+                <span className='truncate'>
+                  {displayKeyName(selectedKey.name, t)}
+                </span>
               </SelectValue>
             </SelectTrigger>
             <SelectContent alignItemWithTrigger={false}>
               <SelectGroup>
                 {reusable.map((key) => (
                   <SelectItem key={key.id} value={String(key.id)}>
-                    {key.name}
+                    {displayKeyName(key.name, t)}
                   </SelectItem>
                 ))}
               </SelectGroup>
             </SelectContent>
           </Select>
         ) : (
-          <span className='text-sm font-medium'>{selectedKey.name}</span>
+          <span className='text-sm font-medium'>
+            {displayKeyName(selectedKey.name, t)}
+          </span>
         )}
         <code className='bg-muted rounded-md px-2 py-0.5 font-mono text-xs break-all'>
           {shownKey}
