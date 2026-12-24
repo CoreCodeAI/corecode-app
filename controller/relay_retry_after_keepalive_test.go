@@ -50,5 +50,6 @@ func TestRelayReportsOneErrorWhenEveryChannelFailsAfterPings(t *testing.T) {
 	assert.Equal(t, []string{"pool:" + opus55, "backup:" + opus55}, calls)
 	require.Contains(t, body, ": PING")
 	assert.Equal(t, 1, strings.Count(body, "event: error"))
-	assert.Zero(t, r.spent())
+	// The refund runs in the background after the answer.
+	assert.Eventually(t, func() bool { return r.spent() == 0 }, 5*time.Second, 5*time.Millisecond, "the reserved quota is returned")
 }
