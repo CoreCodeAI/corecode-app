@@ -14,8 +14,10 @@ import (
 	"github.com/QuantumNous/new-api/common"
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
+	"github.com/QuantumNous/new-api/i18n"
 	"github.com/QuantumNous/new-api/logger"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/go-redis/redis/v8"
@@ -204,8 +206,13 @@ func finalizeSessionExclusiveSelection(
 	}
 
 	if state.Thinking {
+		// The binding is scoped to the group and expires, so no retry finds
+		// one: a 4xx, because clients resend a 409 or a 5xx on their own.
 		state.FailClosed = true
-		return sessionExclusiveBindingUnavailable()
+		return &ChannelSelectError{
+			StatusCode: http.StatusBadRequest, Code: types.ErrorCodeNewConversationRequired,
+			MessageID: i18n.MsgDistributorNewConversation, Params: map[string]any{"Group": usingGroup},
+		}
 	}
 	return nil
 }

@@ -127,6 +127,10 @@ const (
 	ErrorCodeModelNotInGroup ErrorCode = "model_not_in_group"
 	// ErrorCodeModelWrongEndpoint: the model is served, but not on this path.
 	ErrorCodeModelWrongEndpoint ErrorCode = "model_wrong_endpoint"
+	// ErrorCodeNewConversationRequired: the conversation carries signed
+	// history that no channel of the key's group is known to own, so only a
+	// new conversation can go on.
+	ErrorCodeNewConversationRequired ErrorCode = "new_conversation_required"
 
 	// sql error
 	ErrorCodeQueryDataError  ErrorCode = "query_data_error"

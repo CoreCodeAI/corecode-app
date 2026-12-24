@@ -13,6 +13,7 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/dto"
 	"github.com/QuantumNous/new-api/model"
+	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -129,8 +130,8 @@ func TestSessionExclusiveFinalizeFailsClosedAndFiltersOrdinarySessions(t *testin
 	constraints := &dto.ChannelConstraints{}
 	selectErr := finalizeSessionExclusiveSelection(ctx, state, "claude-test", "default", 0, false, constraints)
 	require.NotNil(t, selectErr)
-	assert.Equal(t, http.StatusServiceUnavailable, selectErr.StatusCode)
-	assert.Equal(t, "session_binding_unavailable", selectErr.Message)
+	assert.Equal(t, http.StatusBadRequest, selectErr.StatusCode)
+	assert.Equal(t, types.ErrorCodeNewConversationRequired, selectErr.Code)
 	assert.True(t, state.FailClosed)
 	state.finishReservation(nil)
 
@@ -320,6 +321,6 @@ func TestSessionExclusiveOrdinarySessionRetriesOrdinaryOnlyAndMissingHistoryFail
 	_, missingChannel, missingErr := selectForSessionKey(t, "unknown-session", signedBody)
 	assert.Nil(t, missingChannel)
 	require.NotNil(t, missingErr)
-	assert.Equal(t, http.StatusServiceUnavailable, missingErr.StatusCode)
-	assert.Equal(t, "session_binding_unavailable", missingErr.Message)
+	assert.Equal(t, http.StatusBadRequest, missingErr.StatusCode)
+	assert.Equal(t, types.ErrorCodeNewConversationRequired, missingErr.Code)
 }

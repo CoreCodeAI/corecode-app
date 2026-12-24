@@ -50,6 +50,7 @@ distributor.model_in_other_groups: "В группе этого ключа ({{.Gr
 distributor.model_wrong_endpoint: "Модель {{.Model}} не обслуживается по адресу {{.Path}}. Отправьте запрос на эндпоинт, указанный в документации: {{.SiteURL}}/docs/api/"
 distributor.task_model_wrong_endpoint: "Модель {{.Model}} работает асинхронно и не обслуживается по адресу {{.Path}}. Отправьте запрос как задачу; для видеомоделей это POST /v1/videos: {{.SiteURL}}/docs/api/videos/"
 distributor.task_model_in_other_groups: "Модель {{.Model}} — видеомодель (асинхронная): отправляйте запрос как задачу через POST /v1/videos, а не {{.Path}} ({{.SiteURL}}/docs/api/videos/). В группе этого ключа ({{.Group}}) её нет. Она есть в группах: {{.Groups}}. Создайте ключ одной из этих групп на странице API-ключей в консоли ({{.SiteURL}}/keys)"
+distributor.new_conversation_required: "Этот диалог нельзя продолжить в текущей группе ключа ({{.Group}}). Начните новый диалог (команда /clear в Claude Code) и повторите запрос. Так бывает после смены группы ключа или долгого простоя диалога. Если вы только что сменили группу, возврат к прежней тоже может помочь."
 quota.user_insufficient: "Недостаточно средств: на балансе {{.Remaining}}. Пополнить: {{.SiteURL}}/wallet"
 quota.user_insufficient_gloss: "Недостаточно средств: на балансе {{.Remaining}}"
 quota.pre_consume_insufficient: "Недостаточно средств: для запроса нужно зарезервировать {{.Required}}, на балансе {{.Remaining}}. Пополнить: {{.SiteURL}}/wallet"

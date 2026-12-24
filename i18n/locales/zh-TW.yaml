@@ -51,6 +51,7 @@ distributor.model_in_other_groups: "這個金鑰的分組 {{.Group}} 不提供�
 distributor.model_wrong_endpoint: "模型 {{.Model}} 不支援介面 {{.Path}}，請按文件使用它的介面：{{.SiteURL}}/docs/api/"
 distributor.task_model_wrong_endpoint: "模型 {{.Model}} 是非同步生成模型，不支援介面 {{.Path}}。請按任務提交，影片模型用 POST /v1/videos：{{.SiteURL}}/docs/api/videos/"
 distributor.task_model_in_other_groups: "模型 {{.Model}} 是影片（非同步生成）模型，要用 POST /v1/videos 提交任務，不能走 {{.Path}}（文件：{{.SiteURL}}/docs/api/videos/）。這個金鑰的分組 {{.Group}} 也不提供它，提供它的分組：{{.Groups}}。請到控制台金鑰頁（{{.SiteURL}}/keys）建立其中一個分組的金鑰"
+distributor.new_conversation_required: "這個會話無法在金鑰目前的分組 {{.Group}} 裡繼續，請新建會話（Claude Code 中輸入 /clear）後重試。通常是因為金鑰換了分組，或會話閒置太久。如果剛換過分組，換回原來的分組也可能可以繼續。"
 quota.user_insufficient: "額度不足：錢包 {{.Remaining}}。請儲值：{{.SiteURL}}/wallet"
 quota.user_insufficient_gloss: "Insufficient quota: wallet {{.Remaining}}"
 quota.pre_consume_insufficient: "額度不足：本次需預扣 {{.Required}}，錢包 {{.Remaining}}。請儲值：{{.SiteURL}}/wallet"

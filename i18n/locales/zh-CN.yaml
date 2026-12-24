@@ -51,6 +51,7 @@ distributor.model_in_other_groups: "这个密钥的分组 {{.Group}} 不提供�
 distributor.model_wrong_endpoint: "模型 {{.Model}} 不支持接口 {{.Path}}，请按文档使用它的接口：{{.SiteURL}}/docs/api/"
 distributor.task_model_wrong_endpoint: "模型 {{.Model}} 是异步生成模型，不支持接口 {{.Path}}。请按任务提交，视频模型用 POST /v1/videos：{{.SiteURL}}/docs/api/videos/"
 distributor.task_model_in_other_groups: "模型 {{.Model}} 是视频（异步生成）模型，要用 POST /v1/videos 提交任务，不能走 {{.Path}}（文档：{{.SiteURL}}/docs/api/videos/）。这个密钥的分组 {{.Group}} 也不提供它，提供它的分组：{{.Groups}}。请到控制台密钥页（{{.SiteURL}}/keys）创建其中一个分组的密钥"
+distributor.new_conversation_required: "这个会话无法在密钥当前的分组 {{.Group}} 里继续，请新建会话（Claude Code 中输入 /clear）后重试。通常是因为密钥换了分组，或会话闲置太久。如果刚换过分组，换回原来的分组也可能可以继续。"
 quota.user_insufficient: "额度不足：钱包 {{.Remaining}}。请充值：{{.SiteURL}}/wallet"
 quota.user_insufficient_gloss: "Insufficient quota: wallet {{.Remaining}}"
 quota.pre_consume_insufficient: "额度不足：本次需预扣 {{.Required}}，钱包 {{.Remaining}}。请充值：{{.SiteURL}}/wallet"

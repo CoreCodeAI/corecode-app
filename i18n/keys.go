@@ -61,6 +61,7 @@ const (
 	MsgDistributorModelWrongEndpoint     = "distributor.model_wrong_endpoint"
 	MsgDistributorTaskModelInOtherGroups = "distributor.task_model_in_other_groups"
 	MsgDistributorTaskModelWrongEndpoint = "distributor.task_model_wrong_endpoint"
+	MsgDistributorNewConversation        = "distributor.new_conversation_required"
 
 	MsgQuotaUserInsufficient                  = "quota.user_insufficient"
 	MsgQuotaPreConsumeInsufficient            = "quota.pre_consume_insufficient"
