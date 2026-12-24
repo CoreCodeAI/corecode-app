@@ -681,7 +681,7 @@ func TestSplitTokenKeyKeepsStoredKeysWithHyphens(t *testing.T) {
 	assert.Equal(t, []string{"unknown", "key"}, splitTokenKey("unknown-key"))
 }
 
-// A console browser's Accept-Language is remembered as the language hint of a
+// The language a console request states is remembered as the language hint of a
 // user who saved none, written only when it changes and never over a saved
 // language; an API key request or a personal access token records nothing.
 func TestRememberLanguageHint(t *testing.T) {
@@ -691,11 +691,14 @@ func TestRememberLanguageHint(t *testing.T) {
 	var writes int
 	require.NoError(t, model.DB.Callback().Update().Before("gorm:update").Register("test:count_hint_writes", func(*gorm.DB) { writes++ }))
 	t.Cleanup(func() { model.DB.Callback().Update().Remove("test:count_hint_writes") })
-	remember := func(acceptLanguage string) dto.UserSetting {
+	remember := func(acceptLanguage string, consoleLanguage ...string) dto.UserSetting {
 		c, _ := gin.CreateTestContext(httptest.NewRecorder())
 		c.Request = httptest.NewRequest(http.MethodGet, "/api/user/self", nil)
 		if acceptLanguage != "" {
 			c.Request.Header.Set("Accept-Language", acceptLanguage)
+		}
+		for _, lang := range consoleLanguage {
+			c.Request.AddCookie(&http.Cookie{Name: "i18next", Value: lang})
 		}
 		base, err := model.GetUserCache(user.Id)
 		require.NoError(t, err)
@@ -715,6 +718,7 @@ func TestRememberLanguageHint(t *testing.T) {
 	assert.Equal(t, i18n.LangEn, remember("en-US").LanguageHint)
 	assert.Equal(t, i18n.LangEn, remember("en-GB").LanguageHint)
 	assert.Equal(t, 3, writes, "the same language is not written again")
+	assert.Equal(t, i18n.LangRu, remember("zh-CN", "ru").LanguageHint, "the console's language wins over the browser's")
 
 	saved := user.GetSetting()
 	saved.Language = "zhTW"

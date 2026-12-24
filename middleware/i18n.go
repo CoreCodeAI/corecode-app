@@ -19,7 +19,8 @@ func I18n() gin.HandlerFunc {
 }
 
 // detectLanguage returns the language the request states, or "" when it states
-// none. Priority: 1. User setting (if logged in) -> 2. Accept-Language header
+// none. Priority: 1. User setting (if logged in) -> 2. The console's
+// language cookie -> 3. Accept-Language header
 func detectLanguage(c *gin.Context) string {
 	// 1. Try to get language from user setting (set by auth middleware)
 	if userSetting, ok := common.GetContextKeyType[dto.UserSetting](c, constant.ContextKeyUserSetting); ok {
@@ -28,6 +29,6 @@ func detectLanguage(c *gin.Context) string {
 		}
 	}
 
-	// 2. Parse Accept-Language header
-	return i18n.ParseAcceptLanguage(c.GetHeader("Accept-Language"))
+	// 2. The language the request itself states
+	return i18n.RequestLang(c)
 }

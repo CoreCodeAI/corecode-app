@@ -161,8 +161,8 @@ func SetUserLangLoader(loader func(userId int) string) {
 // 1. User settings (ContextKeyUserSetting) - if already loaded (e.g., by TokenAuth):
 // the saved language, then the language guessed from the console browser
 // 2. Lazy load user language from cache/DB using user ID, when step 1 found no settings
-// 3. Language set by middleware (ContextKeyLanguage) - from Accept-Language header
-// 4. The Accept-Language header
+// 3. Language set by middleware (ContextKeyLanguage) - from RequestLang
+// 4. RequestLang (the console's language cookie, then the Accept-Language header)
 func StatedLang(c *gin.Context) string {
 	if c == nil {
 		return ""
@@ -202,7 +202,7 @@ func StatedLang(c *gin.Context) string {
 		}
 	}
 
-	// 3. Try to get language from context (set by I18n middleware from Accept-Language)
+	// 3. Try to get language from context (set by I18n middleware from RequestLang)
 	if lang := c.GetString(string(constant.ContextKeyLanguage)); lang != "" {
 		normalized := normalizeLang(lang)
 		if IsSupported(normalized) {
@@ -210,7 +210,22 @@ func StatedLang(c *gin.Context) string {
 		}
 	}
 
-	// 4. Try Accept-Language header directly (fallback if middleware didn't run)
+	// 4. Read the request directly (fallback if middleware didn't run)
+	return RequestLang(c)
+}
+
+// consoleLangCookie is where the web console keeps its interface language
+// (i18next-browser-languagedetector's default name; web/src/i18n/config.ts).
+const consoleLangCookie = "i18next"
+
+// RequestLang returns the language a request itself states, or "" when it
+// states none. The language the console is shown in wins over the browser's
+// Accept-Language, which the reader may never have chosen. API clients send no
+// cookie, so only the header speaks for them.
+func RequestLang(c *gin.Context) string {
+	if lang, err := c.Cookie(consoleLangCookie); err == nil && strings.TrimSpace(lang) != "" {
+		return normalizeLang(lang)
+	}
 	return ParseAcceptLanguage(c.GetHeader("Accept-Language"))
 }
 
