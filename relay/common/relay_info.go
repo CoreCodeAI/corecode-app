@@ -80,6 +80,9 @@ type ChannelMeta struct {
 type TokenCountMeta struct {
 	//promptTokens int
 	estimatePromptTokens int
+	// promptTokenCorrection waits for a count still running in the background
+	// and returns what it adds to estimatePromptTokens; nil when none runs.
+	promptTokenCorrection func() int
 }
 
 type RelayInfo struct {
@@ -858,9 +861,25 @@ func (info *RelayInfo) SetEstimatePromptTokens(promptTokens int) {
 	info.estimatePromptTokens = promptTokens
 }
 
+// SetPromptTokenCorrection registers the exact count that replaces a quick
+// estimate. correction may block until the count is done, and must be safe to
+// call more than once and from several goroutines.
+func (info *RelayInfo) SetPromptTokenCorrection(correction func() int) {
+	if info == nil {
+		return
+	}
+	info.promptTokenCorrection = correction
+}
+
+// GetEstimatePromptTokens returns the prompt tokens counted locally. It waits
+// for a count still running in the background, so a charge or a usage report
+// never uses the quick estimate the quota reservation was made with.
 func (info *RelayInfo) GetEstimatePromptTokens() int {
 	if info == nil {
 		return 0
+	}
+	if info.promptTokenCorrection != nil {
+		return info.estimatePromptTokens + info.promptTokenCorrection()
 	}
 	return info.estimatePromptTokens
 }
