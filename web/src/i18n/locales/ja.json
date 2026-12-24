@@ -5490,6 +5490,8 @@
     "Session behavior": "セッション維持",
     "Session behavior prevents switching channels": "セッション設定によりチャネルの切り替えが禁止されています",
     "Session defaults": "セッションのデフォルト",
+    "Session Exclusivity": "セッション独占",
+    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "新しいセッションを、サービスを提供したチャネルに固定し、優先度の高いチャネルが復旧しても切り替えません",
     "Session expired!": "セッションが期限切れです！",
     "Session expired?": "セッションが期限切れになりましたか？",
     "Your session expired. Please sign in again.": "セッションの有効期限が切れました。もう一度サインインしてください。",

@@ -5490,6 +5490,8 @@
     "Session behavior": "工作階段保持",
     "Session behavior prevents switching channels": "工作階段保持設定禁止切換渠道",
     "Session defaults": "工作階段預設",
+    "Session Exclusivity": "工作階段獨占",
+    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "將工作階段鎖定到首個為它服務的渠道，即使更高優先級的渠道恢復也不切換",
     "Session expired!": "對話已過期！",
     "Session expired?": "對話已過期？",
     "Your session expired. Please sign in again.": "登入已過期，請重新登入。",

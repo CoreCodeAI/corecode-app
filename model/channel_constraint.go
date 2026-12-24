@@ -14,6 +14,7 @@ var filterEvalOrder = []dto.ChannelFilterKind{
 	dto.FilterTaskPluginIdentity,
 	dto.FilterResponsesWebSocket,
 	dto.FilterExcludedChannel,
+	dto.FilterExcludeSessionExclusive,
 	dto.FilterModelRewrite,
 }
 
@@ -145,6 +146,8 @@ func channelMatchesFilter(ch *Channel, modelName string, filter dto.ChannelFilte
 		default:
 			return false
 		}
+	case dto.FilterExcludeSessionExclusive:
+		return !ch.SessionExclusive()
 	case dto.FilterExcludedChannel:
 		return ch.Id != filter.ExcludedChannelID
 	case dto.FilterModelRewrite:

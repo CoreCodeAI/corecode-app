@@ -125,6 +125,17 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 	filters := GetChannelConstraints(param.Ctx).Filters
 	untried := untriedChannelFilters(param.Ctx, filters)
 	affinityRetryOffset := param.Ctx.GetInt(ginKeyChannelAffinityRetryOffset)
+	if state := getSessionExclusiveState(param.Ctx); state != nil && state.Affected && state.Bound && state.ExclusiveBound {
+		channel, group, selectErr := selectBoundSessionExclusiveChannel(param.Ctx, state, param.ModelName, param.TokenGroup, filters)
+		if selectErr != nil {
+			return nil, param.TokenGroup, errors.New(selectErr.Message)
+		}
+		if channel == nil {
+			return nil, param.TokenGroup, errors.New("session_binding_unavailable")
+		}
+		noteSessionExclusiveSelected(param.Ctx, channel, group)
+		return channel, group, nil
+	}
 
 	if param.TokenGroup == "auto" {
 		userGroup := common.GetContextKeyString(param.Ctx, constant.ContextKeyUserGroup)
@@ -178,6 +189,7 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			}
 			common.SetContextKey(param.Ctx, constant.ContextKeyAutoGroup, autoGroup)
 			logger.LogDebug(param.Ctx, "Auto selected group: %s", autoGroup)
+			noteSessionExclusiveSelected(param.Ctx, candidate, autoGroup)
 
 			// Prepare state for next retry
 			// 为下一次重试准备状态
@@ -206,6 +218,9 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 	channel, err := pickChannel(param.TokenGroup, param.ModelName, max(param.GetRetry()-affinityRetryOffset, 0), filters, untried)
 	if err != nil {
 		return nil, param.TokenGroup, err
+	}
+	if channel != nil {
+		noteSessionExclusiveSelected(param.Ctx, channel, param.TokenGroup)
 	}
 	return channel, param.TokenGroup, nil
 }
@@ -373,8 +388,26 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 	usingGroup := retry.TokenGroup
 	var channel *model.Channel
 	var selectGroup string
+	var exclusiveState *sessionExclusiveState
 	if retry.GetRetry() == 0 {
-		if preferredChannelID, found := GetPreferredChannelByAffinity(c, modelName, usingGroup); found {
+		exclusiveState = prepareSessionExclusiveState(c, usingGroup)
+		preferredChannelID, preferredFound := GetPreferredChannelByAffinity(c, modelName, usingGroup)
+		if selectErr := finalizeSessionExclusiveSelection(c, exclusiveState, modelName, usingGroup, preferredChannelID, preferredFound, constraints); selectErr != nil {
+			return nil, "", selectErr
+		}
+		if exclusiveState != nil && exclusiveState.Affected && exclusiveState.Bound && exclusiveState.ExclusiveBound {
+			boundChannel, boundGroup, boundErr := selectBoundSessionExclusiveChannel(c, exclusiveState, modelName, usingGroup, constraints.Filters)
+			if boundErr != nil {
+				return nil, "", boundErr
+			}
+			if boundChannel == nil {
+				return nil, "", sessionExclusiveBindingUnavailable()
+			}
+			MarkChannelAffinityUsed(c, boundGroup, boundChannel.Id)
+			noteSessionExclusiveSelected(c, boundChannel, boundGroup)
+			return boundChannel, boundGroup, nil
+		}
+		if preferredChannelID != 0 || preferredFound {
 			affinityUsable := false
 			preferred, err := model.CacheGetChannel(preferredChannelID)
 			affinitySatisfied := false
@@ -409,7 +442,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 				ClearCurrentChannelAffinityCache(c)
 				ClearLastChannel(c, modelName)
 			}
-			if !affinityUsable && RequestPolicy(c).SessionMode == "strict" {
+			if !affinityUsable && RequestPolicy(c).SessionMode == "strict" && (exclusiveState == nil || !exclusiveState.Affected) {
 				return nil, "", &ChannelSelectError{StatusCode: http.StatusServiceUnavailable, Message: "strict_session_binding_unavailable"}
 			}
 		}
@@ -454,7 +487,20 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 			FilterKind: kind, Channel: channel, NoAvailableChannel: true,
 		}
 	}
+	noteSessionExclusiveSelected(c, channel, selectGroup)
 	return channel, selectGroup, nil
+}
+
+func noteSessionExclusiveSelected(c *gin.Context, channel *model.Channel, group string) {
+	if channel == nil {
+		return
+	}
+	state := getSessionExclusiveState(c)
+	if state == nil || !state.Affected {
+		return
+	}
+	state.SelectedChannelID = channel.Id
+	state.SelectedGroup = group
 }
 
 // Origin-task pins report a fixed code so task polling can tell a retired

@@ -238,6 +238,7 @@ import {
 } from '../model-mapping-editor'
 import { ModelRedirectPanel } from '../model-redirect-panel'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
+import { SessionExclusivitySetting } from '../session-exclusivity-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 import {
   ChannelConfiguration,
@@ -342,6 +343,7 @@ const SENSITIVE_FORM_FIELDS = [
   'tls_insecure_skip_verify',
   'pass_through_body_enabled',
   'responses_websocket_enabled',
+  'session_exclusive',
   'system_prompt',
   'system_prompt_override',
   'allow_service_tier',
@@ -5068,6 +5070,9 @@ export function ChannelMutateDrawer({
                 {ollamaOpenAIChatFields}
                 {thinkingFields}
                 {passthroughFields}
+                <SessionExclusivitySetting
+                  disabled={sensitiveLocked || isSubmitting}
+                />
                 {systemPromptFields}
                 {systemPromptOverrideFields}
               </fieldset>

@@ -5490,6 +5490,8 @@
     "Session behavior": "Session behavior",
     "Session behavior prevents switching channels": "Session behavior prevents switching channels",
     "Session defaults": "Session defaults",
+    "Session Exclusivity": "Session Exclusivity",
+    "Lock each new session to the channel that serves it, even when higher-priority channels recover": "Lock each new session to the channel that serves it, even when higher-priority channels recover",
     "Session expired!": "Session expired!",
     "Session expired?": "Session expired?",
     "Your session expired. Please sign in again.": "Your session expired. Please sign in again.",

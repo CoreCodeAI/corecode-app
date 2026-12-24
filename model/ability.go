@@ -206,8 +206,8 @@ func preferUnusedAbilities(abilities []Ability, used map[int]struct{}) []Ability
 }
 
 // filterAbilitiesByConstraints applies the same ChannelSatisfiesFilters
-// predicate used by the memory-cache path. A failed channel lookup fails
-// closed when a task-plugin identity is required and fails open otherwise.
+// predicate used by the memory-cache path. Identity and session isolation
+// both require a known channel.
 func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters []dto.ChannelFilter) []Ability {
 	if len(abilities) == 0 {
 		return nil
@@ -225,7 +225,9 @@ func filterAbilitiesByConstraints(abilities []Ability, modelName string, filters
 
 	var channels []*Channel
 	if err := DB.Where("id IN ?", channelIds).Find(&channels).Error; err != nil {
-		if identityFilterRequiresKey(filters) {
+		if identityFilterRequiresKey(filters) || lo.ContainsBy(filters, func(f dto.ChannelFilter) bool {
+			return f.Kind == dto.FilterExcludeSessionExclusive
+		}) {
 			return nil
 		}
 		return abilities
