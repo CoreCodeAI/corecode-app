@@ -326,9 +326,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		relayInfo.LastError = newAPIError
 
 		decision := service.DecideRelayRetry(c, newAPIError, common.RetryTimes-retryParam.GetRetry())
-		// A response that has already started streaming cannot be replaced;
-		// a second attempt would append a second answer to it.
-		if decision.Action == "retry" && relayFormat != types.RelayFormatOpenAIRealtime && c.Writer.Written() {
+		// A response that already carries output cannot be replaced; a second
+		// attempt would append a second answer to it. Keepalive pings are not
+		// output, so a slow failure still moves to another channel.
+		if decision.Action == "retry" && relayFormat != types.RelayFormatOpenAIRealtime && helper.ResponseHasOutput(c) {
 			decision = service.PolicyDecision{Action: "stop", Reason: "response_already_started", Source: "system"}
 		}
 		service.RecordPolicyFailure(c, channel.Id, newAPIError, decision)

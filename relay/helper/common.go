@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/QuantumNous/new-api/common"
@@ -106,6 +107,8 @@ func StartStreamKeepAlive(c *gin.Context, interval time.Duration) func() {
 	}
 	SetEventStreamHeaders(c)
 	ctx, cancel := context.WithTimeout(c.Request.Context(), 120*time.Minute)
+	// The copy below shares this counter with c.
+	keepAliveBytes(c, true)
 	pingContext := c.Copy()
 	// 心跳使用原 writer，业务写入才会触发交接。
 	pingContext.Writer = c.Writer
@@ -308,10 +311,48 @@ func PingData(c *gin.Context) error {
 		return fmt.Errorf("request context done: %w", c.Request.Context().Err())
 	}
 
-	if _, err := c.Writer.Write([]byte(": PING\n\n")); err != nil {
+	n, err := c.Writer.Write([]byte(": PING\n\n"))
+	keepAliveBytes(c, true).Add(int64(n))
+	if err != nil {
 		return fmt.Errorf("write ping data failed: %w", err)
 	}
 	return FlushWriter(c)
+}
+
+const keepAliveBytesKey = "stream_keepalive_bytes"
+
+// keepAliveBytes returns the count of ping bytes written to this response, or
+// nil when there is none and create is false.
+func keepAliveBytes(c *gin.Context, create bool) *atomic.Int64 {
+	if value, exists := c.Get(keepAliveBytesKey); exists {
+		if count, ok := value.(*atomic.Int64); ok {
+			return count
+		}
+	}
+	if !create {
+		return nil
+	}
+	count := &atomic.Int64{}
+	c.Set(keepAliveBytesKey, count)
+	return count
+}
+
+// ResponseHasOutput reports whether the client received anything besides
+// keepalive pings. A ping is an SSE comment that clients skip, so a stream that
+// carries only pings can still take another attempt's answer.
+func ResponseHasOutput(c *gin.Context) bool {
+	if !c.Writer.Written() {
+		return false
+	}
+	var response gin.ResponseWriter = c.Writer
+	if writer := keepAliveWriter(c); writer != nil {
+		// A ping between the two reads below would look like output.
+		writer.mutex.Lock()
+		defer writer.mutex.Unlock()
+		response = writer.ResponseWriter
+	}
+	pings := keepAliveBytes(c, false)
+	return pings == nil || pings.Load() == 0 || int64(response.Size()) != pings.Load()
 }
 
 func ObjectData(c *gin.Context, object any) error {
