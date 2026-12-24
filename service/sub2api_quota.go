@@ -176,6 +176,19 @@ type sub2APIQuotaClient struct {
 	http *http.Client
 }
 
+func newSub2APIQuotaClient(key string) sub2APIQuotaClient {
+	return sub2APIQuotaClient{base: "http://sub2api:8080", key: key, http: &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
+	}}
+}
+
+// sub2APIStatusError is the HTTP status of an answer other than 200.
+type sub2APIStatusError int
+
+func (status sub2APIStatusError) Error() string {
+	return fmt.Sprintf("Sub2API quota request returned HTTP %d", int(status))
+}
+
 func (c sub2APIQuotaClient) request(ctx context.Context, path string, body []byte, target any) error {
 	return c.admin(ctx, "/accounts"+path, body, target)
 }
@@ -186,6 +199,10 @@ func (c sub2APIQuotaClient) admin(ctx context.Context, path string, body []byte,
 	if body != nil {
 		method = http.MethodPost
 	}
+	return c.call(ctx, method, path, body, target)
+}
+
+func (c sub2APIQuotaClient) call(ctx context.Context, method, path string, body []byte, target any) error {
 	req, err := http.NewRequestWithContext(ctx, method, c.base+"/api/v1/admin"+path, bytes.NewReader(body))
 	if err != nil {
 		return errors.New("invalid Sub2API quota request")
@@ -200,7 +217,7 @@ func (c sub2APIQuotaClient) admin(ctx context.Context, path string, body []byte,
 	}
 	defer res.Body.Close()
 	if res.StatusCode != http.StatusOK {
-		return fmt.Errorf("Sub2API quota request returned HTTP %d", res.StatusCode)
+		return sub2APIStatusError(res.StatusCode)
 	}
 	envelope := struct {
 		Code *int              `json:"code"`
@@ -314,14 +331,11 @@ func StartSub2APIQuotaTask() {
 		if !common.IsMasterNode {
 			return
 		}
-		client := sub2APIQuotaClient{base: "http://sub2api:8080", http: &http.Client{
-			CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-		}}
 		go func() {
 			ticker := time.NewTicker(time.Minute)
 			defer ticker.Stop()
 			for {
-				client.key = sub2APIQuotaCredential()
+				client := newSub2APIQuotaClient(sub2APIQuotaCredential())
 				if strings.HasPrefix(client.key, "adm_sc_") && common.RedisEnabled && common.RDB != nil {
 					runSub2APIQuotaCollection(client)
 				}

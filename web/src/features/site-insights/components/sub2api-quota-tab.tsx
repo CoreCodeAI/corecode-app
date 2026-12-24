@@ -29,6 +29,14 @@ import { cn } from '@/lib/utils'
 import { getPoolOutlook } from '../api'
 import { useInsightsFormat } from '../lib'
 import {
+  defaultLimit,
+  getSub2APILimits,
+  SUB2API_LIMITS_KEY,
+  useLimitText,
+  type LimitTarget,
+  type LimitWindow,
+} from '../sub2api-limits'
+import {
   accountName,
   dailyTotals,
   hourPoints,
@@ -72,6 +80,7 @@ import {
   type TableSort,
   type Tone,
 } from './shared'
+import { LimitLine, LimitsDialog } from './sub2api-limits'
 
 const PLATFORM_NAMES: Record<Sub2APIQuotaPlatform, string> = {
   anthropic: 'Claude',
@@ -748,6 +757,36 @@ function AccountsPanel(props: {
   const { t } = useTranslation()
   const fmt = useInsightsFormat()
   const [sort, setSort] = useState<TableSort>({ key: 'schedule', dir: 'asc' })
+  const [editing, setEditing] = useState<LimitTarget | null>(null)
+  const limitText = useLimitText()
+  const limitsQuery = useQuery({
+    queryKey: SUB2API_LIMITS_KEY,
+    queryFn: getSub2APILimits,
+    refetchInterval: SUB2API_QUOTA_REFRESH_MS,
+    staleTime: SUB2API_QUOTA_REFRESH_MS,
+    meta: { errorToast: false },
+  })
+  const limits = limitsQuery.data
+  const accountLimits = new Map(
+    (limits?.accounts ?? []).map((item) => [item.id, item])
+  )
+  const platformLimits = limits?.platforms.find(
+    (item) => item.platform === props.platform
+  )
+  let limitsNote: string | undefined
+  if (platformLimits) {
+    limitsNote = t(
+      'Accounts stop at these shares used: 5-hour {{fiveHour}}, 7-day {{sevenDay}}.',
+      {
+        fiveHour: limitText(defaultLimit(platformLimits, '5h')),
+        sevenDay: limitText(defaultLimit(platformLimits, '7d')),
+      }
+    )
+  } else if (limitsQuery.isError) {
+    limitsNote = t('Usage limits could not be read: {{error}}', {
+      error: limitsQuery.error.message,
+    })
+  }
   const groups = new Map(
     (props.snapshot.groups ?? []).map((group) => [group.id, group.name])
   )
@@ -775,6 +814,29 @@ function AccountsPanel(props: {
     (account.group_ids ?? [])
       .map((id) => groups.get(id) ?? `#${id}`)
       .join(' · ')
+
+  // Sub2API answers with the limit in force for each account it lets the key see.
+  const windowCell = (account: Sub2APIQuotaAccount, window: LimitWindow) => {
+    const limit = accountLimits.get(account.id)?.effective[window]
+    return (
+      <div className='flex flex-col items-start gap-0.5'>
+        <WindowCell
+          window={window === '5h' ? account.five_hour : account.seven_day}
+          account={account}
+          now={props.now}
+          dollars
+        />
+        {limit ? (
+          <LimitLine limit={limit} onEdit={() => setEditing({ account })} />
+        ) : null}
+      </div>
+    )
+  }
+  const limitHint = platformLimits
+    ? t(
+        '“Stops at” is the share used at which Sub2API stops the account until the window resets. With a range, this window’s draw comes first. Select it to change the account’s limits.'
+      )
+    : undefined
 
   const allColumns: Column<Sub2APIQuotaAccount>[] = [
     {
@@ -806,27 +868,18 @@ function AccountsPanel(props: {
       key: 'left',
       label: t('5-hour window'),
       sortable: true,
-      render: (account) => (
-        <WindowCell
-          window={account.five_hour}
-          account={account}
-          now={props.now}
-          dollars
-        />
-      ),
+      hint: limitHint,
+      render: (account) => windowCell(account, '5h'),
     },
     {
       key: 'week',
       label: t('7-day window'),
       sortable: true,
+      hint: limitHint,
       render: (account) => (
-        <div className='grid gap-1'>
-          <WindowCell
-            window={account.seven_day}
-            account={account}
-            now={props.now}
-            dollars
-          />
+        // Not a grid: it would let the column shrink below the reading's text.
+        <div className='flex flex-col items-start gap-1'>
+          {windowCell(account, '7d')}
           {account.seven_day_fable ? (
             <span className='text-muted-foreground text-xs'>
               {t('Fable {{share}}', {
@@ -910,6 +963,14 @@ function AccountsPanel(props: {
   const columns = allColumns.filter(
     (column) => weekRead || column.key !== 'week'
   )
+  let dialogTitle = t('Default limits for {{provider}} accounts', {
+    provider: PLATFORM_NAMES[props.platform],
+  })
+  if (editing && 'account' in editing) {
+    dialogTitle = t('Limits for {{name}}', {
+      name: accountName(editing.account),
+    })
+  }
 
   return (
     <Panel
@@ -917,6 +978,18 @@ function AccountsPanel(props: {
       help={t(
         'Used is the share of each account’s quota window already spent. Unknown means the provider did not report a value, not zero. An old reading is past its reset time or more than 15 minutes old. Active means Sub2API can schedule the account; its quota may still be fully used.'
       )}
+      description={limitsNote}
+      actions={
+        platformLimits ? (
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => setEditing({ platform: props.platform })}
+          >
+            {t('Default limits')}
+          </Button>
+        ) : null
+      }
     >
       <SimpleTable
         columns={columns}
@@ -935,28 +1008,18 @@ function AccountsPanel(props: {
               <StatusBadges account={account} />
             </div>
             <div className='grid grid-cols-2 gap-3 text-xs'>
-              <div className='grid gap-0.5'>
+              <div className='grid content-start gap-0.5'>
                 <span className='text-muted-foreground'>
                   {t('5-hour used')}
                 </span>
-                <WindowCell
-                  window={account.five_hour}
-                  account={account}
-                  now={props.now}
-                  dollars
-                />
+                {windowCell(account, '5h')}
               </div>
               {weekRead ? (
-                <div className='grid gap-0.5'>
+                <div className='grid content-start gap-0.5'>
                   <span className='text-muted-foreground'>
                     {t('7-day used')}
                   </span>
-                  <WindowCell
-                    window={account.seven_day}
-                    account={account}
-                    now={props.now}
-                    dollars
-                  />
+                  {windowCell(account, '7d')}
                 </div>
               ) : null}
             </div>
@@ -975,6 +1038,16 @@ function AccountsPanel(props: {
           </div>
         )}
       />
+      {limits && editing ? (
+        <LimitsDialog
+          target={editing}
+          title={dialogTitle}
+          limits={limits}
+          accounts={props.snapshot.accounts}
+          now={props.now}
+          onClose={() => setEditing(null)}
+        />
+      ) : null}
     </Panel>
   )
 }
