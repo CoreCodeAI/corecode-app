@@ -135,9 +135,6 @@ notify.subscription_quota_low_title: "Your subscription quota is running low"
 notify.quota_low_bark: "{{.Prompt}}, remaining quota: {{.Quota}}. Please top up soon"
 notify.quota_low_gotify: "{{.Prompt}}. Your remaining quota is {{.Quota}}. Please top up soon."
 notify.quota_low_email: "{{.Prompt}}. Your remaining quota is {{.Quota}}. Top up soon to keep using the service.<br/>Top-up link: <a href='{{.Link}}'>{{.Link}}</a>"
-notify.balance_hours_title: "Your balance will last about {{.Hours}} h at your recent usage"
-notify.balance_hours_plain: "{{.Quota}} left, about {{.Daily}} a day lately. Top up soon to avoid interruptions."
-notify.balance_hours_email: "You have {{.Quota}} left. You have been using about {{.Daily}} a day, so it will last about {{.Hours}} h. Top up soon to avoid interruptions.<br/>Top up: <a href='{{.Link}}'>{{.Link}}</a><br/>You can set your own reminder threshold, or turn reminders off, in your account settings."
 
 # Channel notices sent to administrators who receive them and to model update watchers
 channel.notify_disabled_subject: "Channel \"{{.Name}}\" (#{{.Id}}) has been disabled"

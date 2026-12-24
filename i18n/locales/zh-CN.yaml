@@ -136,9 +136,6 @@ notify.subscription_quota_low_title: "您的订阅额度即将用尽"
 notify.quota_low_bark: "{{.Prompt}}，剩余额度：{{.Quota}}，请及时充值"
 notify.quota_low_gotify: "{{.Prompt}}，当前剩余额度为 {{.Quota}}，请及时充值。"
 notify.quota_low_email: "{{.Prompt}}，当前剩余额度为 {{.Quota}}，为了不影响您的使用，请及时充值。<br/>充值链接：<a href='{{.Link}}'>{{.Link}}</a>"
-notify.balance_hours_title: "按最近用量，您的余额约可再用 {{.Hours}} 小时"
-notify.balance_hours_plain: "当前余额 {{.Quota}}，最近每天约用 {{.Daily}}。请及时充值，以免中断。"
-notify.balance_hours_email: "您的余额还有 {{.Quota}}，最近每天约用 {{.Daily}}，预计还能用约 {{.Hours}} 小时。请及时充值，以免中断。<br/>充值链接：<a href='{{.Link}}'>{{.Link}}</a><br/>您可以在个人设置里自定提醒额度，或关闭提醒。"
 
 # Channel notices sent to administrators who receive them and to model update watchers
 channel.notify_disabled_subject: "通道「{{.Name}}」（#{{.Id}}）已被禁用"

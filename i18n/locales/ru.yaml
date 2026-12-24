@@ -135,9 +135,6 @@ notify.subscription_quota_low_title: "Заканчивается лимит по
 notify.quota_low_bark: "{{.Prompt}}, остаток: {{.Quota}}. Пополните баланс"
 notify.quota_low_gotify: "{{.Prompt}}. Остаток: {{.Quota}}. Пополните баланс."
 notify.quota_low_email: "{{.Prompt}}. Остаток: {{.Quota}}. Пополните баланс, чтобы продолжить пользоваться сервисом.<br/>Ссылка для пополнения: <a href='{{.Link}}'>{{.Link}}</a>"
-notify.balance_hours_title: "При текущем расходе баланса хватит примерно на {{.Hours}} ч"
-notify.balance_hours_plain: "Остаток: {{.Quota}}, расход около {{.Daily}} в день. Пополните баланс, чтобы работа не прервалась."
-notify.balance_hours_email: "Остаток: {{.Quota}}. В последнее время вы расходуете около {{.Daily}} в день, поэтому баланса хватит примерно на {{.Hours}} ч. Пополните его, чтобы работа не прервалась.<br/>Ссылка для пополнения: <a href='{{.Link}}'>{{.Link}}</a><br/>Свой порог напоминания можно задать, а напоминания отключить, в настройках аккаунта."
 
 # Channel notices sent to administrators who receive them and to model update watchers
 channel.notify_disabled_subject: "Канал «{{.Name}}» (#{{.Id}}) отключён"
