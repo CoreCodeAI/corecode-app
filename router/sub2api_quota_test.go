@@ -40,7 +40,7 @@ func TestSub2APIQuotaRequiresRootOpsRead(t *testing.T) {
 		empty    = `{"success":true,"message":"","data":{"configured":false,"failed":false,"snapshot":null}}`
 		missing  = `{"success":false,"message":"Sub2API is not configured.","message_key":"Sub2API is not configured."}`
 		invalid  = `{"success":false,"message":"Invalid parameters","message_key":"Invalid parameters"}`
-		valid    = `{"limits":{"5h":{"min":60,"max":70},"7d":null}}`
+		valid    = `{"limits":{"5h":{"min":60,"max":70},"7d":null},"concurrency":4}`
 	)
 	for _, tc := range []struct {
 		name, scope string
@@ -60,6 +60,7 @@ func TestSub2APIQuotaRequiresRootOpsRead(t *testing.T) {
 		{"root-platform", "ops:write", common.RoleRootUser, http.StatusOK, platform, valid, missing},
 		{"root-account", "ops:write", common.RoleRootUser, http.StatusOK, account, valid, missing},
 		{"root-reversed", "ops:write", common.RoleRootUser, http.StatusOK, account, `{"limits":{"5h":{"min":70,"max":60}}}`, invalid},
+		{"root-no-slots", "ops:write", common.RoleRootUser, http.StatusOK, account, `{"limits":{},"concurrency":0}`, invalid},
 		{"root-no-limits", "ops:write", common.RoleRootUser, http.StatusOK, platform, `{}`, invalid},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

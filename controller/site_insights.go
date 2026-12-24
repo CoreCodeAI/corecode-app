@@ -87,7 +87,7 @@ func GetSub2APIQuota(c *gin.Context) {
 	common.ApiSuccess(c, view)
 }
 
-// GetSub2APILimits serves the 5-hour and 7-day usage limits of the account pool.
+// GetSub2APILimits serves the usage and concurrency limits of the account pool.
 func GetSub2APILimits(c *gin.Context) {
 	view, err := service.ReadSub2APILimits(c.Request.Context())
 	if err != nil {
@@ -97,36 +97,43 @@ func GetSub2APILimits(c *gin.Context) {
 	common.ApiSuccess(c, view)
 }
 
-// SetSub2APIPlatformLimits replaces a platform's usage limits; a null window goes
-// back to the platform's single percentage.
+// SetSub2APIPlatformLimits replaces a platform's limits; a null window goes back
+// to the platform's single percentage, a null concurrency leaves the accounts'
+// numbers alone.
 func SetSub2APIPlatformLimits(c *gin.Context) {
-	setSub2APILimits(c, func(limits service.Sub2APIWindowLimits) (*service.Sub2APILimitsView, error) {
+	setSub2APILimits(c, func(limits service.Sub2APILimits) (*service.Sub2APILimitsView, error) {
 		return service.SetSub2APIPlatformLimits(c.Request.Context(), c.Param("platform"), limits)
 	})
 }
 
-// SetSub2APIAccountLimits replaces one account's own usage limits; a null window
-// follows the platform.
+// SetSub2APIAccountLimits replaces one account's own limits; null follows the
+// platform.
 func SetSub2APIAccountLimits(c *gin.Context) {
 	accountID, err := strconv.ParseInt(c.Param("account_id"), 10, 64)
 	if err != nil || accountID <= 0 {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	setSub2APILimits(c, func(limits service.Sub2APIWindowLimits) (*service.Sub2APILimitsView, error) {
+	setSub2APILimits(c, func(limits service.Sub2APILimits) (*service.Sub2APILimitsView, error) {
 		return service.SetSub2APIAccountLimits(c.Request.Context(), accountID, limits)
 	})
 }
 
-func setSub2APILimits(c *gin.Context, save func(service.Sub2APIWindowLimits) (*service.Sub2APILimitsView, error)) {
+func setSub2APILimits(c *gin.Context, save func(service.Sub2APILimits) (*service.Sub2APILimitsView, error)) {
 	var request struct {
-		Limits *service.Sub2APIWindowLimits `json:"limits"`
+		Limits      *service.Sub2APIWindowLimits `json:"limits"`
+		Concurrency *int                         `json:"concurrency"`
 	}
-	if common.DecodeJson(c.Request.Body, &request) != nil || request.Limits == nil || !request.Limits.Valid() {
+	if common.DecodeJson(c.Request.Body, &request) != nil || request.Limits == nil {
 		common.ApiErrorT(c, "Invalid parameters")
 		return
 	}
-	view, err := save(*request.Limits)
+	limits := service.Sub2APILimits{Limits: *request.Limits, Concurrency: request.Concurrency}
+	if !limits.Valid() {
+		common.ApiErrorT(c, "Invalid parameters")
+		return
+	}
+	view, err := save(limits)
 	if err != nil {
 		common.ApiError(c, err)
 		return

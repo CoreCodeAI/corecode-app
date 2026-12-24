@@ -17,7 +17,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -30,12 +30,16 @@ import { Switch } from '@/components/ui/switch'
 import { useInsightsFormat } from '../lib'
 import {
   accountsPastLimit,
+  concurrencyChanges,
   defaultLimit,
   LIMIT_WINDOWS,
+  MAX_CONCURRENCY,
+  parseConcurrency,
   parseLimitRange,
   saveSub2APILimits,
   SUB2API_LIMITS_KEY,
   useLimitText,
+  type AccountLimits,
   type EffectiveLimit,
   type LimitRange,
   type LimitTarget,
@@ -44,6 +48,45 @@ import {
   type WindowLimits,
 } from '../sub2api-limits'
 import type { Sub2APIQuotaAccount } from '../sub2api-quota'
+
+function LimitButton(props: {
+  /** Set where the text alone does not say what it limits. */
+  label?: string
+  onEdit: () => void
+  children: ReactNode
+}) {
+  return (
+    <Button
+      variant='link'
+      size='sm'
+      aria-label={props.label}
+      className='text-muted-foreground h-auto max-w-full justify-start p-0 text-left text-xs whitespace-normal tabular-nums underline decoration-dotted underline-offset-2 sm:whitespace-nowrap'
+      onClick={props.onEdit}
+    >
+      {props.children}
+    </Button>
+  )
+}
+
+/** The account's concurrency; selecting it edits. */
+export function ConcurrencyLine(props: {
+  limits: AccountLimits
+  onEdit: () => void
+}) {
+  const { t } = useTranslation()
+  const { effective_concurrency: limit, concurrency: own } = props.limits
+  const text = `${limit === 0 ? t('No limit') : limit}${
+    own === null ? '' : ` · ${t('Own')}`
+  }`
+  return (
+    <LimitButton
+      label={t('Concurrency {{limit}}', { limit: text })}
+      onEdit={props.onEdit}
+    >
+      {text}
+    </LimitButton>
+  )
+}
 
 /** Where one window stops the account, under its reading; selecting it edits. */
 export function LimitLine(props: {
@@ -58,15 +101,10 @@ export function LimitLine(props: {
     text = `${limitText({ min: limit.percent, max: limit.percent })} (${text})`
   }
   return (
-    <Button
-      variant='link'
-      size='sm'
-      className='text-muted-foreground h-auto max-w-full justify-start p-0 text-left text-xs whitespace-normal tabular-nums underline decoration-dotted underline-offset-2 sm:whitespace-nowrap'
-      onClick={props.onEdit}
-    >
+    <LimitButton onEdit={props.onEdit}>
       {limit.min >= 100 ? text : t('Stops at {{limit}}', { limit: text })}
       {limit.source.startsWith('account') ? ` · ${t('Own')}` : null}
-    </Button>
+    </LimitButton>
   )
 }
 
@@ -167,8 +205,85 @@ function WindowLimitFields(props: {
   )
 }
 
+type ConcurrencyDraft = { on: boolean; value: string }
+
+function ConcurrencyFields(props: {
+  draft: ConcurrencyDraft
+  onChange: (draft: ConcurrencyDraft) => void
+  /** What applies while this one is off. */
+  followed: string
+  /** The accounts saving moves to the entered number. */
+  changes: { from: number; count: number }[]
+}) {
+  const { t } = useTranslation()
+  const id = useId()
+  const { draft } = props
+  const next = parseConcurrency(draft.value)
+  // Nothing typed yet is no mistake; Save stays off.
+  const invalid = draft.on && draft.value.trim() !== '' && next === null
+  return (
+    <fieldset className='grid gap-2 rounded-lg border p-3'>
+      <legend className='sr-only'>{t('Concurrency')}</legend>
+      <div className='flex items-center justify-between gap-3'>
+        <Label htmlFor={`${id}-on`}>{t('Concurrency')}</Label>
+        <Switch
+          id={`${id}-on`}
+          checked={draft.on}
+          onCheckedChange={(on) => props.onChange({ ...draft, on })}
+        />
+      </div>
+      {draft.on ? (
+        <div className='grid gap-1'>
+          <Label
+            htmlFor={`${id}-value`}
+            className='text-muted-foreground text-xs'
+          >
+            {t('Most requests an account serves at once')}
+          </Label>
+          <Input
+            id={`${id}-value`}
+            inputMode='numeric'
+            autoComplete='off'
+            value={draft.value}
+            aria-invalid={invalid}
+            aria-describedby={invalid ? `${id}-error` : undefined}
+            onChange={(event) =>
+              props.onChange({ ...draft, value: event.target.value })
+            }
+          />
+        </div>
+      ) : (
+        <p className='text-muted-foreground text-xs'>{props.followed}</p>
+      )}
+      {invalid ? (
+        <p id={`${id}-error`} className='text-destructive text-xs'>
+          {t('Enter a whole number from 1 to {{max}}.', {
+            max: MAX_CONCURRENCY,
+          })}
+        </p>
+      ) : null}
+      {next !== null && props.changes.length > 0 ? (
+        <ul
+          className='grid gap-0.5 text-xs text-amber-600 dark:text-amber-400'
+          role='status'
+        >
+          {props.changes.map(({ from, count }) => (
+            <li key={from}>
+              {t('Saving moves {{count}} accounts from {{from}} to {{to}}.', {
+                count,
+                from: from === 0 ? t('No limit') : from,
+                to: next,
+              })}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </fieldset>
+  )
+}
+
 /**
- * Sets the 5-hour and 7-day limits of a platform's accounts or of one account.
+ * Sets the usage and concurrency limits of a platform's accounts or of one.
  * Mount it when it opens: it starts from the limits as they are then.
  */
 export function LimitsDialog(props: {
@@ -216,6 +331,43 @@ export function LimitsDialog(props: {
     const range = set ?? followed(window)
     return { on: set !== null, min: `${range.min}`, max: `${range.max}` }
   }
+  const setConcurrency = current?.concurrency ?? null
+  // Accounts a new default reaches: those without a number of their own.
+  const followers = own
+    ? []
+    : limits.accounts.filter(
+        (item) => item.platform === name && item.concurrency === null
+      )
+  const initialConcurrency = (): ConcurrencyDraft => {
+    if (setConcurrency !== null) return { on: true, value: `${setConcurrency}` }
+    const numbers = new Set(
+      own
+        ? [byId.get(target.account.id)?.effective_concurrency ?? 0]
+        : followers.map((item) => item.effective_concurrency)
+    )
+    // Start from the number the accounts share, if they share one.
+    const [shared] = numbers
+    return {
+      on: false,
+      value: numbers.size === 1 && shared > 0 ? `${shared}` : '',
+    }
+  }
+  const [concurrency, setConcurrencyDraft] = useState(initialConcurrency)
+  const nextConcurrency = concurrency.on
+    ? parseConcurrency(concurrency.value)
+    : null
+  let followedConcurrency = t(
+    'No default: each account keeps the number it has now.'
+  )
+  if (own && platform && platform.concurrency !== null) {
+    followedConcurrency = t('Follows the default: {{limit}}.', {
+      limit: platform.concurrency,
+    })
+  } else if (own) {
+    followedConcurrency = t(
+      'No default is set: the account keeps its present number.'
+    )
+  }
   const [drafts, setDrafts] = useState<Record<LimitWindow, Draft>>(() => ({
     '5h': initial('5h'),
     '7d': initial('7d'),
@@ -225,18 +377,24 @@ export function LimitsDialog(props: {
       ? parseLimitRange(drafts[window].min, drafts[window].max)
       : null
   const next: WindowLimits = { '5h': change('5h'), '7d': change('7d') }
-  const valid = LIMIT_WINDOWS.every(
-    (window) => !drafts[window].on || next[window] !== null
-  )
+  const valid =
+    LIMIT_WINDOWS.every(
+      (window) => !drafts[window].on || next[window] !== null
+    ) &&
+    (!concurrency.on || nextConcurrency !== null)
   const differs = (window: LimitWindow) => {
     const before = current?.limits[window] ?? null
     const after = next[window]
     return before?.min !== after?.min || before?.max !== after?.max
   }
-  const changed = LIMIT_WINDOWS.some(differs)
+  const changed =
+    LIMIT_WINDOWS.some(differs) || nextConcurrency !== setConcurrency
 
   const save = useMutation({
-    mutationFn: () => saveSub2APILimits(target, next),
+    mutationFn: () => saveSub2APILimits(target, {
+        limits: next,
+        concurrency: nextConcurrency,
+      }),
     onSuccess: (saved) => {
       client.setQueryData(SUB2API_LIMITS_KEY, saved)
       toast.success(t('Saved successfully'))
@@ -301,6 +459,16 @@ export function LimitsDialog(props: {
         <p className='text-muted-foreground text-xs'>
           {t('Equal numbers fix the limit. 100 sets no limit.')}
         </p>
+        <ConcurrencyFields
+          draft={concurrency}
+          onChange={setConcurrencyDraft}
+          followed={followedConcurrency}
+          changes={
+            nextConcurrency === null || nextConcurrency === setConcurrency
+              ? []
+              : concurrencyChanges(followers, nextConcurrency)
+          }
+        />
       </form>
     </Dialog>
   )

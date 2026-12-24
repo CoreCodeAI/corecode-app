@@ -80,7 +80,7 @@ import {
   type TableSort,
   type Tone,
 } from './shared'
-import { LimitLine, LimitsDialog } from './sub2api-limits'
+import { ConcurrencyLine, LimitLine, LimitsDialog } from './sub2api-limits'
 
 const PLATFORM_NAMES: Record<Sub2APIQuotaPlatform, string> = {
   anthropic: 'Claude',
@@ -782,6 +782,11 @@ function AccountsPanel(props: {
         sevenDay: limitText(defaultLimit(platformLimits, '7d')),
       }
     )
+    if (platformLimits.concurrency !== null) {
+      limitsNote += ` ${t('Concurrency {{limit}} each.', {
+        limit: platformLimits.concurrency,
+      })}`
+    }
   } else if (limitsQuery.isError) {
     limitsNote = t('Usage limits could not be read: {{error}}', {
       error: limitsQuery.error.message,
@@ -830,6 +835,18 @@ function AccountsPanel(props: {
           <LimitLine limit={limit} onEdit={() => setEditing({ account })} />
         ) : null}
       </div>
+    )
+  }
+  // Live like the limits: the snapshot's number is up to five minutes old.
+  const concurrencyCell = (account: Sub2APIQuotaAccount) => {
+    const set = accountLimits.get(account.id)
+    return set ? (
+      <ConcurrencyLine
+        limits={set}
+        onEdit={() => setEditing({ account })}
+      />
+    ) : (
+      <span>{account.concurrency ?? '-'}</span>
     )
   }
   const limitHint = platformLimits
@@ -905,8 +922,8 @@ function AccountsPanel(props: {
         'Concurrency, and the scheduling priority; a lower number goes first.'
       ),
       render: (account) => (
-        <div className='grid gap-0.5 tabular-nums'>
-          <span>{account.concurrency ?? '-'}</span>
+        <div className='flex flex-col items-end gap-0.5 tabular-nums'>
+          {concurrencyCell(account)}
           <span className='text-muted-foreground text-xs'>
             {account.priority == null ? '' : `P${account.priority}`}
           </span>
@@ -1023,7 +1040,13 @@ function AccountsPanel(props: {
                 </div>
               ) : null}
             </div>
-            <div className='grid grid-cols-2 gap-3 text-xs'>
+            <div className='grid grid-cols-3 gap-3 text-xs'>
+              <div className='flex flex-col items-start gap-0.5 tabular-nums'>
+                <span className='text-muted-foreground'>
+                  {t('Concurrency')}
+                </span>
+                {concurrencyCell(account)}
+              </div>
               <div className='grid gap-0.5'>
                 <span className='text-muted-foreground'>{t('Today')}</span>
                 <span className='tabular-nums'>

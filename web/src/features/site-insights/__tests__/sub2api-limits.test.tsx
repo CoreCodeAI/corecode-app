@@ -33,7 +33,9 @@ import { outlook } from '../components/__tests__/outlook-fixture'
 import { PoolTab } from '../components/sub2api-quota-tab'
 import {
   accountsPastLimit,
+  concurrencyChanges,
   getSub2APILimits,
+  parseConcurrency,
   parseLimitRange,
   saveSub2APILimits,
   type AccountLimits,
@@ -87,7 +89,10 @@ const fixed = (
   source: EffectiveLimit['source']
 ): EffectiveLimit => ({ min: percent, max: percent, percent, source })
 
-/** Account 1 follows the 60–70 default, account 2 has a range of its own. */
+/**
+ * Account 1 follows the 60–70 default, account 2 has a range of its own. Both
+ * have the default concurrency, account 3 its own, and account 4 no limit.
+ */
 function limits(): Sub2APILimits {
   const accounts: AccountLimits[] = [
     {
@@ -98,6 +103,8 @@ function limits(): Sub2APILimits {
         '5h': { min: 60, max: 70, percent: 64, source: 'platform' },
         '7d': fixed(99, 'platform_fixed'),
       },
+      concurrency: null,
+      effective_concurrency: 3,
     },
     {
       id: 2,
@@ -107,13 +114,24 @@ function limits(): Sub2APILimits {
         '5h': { min: 80, max: 90, percent: null, source: 'account' },
         '7d': fixed(99, 'platform_fixed'),
       },
+      concurrency: null,
+      effective_concurrency: 3,
     },
+    ...[3, 4].map((id) => ({
+      id,
+      platform: 'anthropic',
+      limits: NONE,
+      effective: { '5h': null, '7d': null },
+      concurrency: id === 3 ? 6 : null,
+      effective_concurrency: id === 3 ? 6 : 0,
+    })),
   ]
   return {
     platforms: [
       {
         platform: 'anthropic',
         limits: { '5h': { min: 60, max: 70 }, '7d': null },
+        concurrency: null,
         fallback_percent: 99,
       },
     ],
@@ -134,7 +152,7 @@ beforeEach(() => {
     failed: false,
     snapshot: {
       collected_at: inMinutes(-1),
-      accounts: [account(1, 62), account(2, 85)],
+      accounts: [account(1, 62), account(2, 85), account(3, null)],
     },
   })
   limitsMock.mockReset()
@@ -209,7 +227,10 @@ describe('pool account limits', () => {
     await waitFor(() =>
       expect(saveMock).toHaveBeenCalledWith(
         { platform: 'anthropic' },
-        { '5h': { min: 62, max: 70 }, '7d': { min: 85, max: 90 } }
+        {
+          limits: { '5h': { min: 62, max: 70 }, '7d': { min: 85, max: 90 } },
+          concurrency: null,
+        }
       )
     )
     await waitFor(() =>
@@ -231,7 +252,7 @@ describe('pool account limits', () => {
     await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
     const [target, saved] = saveMock.mock.calls[0]
     expect('account' in target && target.account.id).toBe(2)
-    expect(saved).toEqual({ '5h': null, '7d': null })
+    expect(saved).toEqual({ limits: NONE, concurrency: null })
   })
 
   it('warns how many accounts a changed default can stop at once', async () => {
@@ -246,6 +267,123 @@ describe('pool account limits', () => {
     expect(hours.getByRole('status')).toHaveTextContent(
       '1 of 1 accounts taking traffic have already used 50% or more.'
     )
+  })
+
+  it('shows each account’s concurrency and the default', async () => {
+    const set = limits()
+    set.platforms[0].concurrency = 3
+    limitsMock.mockResolvedValue(set)
+    renderPool()
+    expect(
+      await screen.findByText(/7-day 99%\. Concurrency 3 each\.$/)
+    ).toBeInTheDocument()
+    expect(
+      (await accountRow('pool-1')).getByRole('button', {
+        name: 'Concurrency 3',
+      })
+    ).toHaveTextContent(/^3$/)
+    expect(
+      (await accountRow('pool-3')).getByRole('button', {
+        name: 'Concurrency 6 · Own',
+      })
+    ).toBeInTheDocument()
+  })
+
+  it('sets a default concurrency and says which accounts it moves', async () => {
+    const dialog = await openDefaults()
+    const slots = field(dialog, 'Concurrency')
+    expect(
+      slots.getByText('No default: each account keeps the number it has now.')
+    ).toBeInTheDocument()
+    fireEvent.click(slots.getByRole('switch'))
+    // The accounts do not share a number, so none is offered.
+    const input = slots.getByLabelText('Most requests an account serves at once')
+    expect(input).toHaveValue('')
+    expect(slots.queryByText(/^Enter a whole number/)).not.toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.change(input, { target: { value: '5' } })
+    // Account 3 has its own and stays.
+    expect(
+      slots.getAllByRole('listitem').map((item) => item.textContent)
+    ).toEqual([
+      'Saving moves 2 accounts from 3 to 5.',
+      'Saving moves 1 accounts from No limit to 5.',
+    ])
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(saveMock).toHaveBeenCalledWith(
+        { platform: 'anthropic' },
+        {
+          limits: { '5h': { min: 60, max: 70 }, '7d': null },
+          concurrency: 5,
+        }
+      )
+    )
+  })
+
+  it('gives an account its own concurrency, even one equal to the default', async () => {
+    const set = limits()
+    set.platforms[0].concurrency = 3
+    limitsMock.mockResolvedValue(set)
+    renderPool()
+    fireEvent.click(
+      (await accountRow('pool-2')).getByRole('button', {
+        name: 'Concurrency 3',
+      })
+    )
+    const dialog = within(await screen.findByRole('dialog'))
+    const slots = field(dialog, 'Concurrency')
+    expect(slots.getByText('Follows the default: 3.')).toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
+    fireEvent.click(slots.getByRole('switch'))
+    expect(
+      slots.getByLabelText('Most requests an account serves at once')
+    ).toHaveValue('3')
+    expect(slots.queryByRole('status')).not.toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
+    // The account's own range goes with it: a save replaces every limit.
+    expect(saveMock.mock.calls[0][1]).toEqual({
+      limits: { '5h': { min: 80, max: 90 }, '7d': null },
+      concurrency: 3,
+    })
+  })
+
+  it('returns an account’s concurrency to the default', async () => {
+    const set = limits()
+    set.platforms[0].concurrency = 3
+    limitsMock.mockResolvedValue(set)
+    renderPool()
+    fireEvent.click(
+      (await accountRow('pool-3')).getByRole('button', {
+        name: 'Concurrency 6 · Own',
+      })
+    )
+    const dialog = within(await screen.findByRole('dialog'))
+    const slots = field(dialog, 'Concurrency')
+    fireEvent.click(slots.getByRole('switch'))
+    expect(slots.getByText('Follows the default: 3.')).toBeInTheDocument()
+    fireEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(saveMock).toHaveBeenCalledTimes(1))
+    expect(saveMock.mock.calls[0][1]).toEqual({
+      limits: NONE,
+      concurrency: null,
+    })
+  })
+
+  it('refuses a concurrency that is no whole number', async () => {
+    const dialog = await openDefaults()
+    const slots = field(dialog, 'Concurrency')
+    fireEvent.click(slots.getByRole('switch'))
+    fireEvent.change(
+      slots.getByLabelText('Most requests an account serves at once'),
+      { target: { value: '0' } }
+    )
+    expect(
+      slots.getByText('Enter a whole number from 1 to 1000.')
+    ).toBeInTheDocument()
+    expect(slots.queryByRole('status')).not.toBeInTheDocument()
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
 
   it('refuses a range that ends before it starts', async () => {
@@ -319,5 +457,24 @@ describe('limit ranges', () => {
         five_hour: { utilization: 80, resets_at: inMinutes(-1) },
       })
     ).toBe(0)
+  })
+})
+
+describe('concurrency', () => {
+  it('reads whole numbers from 1 to 1000', () => {
+    expect(parseConcurrency(' 4 ')).toBe(4)
+    expect(parseConcurrency('1000')).toBe(1000)
+    for (const value of ['', '0', '1001', '-1', '2.5', 'x']) {
+      expect(parseConcurrency(value)).toBeNull()
+    }
+  })
+
+  it('counts the accounts leaving each number, the most first', () => {
+    const accounts = limits().accounts
+    expect(concurrencyChanges(accounts, 6)).toEqual([
+      { from: 3, count: 2 },
+      { from: 0, count: 1 },
+    ])
+    expect(concurrencyChanges(accounts.slice(0, 2), 3)).toEqual([])
   })
 })

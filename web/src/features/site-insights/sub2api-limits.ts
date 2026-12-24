@@ -41,6 +41,18 @@ export type LimitRange = { min: number; max: number }
 /** Limits by window; null inherits. */
 export type WindowLimits = Record<LimitWindow, LimitRange | null>
 
+/** The largest concurrency limit Sub2API accepts. */
+export const MAX_CONCURRENCY = 1000
+
+/**
+ * The limits set for a platform's accounts or on one account. A null
+ * concurrency follows the default; without one, accounts keep their numbers.
+ */
+export type LimitSettings = {
+  limits: WindowLimits
+  concurrency: number | null
+}
+
 /**
  * Where a limit in force was set: on the account or for its platform, as a
  * range for the window or as Sub2API's single percentage for every window.
@@ -53,18 +65,18 @@ export type EffectiveLimit = LimitRange & {
   source: LimitSource
 }
 
-export type PlatformLimits = {
+export type PlatformLimits = LimitSettings & {
   platform: string
-  limits: WindowLimits
   /** Applies to a window without a limit of its own. */
   fallback_percent: number
 }
 
-export type AccountLimits = {
+export type AccountLimits = LimitSettings & {
   id: number
   platform: string
-  limits: WindowLimits
   effective: Record<LimitWindow, EffectiveLimit | null>
+  /** The concurrency in force; 0 is no limit. */
+  effective_concurrency: number
 }
 
 export type Sub2APILimits = {
@@ -104,6 +116,27 @@ export function parseLimitRange(min: string, max: string): LimitRange | null {
   return range.min >= 1 && range.min <= range.max && range.max <= 100
     ? range
     : null
+}
+
+/** The concurrency a typed number sets, or null when it sets none. */
+export function parseConcurrency(value: string): number | null {
+  if (!/^\d{1,4}$/.test(value.trim())) return null
+  const concurrency = Number(value)
+  return concurrency >= 1 && concurrency <= MAX_CONCURRENCY ? concurrency : null
+}
+
+/** How many accounts leave each concurrency for the new one. */
+export function concurrencyChanges(
+  accounts: AccountLimits[],
+  concurrency: number
+): { from: number; count: number }[] {
+  const counts = new Map<number, number>()
+  for (const { effective_concurrency: from } of accounts) {
+    if (from !== concurrency) counts.set(from, (counts.get(from) ?? 0) + 1)
+  }
+  return [...counts]
+    .map(([from, count]) => ({ from, count }))
+    .sort((a, b) => b.count - a.count || a.from - b.from)
 }
 
 function windowReading(
@@ -149,7 +182,7 @@ export async function getSub2APILimits(): Promise<Sub2APILimits> {
 
 export async function saveSub2APILimits(
   target: LimitTarget,
-  limits: WindowLimits
+  settings: LimitSettings
 ): Promise<Sub2APILimits> {
   const path =
     'account' in target
@@ -157,7 +190,7 @@ export async function saveSub2APILimits(
       : `platforms/${target.platform}`
   const res = await api.put<ApiResponse<Sub2APILimits>>(
     `/api/site-insights/sub2api-limits/${path}`,
-    { limits }
+    settings
   )
   if (!res.data.success || res.data.data === undefined) {
     throw createServerError(res.data, 'Failed to save')

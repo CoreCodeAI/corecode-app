@@ -30,8 +30,20 @@ type Sub2APIWindowLimits struct {
 	SevenDay *Sub2APIWindowLimit `json:"7d"`
 }
 
-func (l Sub2APIWindowLimits) Valid() bool {
-	return l.FiveHour.valid() && l.SevenDay.valid()
+// Sub2APIMaxConcurrency is the largest concurrency limit Sub2API accepts.
+const Sub2APIMaxConcurrency = 1000
+
+// Sub2APILimits are the limits set at one level, for a platform's accounts or on
+// one account. A nil window inherits. A nil Concurrency follows the default or,
+// where there is none, leaves accounts the number they have.
+type Sub2APILimits struct {
+	Limits      Sub2APIWindowLimits `json:"limits"`
+	Concurrency *int                `json:"concurrency"`
+}
+
+func (l Sub2APILimits) Valid() bool {
+	return l.Limits.FiveHour.valid() && l.Limits.SevenDay.valid() &&
+		(l.Concurrency == nil || (*l.Concurrency >= 1 && *l.Concurrency <= Sub2APIMaxConcurrency))
 }
 
 // sub2APIEffectiveLimit is the limit in force for one window. Percent is nil
@@ -48,23 +60,25 @@ type Sub2APILimitsView struct {
 }
 
 type sub2APIPlatformLimits struct {
-	Platform string              `json:"platform"`
-	Limits   Sub2APIWindowLimits `json:"limits"`
+	Platform string `json:"platform"`
+	Sub2APILimits
 	// FallbackPercent applies to a window without a limit of its own.
 	FallbackPercent int `json:"fallback_percent"`
 }
 
 type sub2APIAccountLimits struct {
-	ID        int64               `json:"id"`
-	Platform  string              `json:"platform"`
-	Limits    Sub2APIWindowLimits `json:"limits"`
+	ID       int64  `json:"id"`
+	Platform string `json:"platform"`
+	Sub2APILimits
 	Effective struct {
 		FiveHour *sub2APIEffectiveLimit `json:"5h"`
 		SevenDay *sub2APIEffectiveLimit `json:"7d"`
 	} `json:"effective"`
+	// EffectiveConcurrency is the number in force; 0 is no limit.
+	EffectiveConcurrency int `json:"effective_concurrency"`
 }
 
-// limits calls one window limit route. Sub2API answers a read and a write alike
+// limits calls one limit route. Sub2API answers a read and a write alike
 // with every limit now in force. The errors are messages for the console.
 func (c sub2APIQuotaClient) limits(ctx context.Context, method, path string, change any) (*Sub2APILimitsView, error) {
 	ctx, cancel := context.WithTimeout(ctx, sub2APILimitsTimeout)
@@ -88,7 +102,7 @@ func (c sub2APIQuotaClient) limits(ctx context.Context, method, path string, cha
 	}
 	switch {
 	case status == http.StatusForbidden && method != http.MethodGet:
-		return nil, common.NewMessage("The Sub2API key cannot change limits. Grant it accounts.window_limits.write and accounts.window_limits.defaults.write in Sub2API.")
+		return nil, common.NewMessage("The Sub2API key cannot change limits. Grant it accounts.limits.write and accounts.limits.defaults.write in Sub2API.")
 	case status == http.StatusNotFound && method != http.MethodGet:
 		return nil, common.NewMessage("Sub2API has no such account, or the key cannot change it.")
 	case status == http.StatusNotFound:
@@ -105,7 +119,7 @@ func sub2APILimits(ctx context.Context, method, path string, change any) (*Sub2A
 	}
 	view, err := client.limits(ctx, method, path, change)
 	if err == nil && change != nil && common.RedisEnabled && common.RDB != nil {
-		// A new limit can pause or resume accounts: collect at the next tick
+		// A new limit can pause or resume accounts or change their slots: collect at the next tick
 		// instead of when the five-minute claim runs out.
 		common.RDB.Del(ctx, sub2APIQuotaKey+":claim")
 	}
@@ -114,16 +128,19 @@ func sub2APILimits(ctx context.Context, method, path string, change any) (*Sub2A
 
 // ReadSub2APILimits reads the limits from Sub2API, which owns and applies them.
 func ReadSub2APILimits(ctx context.Context) (*Sub2APILimitsView, error) {
-	return sub2APILimits(ctx, http.MethodGet, "/accounts/window-limits", nil)
+	return sub2APILimits(ctx, http.MethodGet, "/accounts/limits", nil)
 }
 
 // SetSub2APIPlatformLimits replaces the limits every account of a platform
 // follows unless it has its own.
-func SetSub2APIPlatformLimits(ctx context.Context, platform string, limits Sub2APIWindowLimits) (*Sub2APILimitsView, error) {
-	return sub2APILimits(ctx, http.MethodPut, "/accounts/window-limits", map[string]any{"platform": platform, "limits": limits})
+func SetSub2APIPlatformLimits(ctx context.Context, platform string, limits Sub2APILimits) (*Sub2APILimitsView, error) {
+	return sub2APILimits(ctx, http.MethodPut, "/accounts/limits", struct {
+		Platform string `json:"platform"`
+		Sub2APILimits
+	}{platform, limits})
 }
 
 // SetSub2APIAccountLimits replaces one account's own limits.
-func SetSub2APIAccountLimits(ctx context.Context, accountID int64, limits Sub2APIWindowLimits) (*Sub2APILimitsView, error) {
-	return sub2APILimits(ctx, http.MethodPut, fmt.Sprintf("/accounts/%d/window-limits", accountID), map[string]any{"limits": limits})
+func SetSub2APIAccountLimits(ctx context.Context, accountID int64, limits Sub2APILimits) (*Sub2APILimitsView, error) {
+	return sub2APILimits(ctx, http.MethodPut, fmt.Sprintf("/accounts/%d/limits", accountID), limits)
 }
