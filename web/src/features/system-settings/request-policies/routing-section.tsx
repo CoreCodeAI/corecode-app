@@ -62,6 +62,14 @@ export function RoutingPolicySection() {
   return <RoutingPolicyEditor config={query.data} />
 }
 
+// Options a server released before this console may not know. It rejects a save
+// that names one, so they are left out until the server lists them.
+const newerServerOptions = new Set([
+  'RelayMaxAttempts',
+  'RelayStreamFirstByteTimeoutSeconds',
+  'RelayAvoidFailingChannels',
+])
+
 function RoutingPolicyEditor(props: { config: PolicyConfig }) {
   const { t } = useTranslation()
   const mutation = useSavePolicy()
@@ -92,11 +100,7 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
     const delta = Object.fromEntries(
       Object.entries(next).filter(([key, value]) => {
         const previous = props.config.options[key]
-        if (
-          previous === undefined &&
-          (key === 'RelayMaxAttempts' ||
-            key === 'RelayStreamFirstByteTimeoutSeconds')
-        ) {
+        if (previous === undefined && newerServerOptions.has(key)) {
           return false
         }
         if (key === 'channel_affinity_setting.rules') {
@@ -159,6 +163,9 @@ function RoutingPolicyEditor(props: { config: PolicyConfig }) {
             supportsFirstByteTimeout={
               props.config.options.RelayStreamFirstByteTimeoutSeconds !==
               undefined
+            }
+            supportsAvoidFailing={
+              props.config.options.RelayAvoidFailingChannels !== undefined
             }
           />
           {mutation.isError ? (

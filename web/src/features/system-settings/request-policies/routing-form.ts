@@ -8,6 +8,7 @@ export function createRoutingPolicySchema(t: TFunction) {
     RetryTimes: z.number().int().min(0).max(99),
     RelayMaxAttempts: z.number().int().min(0),
     RelayStreamFirstByteTimeoutSeconds: z.number().int().min(0).max(1800),
+    RelayAvoidFailingChannels: z.boolean(),
     AutomaticRetryStatusCodes: z
       .string()
       .refine(
@@ -55,6 +56,7 @@ export function routingPolicyFormValues(
     RelayStreamFirstByteTimeoutSeconds: Number(
       options.RelayStreamFirstByteTimeoutSeconds ?? 0
     ),
+    RelayAvoidFailingChannels: options.RelayAvoidFailingChannels === 'true',
     AutomaticRetryStatusCodes: options.AutomaticRetryStatusCodes,
     channel_affinity_setting: {
       enabled: options['channel_affinity_setting.enabled'] === 'true',
@@ -85,6 +87,7 @@ export function routingPolicyOptions(
     RelayStreamFirstByteTimeoutSeconds: String(
       values.RelayStreamFirstByteTimeoutSeconds
     ),
+    RelayAvoidFailingChannels: String(values.RelayAvoidFailingChannels),
     AutomaticRetryStatusCodes: values.AutomaticRetryStatusCodes,
     ...Object.fromEntries(
       Object.entries(values.channel_affinity_setting).map(([key, value]) => [

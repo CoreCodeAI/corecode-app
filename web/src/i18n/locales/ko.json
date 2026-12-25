@@ -10468,6 +10468,9 @@
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "이 모델의 공식 가격은 공급업체 자체의 루블 정가이므로, 이 단계에서 달러 환산을 되돌립니다.",
     "Official ruble price": "공식 루블 가격",
     "2xx is always excluded.": "2xx는 항상 제외됩니다.",
+    "Step around failing channels": "계속 실패하는 채널 피하기",
+    "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "한 채널이 어떤 모델에서 1분 안에 5회 이상 실패하고 그 비율이 시도의 80% 이상이면 요청은 같은 그룹의 다른 채널을 먼저 사용합니다. 1분 뒤 요청 하나로 확인하여 응답하면 복구하고, 실패하면 대기 시간을 두 배로 늘리며 최대 5분입니다. 다른 채널이 없으면 평소대로 사용합니다.",
+    "The channel keeps failing this model": "이 모델에서 채널이 계속 실패하고 있습니다",
     "Streaming first byte timeout (seconds)": "스트리밍 첫 바이트 제한 시간(초)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "이 시간 안에 업스트림이 아무것도 보내지 않고 사용할 수 있는 다른 채널이 있으면 요청이 그 채널로 넘어갑니다. 중단된 시도도 업스트림에서 과금될 수 있습니다. 0이면 이 제한이 해제됩니다."
   },
