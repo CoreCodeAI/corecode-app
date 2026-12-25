@@ -174,6 +174,11 @@ export function DataTableRowActions<TData>({
       logo: status?.logo,
     })
     openDeepLink(url)
+    // No handler answers the scheme when Magpie isn't installed, and the
+    // browser says nothing about it.
+    toast.info(
+      t('Nothing happened? Install Magpie first, or copy the config instead.')
+    )
   }
 
   const handleOpenCanvas = async () => {
