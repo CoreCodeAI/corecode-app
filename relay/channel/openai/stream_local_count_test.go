@@ -1,6 +1,7 @@
 package openai
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -94,5 +95,77 @@ func TestStreamUpstreamUsageWinsOverLocalCount(t *testing.T) {
 			assert.Equal(t, 7, usage.PromptTokens)
 			assert.Equal(t, 3, usage.CompletionTokens)
 		})
+	}
+}
+
+// brokenStreamBody yields data, then runs onEnd and fails the next read, as an
+// upstream body does when either side of the relay goes away mid-stream.
+type brokenStreamBody struct {
+	data  *strings.Reader
+	onEnd func()
+}
+
+func (b *brokenStreamBody) Read(p []byte) (int, error) {
+	if b.data.Len() > 0 {
+		return b.data.Read(p)
+	}
+	b.onEnd()
+	return 0, io.ErrUnexpectedEOF
+}
+
+func (b *brokenStreamBody) Close() error { return nil }
+
+// A client that leaves before the usage arrives owes its estimated prompt at the
+// cache-read rate on every OpenAI stream path. An upstream that breaks off while
+// the client is still there bills the estimate as uncached input.
+func TestStreamClientGoneBeforeUsageBillsCacheReadFloor(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = previousTimeout })
+
+	const chatChunk = `{"id":"c1","model":"gpt-4o","choices":[{"index":0,"delta":{"role":"assistant","content":"hello"}}]}`
+	const responsesChunk = `{"type":"response.output_text.delta","delta":"hello"}`
+	for _, path := range []struct {
+		name    string
+		format  types.RelayFormat
+		mode    int
+		chunk   string
+		handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.NewAPIError)
+	}{
+		{"chat", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, chatChunk, OaiStreamHandler},
+		{"responses", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, responsesChunk, OaiResponsesStreamHandler},
+		{"chat via responses", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, responsesChunk, OaiResponsesToChatStreamHandler},
+		{"responses via chat", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, chatChunk, OaiChatToResponsesStreamHandler},
+	} {
+		for _, clientGone := range []bool{true, false} {
+			name, wantCached := path.name+"/upstream breaks", 0
+			if clientGone {
+				name, wantCached = path.name+"/client leaves", 4000
+			}
+			t.Run(name, func(t *testing.T) {
+				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				onEnd := func() {}
+				if clientGone {
+					onEnd = cancel
+				}
+				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c.Request = httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
+				info := &relaycommon.RelayInfo{
+					OriginModelName: "gpt-4o", RelayFormat: path.format, RelayMode: path.mode, IsStream: true, DisablePing: true, StartTime: time.Now(),
+					ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gpt-4o"},
+				}
+				info.SetEstimatePromptTokens(4000)
+				body := &brokenStreamBody{data: strings.NewReader("data: " + path.chunk + "\n\n"), onEnd: onEnd}
+				usage, apiErr := path.handler(c, info, &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: body})
+				require.Nil(t, apiErr)
+				require.NotNil(t, usage)
+				assert.Equal(t, clientGone, info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone)
+				assert.Equal(t, 4000, usage.PromptTokens)
+				assert.Equal(t, wantCached, usage.PromptTokensDetails.CachedTokens)
+				assert.Positive(t, usage.CompletionTokens)
+			})
+		}
 	}
 }
