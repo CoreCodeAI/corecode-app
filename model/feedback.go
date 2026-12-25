@@ -57,6 +57,10 @@ const FeedbackMaxFollowUpsPerUserPerHour = 10
 // that already carries one.
 var ErrFeedbackAlreadyRewarded = errors.New("feedback already rewarded")
 
+// ErrFeedbackChanged is returned when a report no longer has the updated_time
+// an update was written against.
+var ErrFeedbackChanged = errors.New("feedback changed since it was read")
+
 // Feedback is a customer's report or suggestion, filed from the console, and
 // the administrator's reply to it.
 type Feedback struct {
@@ -128,6 +132,9 @@ type FeedbackUpdate struct {
 	FollowUp    string
 	RewardQuota int
 	AdminId     int
+	// ExpectedUpdatedTime refuses the update when the report's UpdatedTime
+	// differs, such as after a customer's follow-up. 0 skips the check.
+	ExpectedUpdatedTime int64
 }
 
 func (feedback *Feedback) Insert() error {
@@ -291,6 +298,9 @@ func UpdateFeedback(id int, update FeedbackUpdate) (*Feedback, error) {
 	err := DB.Transaction(func(tx *gorm.DB) error {
 		if err := lockForUpdate(tx).Where("id = ?", id).First(&feedback).Error; err != nil {
 			return err
+		}
+		if update.ExpectedUpdatedTime != 0 && update.ExpectedUpdatedTime != feedback.UpdatedTime {
+			return ErrFeedbackChanged
 		}
 		now := common.GetTimestamp()
 		changes := map[string]any{

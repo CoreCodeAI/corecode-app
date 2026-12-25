@@ -43,6 +43,9 @@ type feedbackUpdateRequest struct {
 	FollowUp string `json:"follow_up"`
 	// RewardUSD is a reward in US dollars of quota; 0 grants nothing.
 	RewardUSD float64 `json:"reward_usd"`
+	// ExpectedUpdatedTime, when set, is the updated_time the reply was written
+	// against. The update is refused if the report changed since.
+	ExpectedUpdatedTime int64 `json:"expected_updated_time"`
 }
 
 type feedbackContext struct {
@@ -259,10 +262,15 @@ func UpdateFeedback(c *gin.Context) {
 		FollowUp:    followUp,
 		RewardQuota: rewardQuota,
 		AdminId:     c.GetInt("id"),
+
+		ExpectedUpdatedTime: request.ExpectedUpdatedTime,
 	})
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		common.ApiErrorT(c, "Feedback not found")
+		return
+	case errors.Is(err, model.ErrFeedbackChanged):
+		common.ApiErrorT(c, "This feedback has changed since it was loaded")
 		return
 	case errors.Is(err, model.ErrFeedbackAlreadyRewarded):
 		common.ApiErrorT(c, "This feedback has already been rewarded")
