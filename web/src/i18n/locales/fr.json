@@ -2843,6 +2843,7 @@
     "From Address": "De l'adresse",
     "From IO.NET deployment": "Depuis le déploiement IO.NET",
     "From model redirect, not yet added to models list": "Depuis la redirection du modèle, pas encore ajouté à la liste des modèles",
+    "From {{tenths}} of official price": "Dès {{percent}} du prix officiel",
     "Full API Key": "Clé API complète",
     "Full Base URL (supports": "URL de base complète (prend en charge",
     "Full Code": "Code complet",

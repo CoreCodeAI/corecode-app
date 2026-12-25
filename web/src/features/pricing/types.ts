@@ -55,7 +55,10 @@ export type BillingPluginVariant = {
   billing_usage_examples?: BillingUsageExample[]
 }
 
-/** A figure per second of video, or per image by size tier; a missing tier has none. */
+/**
+ * A figure per second of video, or per image by size tier; a missing tier has
+ * none. For a video priced in tiers, `per_second` belongs to the first tier.
+ */
 export type OfficialMediaPrice = {
   currency: 'CNY' | 'USD'
   per_second?: number

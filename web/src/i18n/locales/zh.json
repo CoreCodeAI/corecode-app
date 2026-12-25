@@ -2843,6 +2843,7 @@
     "From Address": "发件地址",
     "From IO.NET deployment": "来自 IO.NET 部署",
     "From model redirect, not yet added to models list": "来自模型重定向，尚未加入模型列表",
+    "From {{tenths}} of official price": "低至{{tenths}}折",
     "Full API Key": "完整 API 密钥",
     "Full Base URL (supports": "完整基础 URL (支持",
     "Full Code": "完整代码",

@@ -312,21 +312,40 @@ it('words the per-request footnote for images and video tasks', () => {
   ).toBeVisible()
 })
 
-it('hides the group discount for a media group and keeps it for a token group', () => {
-  const token: PricingModel = {
-    id: 20,
-    model_name: 'claude-opus-5-5',
-    quota_type: 0,
-    model_ratio: 2,
-    completion_ratio: 5,
-    enable_groups: ['Claude'],
+const KLING_GROUP = 'Kling'
+// Live kling-3.0, shortened: one price per resolution, silent video listed first.
+const klingTiers =
+  'u("resolution") == "720p" ? tier("720p", u("seconds") * 0.468) : u("resolution") == "1080p" ? tier("1080p", u("seconds") * 0.624) : tier("4k", u("seconds") * 2.34)'
+
+function klingModel(
+  model_name: string,
+  billing_expr: string,
+  official: number
+): PricingModel {
+  return {
+    ...secondTemplate,
+    model_name,
+    billing_expr,
+    billing_usage_schema: {
+      resolution: { enum: ['720p', '1080p', '4k'] },
+      seconds: { type: 'number', unit: 'second' },
+    } as unknown as PricingModel['billing_usage_schema'],
+    official_media_price: officialSecond(official),
+    enable_groups: [KLING_GROUP],
   }
-  const video = videoModel('seedance-2.5-480p', 0.48, officialSecond(0.67))
+}
+
+function renderGroups(
+  models: PricingModel[],
+  groupRatio: Record<string, number>
+) {
   render(
     <PriceBoard
-      models={[token, video]}
-      groupRatio={{ Claude: 1, [VIDEO_GROUP]: 1 }}
-      usableGroup={{ Claude: '', [VIDEO_GROUP]: '' }}
+      models={models}
+      groupRatio={groupRatio}
+      usableGroup={Object.fromEntries(
+        Object.keys(groupRatio).map((name) => [name, ''])
+      )}
       priceRate={1}
       usdExchangeRate={6.8}
       search=''
@@ -336,20 +355,101 @@ it('hides the group discount for a media group and keeps it for a token group', 
       onModelClick={vi.fn()}
     />
   )
+  return within(screen.getByRole('radiogroup'))
+}
 
-  const picker = screen.getByRole('radiogroup')
-  const claude = within(picker).getByRole('radio', { name: /Claude/ })
-  const seedance = within(picker).getByRole('radio', { name: /Seedance/ })
-  expect(claude).toHaveTextContent('1.5 of official price')
+it('badges a video group with its most discounted model and a token group with its ratio', () => {
+  const token: PricingModel = {
+    id: 20,
+    model_name: 'claude-opus-5-5',
+    quota_type: 0,
+    model_ratio: 2,
+    completion_ratio: 5,
+    enable_groups: ['Claude'],
+  }
+  const picker = renderGroups(
+    [
+      token,
+      videoModel('seedance-2.6-720p', 1.35, officialSecond(1.51)),
+      videoModel('seedance-2.5-720p', 0.64, officialSecond(1.51)),
+      videoModel('seedance-2.5-480p', 0.35, officialSecond(0.67)),
+    ],
+    { Claude: 1, [VIDEO_GROUP]: 1 }
+  )
+
+  const claude = picker.getByRole('radio', { name: /Claude/ })
+  const seedance = picker.getByRole('radio', { name: /Seedance/ })
   expect(claude).toHaveTextContent('About 1.5 of official price')
-  expect(seedance).not.toHaveTextContent('official price')
+  expect(claude).not.toHaveTextContent('From')
+  expect(seedance).toHaveTextContent('From 4.2 of official price')
+  // "About" is the ratio's equivalent; one model's discount is not that.
+  expect(seedance).not.toHaveTextContent('About')
 })
 
-it('shows no group discount for a lone media group', () => {
+it('multiplies the group ratio into a video group badge', () => {
+  const picker = renderGroups(
+    [
+      videoModel('seedance-2.5-720p', 0.5, officialSecond(1)),
+      klingModel('kling-3.0', klingTiers, 0.6),
+    ],
+    { [VIDEO_GROUP]: 1.2, [KLING_GROUP]: 1 }
+  )
+
+  expect(picker.getByRole('radio', { name: /Seedance/ })).toHaveTextContent(
+    'From 6 of official price'
+  )
+})
+
+it('compares a video priced by resolution on its first tier', () => {
+  const picker = renderGroups(
+    [
+      klingModel(
+        'kling-4.5-preview',
+        'u("resolution") == "480p" ? tier("480p", u("seconds") * 0.38) : tier("1080p", u("seconds") * 1.425)',
+        0.4
+      ),
+      klingModel('kling-3.0', klingTiers, 0.6),
+      videoModel('seedance-2.5-480p', 0.35, officialSecond(0.67)),
+    ],
+    { [KLING_GROUP]: 1, [VIDEO_GROUP]: 1 }
+  )
+
+  expect(picker.getByRole('radio', { name: /Kling/ })).toHaveTextContent(
+    'From 7.8 of official price'
+  )
+})
+
+it('shows no badge for a video group with nothing to compare or no discount', () => {
+  const fixed = {
+    ...secondTemplate,
+    model_name: 'seedance-2.5-720p-fixed',
+    quota_type: 1,
+    model_price: 0.1,
+    billing_mode: undefined,
+    billing_expr: undefined,
+    billing_usage_schema: undefined,
+    official_media_price: officialSecond(1.51),
+    enable_groups: [VIDEO_GROUP],
+  } as unknown as PricingModel
+  const dearer = {
+    ...videoModel('wan-3.0-480p', 0.48, officialSecond(0.3)),
+    enable_groups: ['WAN3.0'],
+  }
+  const picker = renderGroups(
+    [fixed, videoModel('seedance-x', 0.1, undefined), dearer],
+    { [VIDEO_GROUP]: 1, 'WAN3.0': 1 }
+  )
+
+  for (const card of picker.getAllByRole('radio')) {
+    expect(card).not.toHaveTextContent('official price')
+  }
+})
+
+it('shows the best discount in the header of a lone video group', () => {
   renderBoard(
     [videoModel('seedance-2.5-480p', 0.48, officialSecond(0.67))],
     VIDEO_GROUP
   )
 
-  expect(screen.queryByText(/of official price/)).not.toBeInTheDocument()
+  expect(screen.getByText('From 7.2 of official price')).toBeVisible()
 })

@@ -112,6 +112,19 @@ function readsOnlySize(cond: string): boolean {
   return !/\w+\(/.test(cond.replaceAll('param("size")', ''))
 }
 
+/** A tier's price per second in USD, or null when it charges anything else. */
+function tierSecondUsd(
+  model: PricingModel,
+  tier: ParsedTaskTier
+): number | null {
+  if (tier.constant !== 0) return null
+  const fields = Object.keys(tier.unitPrices)
+  if (fields.length !== 1) return null
+  if (model.billing_usage_schema?.[fields[0]]?.unit !== 'second') return null
+  const usd = tier.unitPrices[fields[0]]
+  return Number.isFinite(usd) ? usd : null
+}
+
 /**
  * What a model priced by a billing expression costs, in USD before any group
  * ratio, or null when the expression is not one the board can summarise.
@@ -131,13 +144,9 @@ export function getExpressionPrice(
     if (tiers.length !== 1) return null
     if (!Object.hasOwn(tiers[0], 'unitPrices')) return null
     const tier = tiers[0] as ParsedTaskTier
-    if (tier.conditions.length > 0) return null
-    if (tier.conditionText || tier.constant !== 0) return null
-    const fields = Object.keys(tier.unitPrices)
-    if (fields.length !== 1) return null
-    if (model.billing_usage_schema[fields[0]]?.unit !== 'second') return null
-    const usd = tier.unitPrices[fields[0]]
-    return Number.isFinite(usd) ? { kind: 'second', usd } : null
+    if (tier.conditions.length > 0 || tier.conditionText) return null
+    const usd = tierSecondUsd(model, tier)
+    return usd === null ? null : { kind: 'second', usd }
   }
 
   const compiled = compileBillingExpression(model.billing_expr)
@@ -193,4 +202,42 @@ export function getOfficialImageYuan(
   const tiers: Record<string, number | undefined> | undefined =
     model.official_media_price?.per_image
   return officialYuanOf(model, tiers?.[size], usdExchangeRate)
+}
+
+/**
+ * The price per second, in USD before any group ratio, that a model's official
+ * `per_second` is compared with: the first tier's. A model whose price varies
+ * with resolution or sound has several tiers and one official figure, so the
+ * operator sets that figure for the tier the expression lists first.
+ */
+function getLeadSecondUsd(model: PricingModel): number | null {
+  if (model.billing_mode !== 'tiered_expr' || !model.billing_usage_schema) {
+    return null
+  }
+  if (model.billing_plugin_variants?.length) return null
+  if (hasDynamicRequestRules(model)) return null
+  const tier = getDynamicPricingTiers(model).at(0)
+  if (!tier || !Object.hasOwn(tier, 'unitPrices')) return null
+  return tierSecondUsd(model, tier as ParsedTaskTier)
+}
+
+/**
+ * The lowest share of its official price any per-second video among `models`
+ * costs, or null when none can be compared. `yuanPerUsd` turns an expression's
+ * price into what the customer pays: the group ratio times the recharge price.
+ */
+export function getBestVideoDiscount(
+  models: PricingModel[],
+  yuanPerUsd: number,
+  usdExchangeRate: number
+): number | null {
+  let best: number | null = null
+  for (const model of models) {
+    const official = getOfficialSecondYuan(model, usdExchangeRate)
+    const usd = getLeadSecondUsd(model)
+    if (official === null || usd === null) continue
+    const share = (usd * yuanPerUsd) / official
+    if (best === null || share < best) best = share
+  }
+  return best
 }
