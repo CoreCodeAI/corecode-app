@@ -2,6 +2,8 @@
 
 Status: implemented
 
+The group badge rule below is replaced: a video group now shows its [most discounted model](2026-12-25-badge-a-video-group-with-its-best-discount.md).
+
 ## Problem
 
 The price board shows a struck-through official price and a saving chip for token-priced models. Image and video models showed only CoreCode's price, so a customer could not tell whether it was cheap. The group "x折" badge was also misleading for a group with no token-priced model: it is the group ratio against the site-wide exchange rate, which says nothing about a per-second or per-image price. The per-request footnote said only images count once, which is wrong for a group of video tasks.

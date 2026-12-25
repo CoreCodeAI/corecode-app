@@ -2843,6 +2843,7 @@
     "From Address": "발신 주소",
     "From IO.NET deployment": "IO.NET 배포에서",
     "From model redirect, not yet added to models list": "모델 리디렉션에서 왔으며 아직 모델 목록에 추가되지 않았습니다",
+    "From {{tenths}} of official price": "공식 가격의 {{percent}}부터",
     "Full API Key": "전체 API 키",
     "Full Base URL (supports": "전체 기본 URL(지원:",
     "Full Code": "전체 코드",

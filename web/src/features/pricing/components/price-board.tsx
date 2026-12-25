@@ -52,6 +52,7 @@ import {
 } from '../lib/billing-discount'
 import {
   BOARD_SORTS,
+  getBestVideoDiscount,
   getExpressionPrice,
   getOfficialImageYuan,
   getOfficialSecondYuan,
@@ -246,8 +247,8 @@ export function PriceBoard(props: {
     props.groupRatio,
     props.usableGroup
   )
-  // The group discount compares token prices with the official ones, so a group
-  // with none has nothing to claim it for.
+  // The group ratio is a discount on token prices only; a group with none takes
+  // its figure from its videos.
   const tokenGroups = tokenPricedGroups(props.models)
   const sections = vendorSections(groups, vendors)
   const sectionTitle = (vendor: GroupVendor | null) => {
@@ -266,26 +267,35 @@ export function PriceBoard(props: {
       usdExchangeRate: props.usdExchangeRate,
       groupRatio,
     }).combined
-  // A group's own figure includes the markup every one of its models
-  // carries; a model's own saving multiplies in its markup instead.
-  const groupDiscountAt = (name: string) =>
-    discountAt(getConfiguredGroupRatio(props.groupRatio, name)) *
-    getGroupMarkupFloor(
-      props.models.filter((model) => (model.enable_groups ?? []).includes(name))
+  const discountFigures = (share: number) => ({
+    tenths: trimNumber(share * 10, 1),
+    percent: `${Math.round(share * 100)}%`,
+  })
+  const discountLabel = (share: number) =>
+    t('{{tenths}} of official price', discountFigures(share))
+  // What a group's badge claims. A token group's figure includes the markup
+  // every one of its models carries; a model's own saving multiplies in its
+  // markup instead. A video group claims its most discounted model, worded as
+  // a floor. Null when there is no discount to show.
+  const groupDiscountLabel = (name: string): string | null => {
+    const models = props.models.filter((model) =>
+      (model.enable_groups ?? []).includes(name)
     )
-  const discountLabel = (combined: number) =>
-    t('{{tenths}} of official price', {
-      tenths: trimNumber(combined * 10, 1),
-      percent: `${Math.round(combined * 100)}%`,
-    })
+    const groupRatio = getConfiguredGroupRatio(props.groupRatio, name)
+    const figure = tokenGroups.has(name)
+      ? discountAt(groupRatio) * getGroupMarkupFloor(models)
+      : getBestVideoDiscount(
+          models,
+          groupRatio * props.priceRate,
+          props.usdExchangeRate
+        )
+    if (figure === null || getDiscountKind(figure) !== 'discount') return null
+    return tokenGroups.has(name)
+      ? discountLabel(figure)
+      : t('From {{tenths}} of official price', discountFigures(figure))
+  }
   const combined = discountAt(ratio)
-  const groupCombined = group ? groupDiscountAt(group) : combined
-  const saving =
-    group &&
-    tokenGroups.has(group) &&
-    getDiscountKind(groupCombined) === 'discount'
-      ? 1 - groupCombined
-      : 0
+  const loneGroupLabel = groups.length === 1 ? groupDiscountLabel(group) : null
 
   const groupModels = props.models.filter(
     (model) => !group || (model.enable_groups ?? []).includes(group)
@@ -338,8 +348,6 @@ export function PriceBoard(props: {
   const groupYuan = (usd: number) => usd * ratio * props.priceRate
   const officialYuan = (usd: number, markup: number) =>
     (usd / markup) * props.usdExchangeRate
-  const showsDiscount = (name: string, figure: number) =>
-    tokenGroups.has(name) && getDiscountKind(figure) === 'discount'
   const rawDescription = group ? groupDescription(props.usableGroup[group]) : ''
   const description = rawDescription ? groupText(t, rawDescription) : ''
 
@@ -469,8 +477,7 @@ export function PriceBoard(props: {
   )
   const renderGroup = (name: string, featured: boolean) => {
     const groupRatio = getConfiguredGroupRatio(props.groupRatio, name)
-    const cardCombined = groupDiscountAt(name)
-    const isDiscount = showsDiscount(name, cardCombined)
+    const discount = groupDiscountLabel(name)
     const active = name === group
     const forClaudeCode = props.claudeCodeOnlyGroups?.includes(name) ?? false
     return (
@@ -495,9 +502,9 @@ export function PriceBoard(props: {
           <span className={cn('truncate font-medium', featured && 'text-base')}>
             {groupText(t, name)}
           </span>
-          {isDiscount && (
+          {discount && (
             <span className='bg-primary/10 text-primary shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-semibold'>
-              {discountLabel(cardCombined)}
+              {discount}
             </span>
           )}
           {active && (
@@ -515,10 +522,9 @@ export function PriceBoard(props: {
           )}
           <span>
             {t('{{ratio}}x ratio', { ratio: trimNumber(groupRatio, 2) })}
-            {isDiscount &&
-              ` · ${t('About {{discount}}', {
-                discount: discountLabel(cardCombined),
-              })}`}
+            {discount &&
+              tokenGroups.has(name) &&
+              ` · ${t('About {{discount}}', { discount })}`}
           </span>
         </span>
       </button>
@@ -601,9 +607,9 @@ export function PriceBoard(props: {
               <span className='truncate text-lg font-semibold'>
                 {groupText(t, group)}
               </span>
-              {saving > 0 && (
+              {loneGroupLabel && (
                 <span className='bg-primary/10 text-primary shrink-0 rounded px-2 py-0.5 font-mono text-sm font-semibold'>
-                  {discountLabel(groupCombined)}
+                  {loneGroupLabel}
                 </span>
               )}
             </div>
@@ -638,17 +644,20 @@ export function PriceBoard(props: {
                           {sectionTitle(section.vendor)}
                         </div>
                       )}
-                      {section.groups.map((name) => (
-                        <SelectItem key={name} value={name}>
-                          <GroupMark group={name} />
-                          {groupText(t, name)}
-                          {showsDiscount(name, groupDiscountAt(name)) && (
-                            <span className='text-primary ml-2 font-mono text-xs'>
-                              {discountLabel(groupDiscountAt(name))}
-                            </span>
-                          )}
-                        </SelectItem>
-                      ))}
+                      {section.groups.map((name) => {
+                        const discount = groupDiscountLabel(name)
+                        return (
+                          <SelectItem key={name} value={name}>
+                            <GroupMark group={name} />
+                            {groupText(t, name)}
+                            {discount && (
+                              <span className='text-primary ml-2 font-mono text-xs'>
+                                {discount}
+                              </span>
+                            )}
+                          </SelectItem>
+                        )
+                      })}
                     </SelectGroup>
                   ))}
                 </SelectContent>

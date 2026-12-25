@@ -2843,6 +2843,7 @@
     "From Address": "Địa chỉ Người gửi",
     "From IO.NET deployment": "Từ triển khai IO.NET",
     "From model redirect, not yet added to models list": "Từ chuyển hướng mô hình, chưa được thêm vào danh sách mô hình",
+    "From {{tenths}} of official price": "Từ {{percent}} giá chính thức",
     "Full API Key": "Khóa API đầy đủ",
     "Full Base URL (supports": "URL cơ sở đầy đủ (hỗ trợ",
     "Full Code": "Mã đầy đủ",
