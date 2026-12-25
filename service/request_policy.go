@@ -47,14 +47,17 @@ type RequestPolicyState struct {
 	// StreamFirstByteTimeout is the policy's limit; StreamFirstByteTimeout
 	// (relay_error.go) decides whether an attempt gets it.
 	StreamFirstByteTimeout time.Duration
-	SelectedGroup          string
-	SessionMode            string
-	SessionModeSource      string
-	RuleName               string
-	Successful             bool
-	OutcomeRecorded        bool
-	mu                     sync.Mutex
-	events                 []PolicyEvent
+	// AvoidFailingChannels tries a channel that keeps failing the model after
+	// the others (channel_failing.go).
+	AvoidFailingChannels bool
+	SelectedGroup        string
+	SessionMode          string
+	SessionModeSource    string
+	RuleName             string
+	Successful           bool
+	OutcomeRecorded      bool
+	mu                   sync.Mutex
+	events               []PolicyEvent
 }
 
 func RequestPolicy(c *gin.Context) *RequestPolicyState {
@@ -68,6 +71,7 @@ func RequestPolicy(c *gin.Context) *RequestPolicyState {
 		StartedAt:              time.Now(),
 		RelayMaxAttempts:       policy.RelayMaxAttempts,
 		StreamFirstByteTimeout: time.Duration(policy.StreamFirstByteTimeoutSeconds) * time.Second,
+		AvoidFailingChannels:   policy.AvoidFailingChannels,
 	}
 	if c != nil {
 		c.Set(requestPolicyContextKey, state)

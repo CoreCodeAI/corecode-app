@@ -175,7 +175,7 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 			priorityRetry := max(groupRetry-affinityRetryOffset, 0)
 			logger.LogDebug(param.Ctx, "Auto selecting group: %s, priorityRetry: %d", autoGroup, priorityRetry)
 
-			candidate, groupErr := pickChannel(autoGroup, param.ModelName, priorityRetry, filters, untried)
+			candidate, groupErr := pickChannel(param.Ctx, autoGroup, param.ModelName, priorityRetry, filters, untried)
 			if groupErr != nil {
 				lookupErr = groupErr
 			}
@@ -221,7 +221,7 @@ func CacheGetRandomSatisfiedChannel(param *RetryParam) (*model.Channel, string, 
 		return nil, param.TokenGroup, lookupErr
 	}
 
-	channel, err := pickChannel(param.TokenGroup, param.ModelName, max(param.GetRetry()-affinityRetryOffset, 0), filters, untried)
+	channel, err := pickChannel(param.Ctx, param.TokenGroup, param.ModelName, max(param.GetRetry()-affinityRetryOffset, 0), filters, untried)
 	if err != nil {
 		return nil, param.TokenGroup, err
 	}
@@ -270,14 +270,21 @@ func untriedChannelFilters(c *gin.Context, filters []dto.ChannelFilter) []dto.Ch
 // pickChannel prefers a channel the request has not tried, from the highest
 // priority that has one. A failed channel's peers at the same priority are
 // reached before a lower priority, and a group whose every channel was tried
-// still retries one by the retry index.
-func pickChannel(group, modelName string, priorityRetry int, filters, untried []dto.ChannelFilter) (*model.Channel, error) {
+// still retries one by the retry index. In both passes a channel that is
+// failing the model comes after the others.
+func pickChannel(c *gin.Context, group, modelName string, priorityRetry int, filters, untried []dto.ChannelFilter) (*model.Channel, error) {
 	if untried != nil {
-		channel, err := model.GetRandomSatisfiedChannel(group, modelName, 0, untried)
+		channel, err := pickSteadyChannel(c, group, modelName, 0, untried)
 		if err != nil || channel != nil {
 			return channel, err
 		}
 	}
+	return pickSteadyChannel(c, group, modelName, priorityRetry, filters)
+}
+
+func pickSteadyChannel(c *gin.Context, group, modelName string, priorityRetry int, filters []dto.ChannelFilter) (*model.Channel, error) {
+	filters, failing := stepAroundFailing(c, group, modelName, filters)
+	recordFailingSkips(c, group, failing)
 	return model.GetRandomSatisfiedChannel(group, modelName, priorityRetry, filters)
 }
 
@@ -362,19 +369,26 @@ type ChannelSelectError struct {
 	NoAvailableChannel bool
 }
 
-// affinityWithinTopPriority reports whether a session's remembered channel may
-// serve it from group: always for a strict session or with
-// prefer_top_priority off, otherwise only while the channel is in the highest
-// priority tier the group offers the model. A lower tier is a fallback: a
-// session that failed over to it, or a token that last landed there, goes back
-// to the higher tier on its next request. The skip is recorded in the
-// request's decision log.
-func affinityWithinTopPriority(c *gin.Context, group string, modelName string, channelID int, filters []dto.ChannelFilter) bool {
+// affinityMayServe reports whether a session's remembered channel may serve it
+// from group: always for a strict session, never while the channel is failing
+// the model and another can take it, and with prefer_top_priority only while
+// the channel is in the highest priority tier the group offers the model. A
+// lower tier is a fallback: a session that failed over to it, or a token that
+// last landed there, goes back to the higher tier on its next request. The
+// skip is recorded in the request's decision log.
+func affinityMayServe(c *gin.Context, group string, modelName string, channelID int, filters []dto.ChannelFilter) bool {
 	setting := operation_setting.GetChannelAffinitySetting()
-	if setting == nil || !setting.PreferTopPriority || RequestPolicy(c).SessionMode == "strict" {
+	if setting == nil || RequestPolicy(c).SessionMode == "strict" {
 		return true
 	}
-	if model.IsChannelInTopPriority(group, modelName, channelID, filters) {
+	// A failing channel is no tier to go back to, so the session stays on its
+	// fallback until the channel answers again.
+	filters, failing := stepAroundFailing(c, group, modelName, filters)
+	if slices.Contains(failing, channelID) {
+		return false
+	}
+	if !setting.PreferTopPriority || model.IsChannelInTopPriority(group, modelName, channelID, filters) {
+		recordFailingSkips(c, group, failing)
 		return true
 	}
 	RequestPolicy(c).AddEvent(PolicyEvent{ChannelID: channelID, Group: group, Decision: PolicyDecision{Action: "skip", Reason: "below_top_priority", Source: "routing"}})
@@ -446,7 +460,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 					userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 					for _, g := range GetRequestAutoGroups(c, userGroup) {
 						if model.IsChannelEnabledForGroupModel(g, modelName, preferred.Id) {
-							if !affinityWithinTopPriority(c, g, modelName, preferred.Id, constraints.Filters) {
+							if !affinityMayServe(c, g, modelName, preferred.Id, constraints.Filters) {
 								break
 							}
 							selectGroup = g
@@ -458,7 +472,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 						}
 					}
 				} else if model.IsChannelEnabledForGroupModel(usingGroup, modelName, preferred.Id) &&
-					affinityWithinTopPriority(c, usingGroup, modelName, preferred.Id, constraints.Filters) {
+					affinityMayServe(c, usingGroup, modelName, preferred.Id, constraints.Filters) {
 					channel = preferred
 					selectGroup = usingGroup
 					affinityUsable = true

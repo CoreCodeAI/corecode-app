@@ -10468,6 +10468,9 @@
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Giá chính thức của mô hình này là bảng giá rúp của chính nhà cung cấp, nên bước này hoàn tác việc quy đổi sang đô la.",
     "Official ruble price": "Giá chính thức bằng rúp",
     "2xx is always excluded.": "2xx luôn bị loại trừ.",
+    "Step around failing channels": "Tránh các kênh liên tục lỗi",
+    "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "Khi một kênh lỗi với một mô hình ít nhất 5 lần trong một phút và chiếm từ 80% số lần thử, yêu cầu sẽ dùng các kênh khác trong nhóm trước. Sau một phút, một yêu cầu sẽ thử lại: có phản hồi thì khôi phục kênh, lỗi thì thời gian chờ tăng gấp đôi, tối đa 5 phút. Nếu không có kênh khác, kênh này vẫn được dùng như thường.",
+    "The channel keeps failing this model": "Kênh liên tục lỗi với mô hình này",
     "Streaming first byte timeout (seconds)": "Thời gian chờ byte đầu tiên khi streaming (giây)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Nếu hết thời gian này upstream chưa gửi gì và còn kênh khác khả dụng, yêu cầu sẽ chuyển sang kênh đó. Lần thử bị bỏ vẫn có thể bị upstream tính phí. Đặt 0 để tắt giới hạn này."
   },

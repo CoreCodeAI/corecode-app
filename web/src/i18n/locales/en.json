@@ -10468,6 +10468,9 @@
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.",
     "Official ruble price": "Official ruble price",
     "2xx is always excluded.": "2xx is always excluded.",
+    "Step around failing channels": "Step around failing channels",
+    "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.",
+    "The channel keeps failing this model": "The channel keeps failing this model",
     "Streaming first byte timeout (seconds)": "Streaming first byte timeout (seconds)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit."
   },

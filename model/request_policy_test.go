@@ -85,6 +85,9 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 			assert.Zero(t, defaults.StreamFirstByteTimeoutSeconds, "the limit is off until an operator sets it")
 			require.NoError(t, UpdateOption("RelayStreamFirstByteTimeoutSeconds", "60"))
 			assert.Equal(t, 60, CurrentRequestPolicy().StreamFirstByteTimeoutSeconds)
+			assert.False(t, defaults.AvoidFailingChannels, "routing is unchanged until an operator turns it on")
+			require.NoError(t, UpdateOption("RelayAvoidFailingChannels", "true"))
+			assert.True(t, CurrentRequestPolicy().AvoidFailingChannels)
 			require.NoError(t, UpdateOption("AutomaticRetryStatusCodes", "429,500-503"))
 			assert.Equal(t, "429,500-503", CurrentRequestPolicy().Options["AutomaticRetryStatusCodes"])
 			assert.Equal(t, "429,500-503", operation_setting.AutomaticRetryStatusCodesToString())
@@ -110,6 +113,9 @@ func TestRequestPolicyDatabaseMatrix(t *testing.T) {
 				assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"RelayStreamFirstByteTimeoutSeconds": value}))
 				assert.Same(t, snapshot, CurrentRequestPolicy())
 			}
+			assert.True(t, snapshot.AvoidFailingChannels, "the switch survives a reload")
+			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"RelayAvoidFailingChannels": "sometimes"}))
+			assert.Same(t, snapshot, CurrentRequestPolicy())
 			assert.Error(t, UpdateRequestPolicyOptions(map[string]string{"channel_affinity_setting.session_mode": "unknown"}))
 			assert.Same(t, snapshot, CurrentRequestPolicy())
 			for _, value := range []string{"-1", "1.5", "bad", strconv.Itoa(math.MaxInt)} {

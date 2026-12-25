@@ -28,11 +28,14 @@ type RequestPolicySnapshot struct {
 	// upstream's response headers while another channel can still take over.
 	// 0 disables it.
 	StreamFirstByteTimeoutSeconds int
-	RetryCodes                    []operation_setting.StatusCodeRange
-	DisableCodes                  []operation_setting.StatusCodeRange
-	DisableKeywords               []string
-	AutoDisable                   bool
-	Options                       map[string]string
+	// AvoidFailingChannels sends requests to a group's other channels first
+	// while one keeps failing the requested model.
+	AvoidFailingChannels bool
+	RetryCodes           []operation_setting.StatusCodeRange
+	DisableCodes         []operation_setting.StatusCodeRange
+	DisableKeywords      []string
+	AutoDisable          bool
+	Options              map[string]string
 }
 
 // maxStreamFirstByteTimeoutSeconds is the relay transport's own default wait for
@@ -60,6 +63,7 @@ func requestPolicyDefaultOptions() map[string]string {
 	defaults["RetryTimes"] = strconv.Itoa(common.RetryTimes)
 	defaults["RelayMaxAttempts"] = "0"
 	defaults["RelayStreamFirstByteTimeoutSeconds"] = "0"
+	defaults["RelayAvoidFailingChannels"] = "false"
 	defaults["AutomaticRetryStatusCodes"] = operation_setting.AutomaticRetryStatusCodesToString()
 	defaults["AutomaticDisableStatusCodes"] = operation_setting.AutomaticDisableStatusCodesToString()
 	defaults["AutomaticDisableKeywords"] = operation_setting.AutomaticDisableKeywordsToString()
@@ -74,7 +78,7 @@ func IsRequestPolicyOption(key string) bool {
 		return true
 	}
 	switch key {
-	case "AutomaticEnableChannelEnabled", "ChannelDisableThreshold", "monitor_setting.auto_test_channel_enabled", "monitor_setting.auto_test_channel_minutes", "monitor_setting.channel_test_concurrency", "monitor_setting.channel_test_mode", "RetryTimes", "RelayMaxAttempts", "RelayStreamFirstByteTimeoutSeconds", "AutomaticRetryStatusCodes", "AutomaticDisableChannelEnabled", "AutomaticDisableStatusCodes", "AutomaticDisableKeywords":
+	case "AutomaticEnableChannelEnabled", "ChannelDisableThreshold", "monitor_setting.auto_test_channel_enabled", "monitor_setting.auto_test_channel_minutes", "monitor_setting.channel_test_concurrency", "monitor_setting.channel_test_mode", "RetryTimes", "RelayMaxAttempts", "RelayStreamFirstByteTimeoutSeconds", "RelayAvoidFailingChannels", "AutomaticRetryStatusCodes", "AutomaticDisableChannelEnabled", "AutomaticDisableStatusCodes", "AutomaticDisableKeywords":
 		return true
 	}
 	return false
@@ -142,6 +146,10 @@ func BuildRequestPolicy(options map[string]string) (*RequestPolicySnapshot, erro
 	snapshot.StreamFirstByteTimeoutSeconds, err = strconv.Atoi(raw["RelayStreamFirstByteTimeoutSeconds"])
 	if err != nil || snapshot.StreamFirstByteTimeoutSeconds < 0 || snapshot.StreamFirstByteTimeoutSeconds > maxStreamFirstByteTimeoutSeconds {
 		return nil, fmt.Errorf("the stream first byte timeout must be between 0 and %d seconds", maxStreamFirstByteTimeoutSeconds)
+	}
+	snapshot.AvoidFailingChannels, err = strconv.ParseBool(raw["RelayAvoidFailingChannels"])
+	if err != nil {
+		return nil, fmt.Errorf("invalid boolean: RelayAvoidFailingChannels")
 	}
 	snapshot.AutoDisable, err = strconv.ParseBool(raw["AutomaticDisableChannelEnabled"])
 	if err != nil {

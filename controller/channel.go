@@ -1446,6 +1446,7 @@ func UpdateChannel(c *gin.Context) {
 		return
 	}
 	model.InitChannelCache()
+	service.ForgetFailingChannel(channel.Id)
 	if proxyChanged {
 		service.InvalidateProxyClient(originProxy)
 	}

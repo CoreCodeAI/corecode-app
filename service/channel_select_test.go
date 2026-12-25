@@ -3,6 +3,7 @@ package service
 import (
 	"fmt"
 	"testing"
+	"time"
 
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/pkg/jsplugin"
@@ -208,4 +209,84 @@ export function parseTaskResult() { return {}; }
 	require.Len(t, filters, 1)
 	assert.Equal(t, "route-alpha", filters[0].TaskPluginKey)
 	assert.Equal(t, []string{"route-alpha", "route-beta"}, filters[0].TaskPluginKeys)
+}
+
+// Each case plays attempts on one channel, in seconds from its first request,
+// and lists when other channels go first.
+func TestChannelHealthSetsAFailingChannelAside(t *testing.T) {
+	type attempt struct {
+		from, to int
+		answered bool
+	}
+	burst := func(from, count int, answered bool) (attempts []attempt) {
+		for i := range count {
+			attempts = append(attempts, attempt{from + i, from + i, answered})
+		}
+		return attempts
+	}
+	for name, test := range map[string]struct {
+		attempts []attempt
+		failing  []int
+		steady   []int
+	}{
+		"four failures are too few": {attempts: burst(0, 4, false), steady: []int{4}},
+		"five failures in a minute": {attempts: burst(0, 5, false), failing: []int{4, 63}, steady: []int{64}},
+		"failures spread over minutes": {
+			attempts: append(burst(0, 4, false), burst(70, 4, false)...), steady: []int{74},
+		},
+		"one answer in five attempts still fails": {
+			attempts: append(burst(0, 1, true), burst(1, 5, false)...), failing: []int{5},
+		},
+		"two answers outweigh five failures": {
+			attempts: append(burst(0, 2, true), burst(2, 5, false)...), steady: []int{7},
+		},
+		"an answer to the test ends it": {
+			attempts: append(burst(0, 5, false), attempt{64, 70, true}), failing: []int{63, 69}, steady: []int{70},
+		},
+		"the test keeps other requests off while it runs": {
+			attempts: append(burst(0, 5, false), attempt{64, 200, true}), failing: []int{64, 123}, steady: []int{124},
+		},
+		"each failed test doubles the wait up to five minutes": {
+			// Waits of 60, 120, 240 and 300 seconds, each from the failure.
+			attempts: append(burst(0, 5, false), attempt{64, 64, false}, attempt{184, 184, false}, attempt{424, 424, false}, attempt{724, 724, false}),
+			failing:  []int{183, 423, 723, 1023}, steady: []int{1024},
+		},
+		"an answer that began before the failures is no recovery": {
+			attempts: append(burst(1, 5, false), attempt{0, 30, true}), failing: []int{31},
+		},
+		"a last resort that answers ends it": {
+			attempts: append(burst(0, 5, false), attempt{20, 25, true}), failing: []int{24}, steady: []int{25},
+		},
+		"a last resort that fails does not lengthen the wait": {
+			attempts: append(burst(0, 5, false), attempt{20, 25, false}), failing: []int{63}, steady: []int{64},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			at := func(second int) time.Time { return time.Unix(1_800_000_000+int64(second), 0) }
+			key := channelModel{71, "gpt-6.3-astra"}
+			book := &channelHealthBook{entries: map[channelModel]*channelHealth{}}
+			begun := map[int]ChannelAttempt{}
+			failing := map[int]bool{}
+			for second := range 1100 {
+				for i, a := range test.attempts {
+					if a.from == second {
+						begun[i] = book.begin(key, at(second))
+					}
+				}
+				for i, a := range test.attempts {
+					if a.to == second {
+						book.finish(begun[i], a.answered, at(second))
+					}
+				}
+				failing[second] = len(book.failing(key.model, at(second))) > 0
+				assert.Empty(t, book.failing("gpt-6.2-sol", at(second)), "a channel fails model by model")
+			}
+			for _, second := range test.failing {
+				assert.True(t, failing[second], "other channels go first at %ds", second)
+			}
+			for _, second := range test.steady {
+				assert.False(t, failing[second], "the channel takes requests at %ds", second)
+			}
+		})
+	}
 }

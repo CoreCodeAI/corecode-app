@@ -30,15 +30,18 @@ import {
 import { Input } from '@/components/ui/input'
 
 import { SettingsCard } from '../components/settings-card'
+import { SettingsSwitchField } from '../components/settings-form-layout'
 import { safeNumberFieldProps } from '../utils/numeric-field'
 import type { RoutingPolicyFormValues } from './routing-form'
 
 export function RetrySection({
   supportsAttemptLimit,
   supportsFirstByteTimeout,
+  supportsAvoidFailing,
 }: {
   supportsAttemptLimit: boolean
   supportsFirstByteTimeout: boolean
+  supportsAvoidFailing: boolean
 }) {
   const { t } = useTranslation()
   const form = useFormContext<RoutingPolicyFormValues>()
@@ -119,6 +122,23 @@ export function RetrySection({
                 </FormDescription>
                 <FormMessage />
               </FormItem>
+            )}
+          />
+        )}
+        {supportsAvoidFailing && (
+          <FormField
+            control={form.control}
+            name='RelayAvoidFailingChannels'
+            render={({ field }) => (
+              <SettingsSwitchField
+                controlId='RelayAvoidFailingChannels'
+                checked={field.value}
+                onCheckedChange={field.onChange}
+                label={t('Step around failing channels')}
+                description={t(
+                  'When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.'
+                )}
+              />
             )}
           />
         )}

@@ -232,6 +232,26 @@ it('saves the streaming first byte timeout only on a server that offers it', asy
     options: { RelayStreamFirstByteTimeoutSeconds: '60' },
   })
 })
+it('turns on stepping around failing channels only on a server that offers it', async () => {
+  const name = 'Step around failing channels'
+  const { unmount } = show()
+  await screen.findByRole('spinbutton', { name: 'Maximum retries' })
+  expect(screen.queryByRole('switch', { name })).not.toBeInTheDocument()
+  unmount()
+
+  currentOptions.RelayAvoidFailingChannels = 'false'
+  show()
+  const toggle = await screen.findByRole('switch', { name })
+  expect(toggle).not.toBeChecked()
+  await userEvent.click(toggle)
+  await userEvent.click(screen.getByRole('button', { name: 'Save Changes' }))
+  await waitFor(() =>
+    expect(currentOptions.RelayAvoidFailingChannels).toBe('true')
+  )
+  expect(vi.mocked(api.patch).mock.calls.at(-1)?.[1]).toEqual({
+    options: { RelayAvoidFailingChannels: 'true' },
+  })
+})
 it('editing a rule and retries saves one draft without dropping transforms or extension fields', async () => {
   show()
   const retries = await screen.findByRole('spinbutton', {

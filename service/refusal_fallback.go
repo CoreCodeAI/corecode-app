@@ -229,7 +229,7 @@ func findFallbackChannel(c *gin.Context, info *relaycommon.RelayInfo, modelName 
 		return nil
 	}
 	for _, group := range groups {
-		channel, err := pickChannel(group, modelName, 0, filters, untriedChannelFilters(c, filters))
+		channel, err := pickChannel(c, group, modelName, 0, filters, untriedChannelFilters(c, filters))
 		if err != nil {
 			logger.LogError(c, common.LogText("refusal fallback: cannot select a channel for %s: %s", modelName, err.Error()))
 			continue

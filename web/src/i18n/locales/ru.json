@@ -10468,6 +10468,9 @@
     "This model's official price is the vendor's own ruble list price, so this step undoes the dollar conversion.": "Официальная цена этой модели — прайс-лист поставщика в рублях, поэтому этот шаг отменяет перевод в доллары.",
     "Official ruble price": "Официальная цена в рублях",
     "2xx is always excluded.": "2xx всегда исключены.",
+    "Step around failing channels": "Обходить сбоящие каналы",
+    "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "Если канал за минуту не справляется с моделью не менее 5 раз и это не менее 80% попыток, запросы сначала идут в другие каналы группы. Через минуту один запрос проверяет его: ответ возвращает канал, сбой удваивает ожидание, но не более чем до 5 минут. Если других каналов нет, он используется как обычно.",
+    "The channel keeps failing this model": "Канал постоянно даёт сбой на этой модели",
     "Streaming first byte timeout (seconds)": "Тайм-аут первого байта при стриминге (секунды)",
     "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Если за это время вышестоящий сервис ничего не прислал и доступен другой канал, запрос переходит на него. Прерванная попытка всё равно может быть оплачена у вышестоящего сервиса. 0 отключает этот лимит."
   },

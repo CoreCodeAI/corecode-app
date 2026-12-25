@@ -282,6 +282,8 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 		service.BeginSessionCaptureAttempt(c, channel)
 		relayInfo.FirstByteTimeout = service.StreamFirstByteTimeout(c, relayInfo, retryParam, common.RetryTimes-retryParam.GetRetry())
 
+		attempt := service.BeginChannelAttempt(c, channel.Id, retryParam.ModelName)
+
 		// The request plugins' reply checks read the answer this attempt
 		// writes; without a reply instance nothing changes.
 		finishReply := requestplugin.Reply(c, relayFormat, relayInfo)
@@ -296,6 +298,7 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			newAPIError = relayHandler(c, relayInfo)
 		}
 		finishReply()
+		attempt.Finish(c, newAPIError)
 		if newAPIError == nil {
 			service.EndSessionCaptureAttempt(c, relayInfo.UpstreamModelName, http.StatusOK, "ok")
 		} else {

@@ -57,6 +57,18 @@ func (r *refusalRelay) turn(tokenID int, session, messages string) (*httptest.Re
 	return recorder, r.calls
 }
 
+// letSessionsSwitch gives every session rule production's prefer mode. The
+// built-in Claude Code rule is strict: a session never leaves its channel.
+func letSessionsSwitch(t *testing.T) {
+	affinity := operation_setting.GetChannelAffinitySetting()
+	rules := affinity.Rules
+	t.Cleanup(func() { affinity.Rules = rules })
+	affinity.Rules = slices.Clone(rules)
+	for i := range affinity.Rules {
+		affinity.Rules[i].SessionMode, affinity.Rules[i].SkipRetryOnFailure = "prefer", false
+	}
+}
+
 func (r *refusalRelay) makePoolExclusive() {
 	r.channels["pool"].Setting = common.GetPointer(`{"session_exclusive":true}`)
 	r.reload()
@@ -97,15 +109,7 @@ func TestRelayServesASessionItsExclusiveChannelNeverSaw(t *testing.T) {
 // upstream, so its refusal has to move the request on.
 func TestRelayRetriesAnotherChannelWhenOneRefusesAForeignTurn(t *testing.T) {
 	r := newRefusalRelay(t, 3)
-	// The built-in Claude Code rule is strict: a session never leaves its
-	// channel. Production sets it to prefer.
-	affinity := operation_setting.GetChannelAffinitySetting()
-	rules := affinity.Rules
-	t.Cleanup(func() { affinity.Rules = rules })
-	affinity.Rules = slices.Clone(rules)
-	for i := range affinity.Rules {
-		affinity.Rules[i].SessionMode, affinity.Rules[i].SkipRetryOnFailure = "prefer", false
-	}
+	letSessionsSwitch(t)
 	pool, backup := "pool:"+opus55, "backup:"+opus55
 	r.fail[pool], r.failBody[pool] = http.StatusBadRequest, foreignTurnRefusal
 	response, calls := r.turn(903, uuid.NewString(), laterTurn)
