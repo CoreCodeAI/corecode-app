@@ -892,6 +892,8 @@ export const STATIC_I18N_KEYS = [
   'Redemption codes',
   'View redemption codes.',
   'Create, edit, and delete redemption codes.',
+  "View all customers' feedback and the replies.",
+  'Reply to feedback, change its status, and grant rewards.',
   'Groups',
   'View groups and prefill groups.',
   'Create, edit, and delete prefill groups.',

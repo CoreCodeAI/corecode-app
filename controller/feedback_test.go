@@ -230,6 +230,33 @@ func TestUpdateFeedbackRejectsOutOfRangeRewards(t *testing.T) {
 	assert.Equal(t, 1000, userQuota(t, 11))
 }
 
+func TestUpdateFeedbackRefusesAReplyToAnOlderVersion(t *testing.T) {
+	useFeedbackTestDB(t, "sqlite")
+	_, response := callFeedback(t, SubmitFeedback, http.MethodPost, "/api/feedback", validFeedback, 11)
+	require.Equal(t, true, response["success"], response)
+	var saved model.Feedback
+	require.NoError(t, model.DB.First(&saved).Error)
+	target := "/api/feedback/admin/" + strconv.Itoa(saved.Id)
+	reply := func(expected int64) string {
+		return `{"status":"resolved","admin_reply":"Fixed.","reward_usd":0.001,"expected_updated_time":` + strconv.FormatInt(expected, 10) + `}`
+	}
+	// The customer adds information a second after the report was read.
+	require.NoError(t, model.DB.Model(&saved).Update("updated_time", saved.UpdatedTime+1).Error)
+
+	_, response = callFeedback(t, UpdateFeedback, http.MethodPatch, target, reply(saved.UpdatedTime-1), 1)
+
+	assert.Equal(t, false, response["success"], response)
+	assert.Equal(t, 1000, userQuota(t, 11), "a refused update grants nothing")
+	var unchanged model.Feedback
+	require.NoError(t, model.DB.First(&unchanged, saved.Id).Error)
+	assert.Equal(t, model.FeedbackStatusPending, unchanged.Status)
+	assert.Empty(t, unchanged.AdminReply)
+
+	_, response = callFeedback(t, UpdateFeedback, http.MethodPatch, target, reply(unchanged.UpdatedTime), 1)
+	assert.Equal(t, true, response["success"], response)
+	assert.Equal(t, 1500, userQuota(t, 11))
+}
+
 func TestFeedbackReplyUnread(t *testing.T) {
 	for _, dialect := range []string{"sqlite", "mysql", "postgres"} {
 		t.Run(dialect, func(t *testing.T) {

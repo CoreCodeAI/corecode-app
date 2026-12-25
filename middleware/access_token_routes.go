@@ -76,13 +76,13 @@ var accessTokenRouteRules = map[string]accessTokenRouteRule{
 	"GET /api/feedback/self/unread":        accessTokenSessionRule,
 	"POST /api/feedback/self/seen":         accessTokenSessionRule,
 	"POST /api/feedback/self/:id/messages": accessTokenSessionRule,
-	"GET /api/feedback/admin":              accessTokenSessionRule,
+	"GET /api/feedback/admin":              accessTokenScopeRule("feedback:read"),
 	"GET /api/campaign-links":              accessTokenScopeRule("user:read"),
 	"POST /api/campaign-links":             accessTokenSessionRule,
 	"PUT /api/campaign-links/:id/archived": accessTokenSessionRule,
 	"GET /api/campaign-links/stats":        accessTokenScopeRule("user:read"),
-	"GET /api/feedback/admin/open-count":   accessTokenSessionRule,
-	"PATCH /api/feedback/admin/:id":        accessTokenSessionRule,
+	"GET /api/feedback/admin/open-count":   accessTokenScopeRule("feedback:read"),
+	"PATCH /api/feedback/admin/:id":        accessTokenScopeRule("feedback:write"),
 
 	// router/api-router.go: /api/invoice
 	"GET /api/invoice/config":             accessTokenSessionRule,
