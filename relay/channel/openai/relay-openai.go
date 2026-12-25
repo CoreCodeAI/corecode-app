@@ -210,6 +210,7 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	if !containStreamUsage {
 		usage = service.ResponseText2Usage(c, responseTextBuilder.String(), info.UpstreamModelName, info.GetEstimatePromptTokens())
 		usage.CompletionTokens += toolCount * 7
+		service.FloorClientGonePrompt(info, usage)
 	}
 
 	applyUsagePostProcessing(info, usage, common.StringToByteSlice(usageFrame))
