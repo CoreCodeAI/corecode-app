@@ -417,6 +417,45 @@ func TestTokenAuthRejectsKeysOfDeletedUser(t *testing.T) {
 	}
 }
 
+// Claude Code retries a 401 ten times unless the answer says not to. A database
+// failure may pass, so it must not carry that header.
+func TestTokenAuthTellsClientsNotToRetryAnInvalidKey(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	gin.SetMode(gin.TestMode)
+	setupDashboardAuthMiddlewareTest(t)
+	require.NoError(t, model.DB.AutoMigrate(&model.Token{}))
+	t.Setenv("LOG_SQL_DSN", "")
+	require.NoError(t, model.InitLogDB())
+	router := gin.New()
+	router.GET("/v1/messages", TokenAuth(), func(c *gin.Context) { c.Status(http.StatusOK) })
+	user := createMiddlewarePATUser(t, "retry-key-owner", "retry-key-owner-pat")
+	for key, status := range map[string]int{
+		"enabledkey0123456789abcdefghijklmnopqrstuvwxyz01": common.TokenStatusEnabled,
+		"disabledkey012345678abcdefghijklmnopqrstuvwxyz01": common.TokenStatusDisabled,
+	} {
+		require.NoError(t, model.DB.Create(&model.Token{
+			UserId: user.Id, Key: key, Name: key[:8], Status: status, ExpiredTime: -1, UnlimitedQuota: true,
+		}).Error)
+	}
+
+	accepted := middlewareBearerRequest(router, "/v1/messages", "sk-enabledkey0123456789abcdefghijklmnopqrstuvwxyz01")
+	assert.Equal(t, http.StatusOK, accepted.Code)
+	assert.Empty(t, accepted.Header().Get("X-Should-Retry"))
+	for name, key := range map[string]string{
+		"unknown":  "sk-neverissued",
+		"disabled": "sk-disabledkey012345678abcdefghijklmnopqrstuvwxyz01",
+	} {
+		rejected := middlewareBearerRequest(router, "/v1/messages", key)
+		assert.Equal(t, http.StatusUnauthorized, rejected.Code, name)
+		assert.Equal(t, "false", rejected.Header().Get("X-Should-Retry"), name)
+	}
+
+	require.NoError(t, model.DB.Migrator().DropTable(&model.Token{}))
+	failed := middlewareBearerRequest(router, "/v1/messages", "sk-neverissued")
+	assert.Equal(t, http.StatusInternalServerError, failed.Code)
+	assert.Empty(t, failed.Header().Get("X-Should-Retry"))
+}
+
 func createMiddlewareScopedToken(t *testing.T, userID int, expiresAt int64, scopes ...string) (string, *model.UserAccessToken) {
 	t.Helper()
 	suffix, err := common.GenerateRandomCharsKey(43)
