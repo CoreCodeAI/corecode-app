@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -116,6 +117,21 @@ func (b *brokenStreamBody) Read(p []byte) (int, error) {
 
 func (b *brokenStreamBody) Close() error { return nil }
 
+// deliveryRecorder closes delivered once text has reached the client.
+type deliveryRecorder struct {
+	*httptest.ResponseRecorder
+	text      string
+	delivered chan struct{}
+	once      sync.Once
+}
+
+func (r *deliveryRecorder) Flush() {
+	r.ResponseRecorder.Flush()
+	if strings.Contains(r.Body.String(), r.text) {
+		r.once.Do(func() { close(r.delivered) })
+	}
+}
+
 // A client that leaves before the usage arrives owes its estimated prompt at the
 // cache-read rate on every OpenAI stream path. An upstream that breaks off while
 // the client is still there logs the estimate as uncached input and is marked as
@@ -134,11 +150,12 @@ func TestStreamClientGoneBeforeUsageBillsCacheReadFloor(t *testing.T) {
 		mode    int
 		chunk   string
 		handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.NewAPIError)
+		holds   bool // writes a chunk only when the next one arrives
 	}{
-		{"chat", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, chatChunk, OaiStreamHandler},
-		{"responses", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, responsesChunk, OaiResponsesStreamHandler},
-		{"chat via responses", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, responsesChunk, OaiResponsesToChatStreamHandler},
-		{"responses via chat", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, chatChunk, OaiChatToResponsesStreamHandler},
+		{"chat", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, chatChunk, OaiStreamHandler, true},
+		{"responses", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, responsesChunk, OaiResponsesStreamHandler, false},
+		{"chat via responses", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, responsesChunk, OaiResponsesToChatStreamHandler, false},
+		{"responses via chat", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, chatChunk, OaiChatToResponsesStreamHandler, false},
 	} {
 		for _, clientGone := range []bool{true, false} {
 			name, wantCached := path.name+"/upstream breaks", 0
@@ -148,11 +165,23 @@ func TestStreamClientGoneBeforeUsageBillsCacheReadFloor(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
+				client := &deliveryRecorder{ResponseRecorder: httptest.NewRecorder(), text: "hello", delivered: make(chan struct{})}
 				onEnd := func() {}
 				if clientGone {
-					onEnd = cancel
+					// A client that leaves while the chunk is being written can
+					// end the stream as a failed write instead.
+					onEnd = func() {
+						if !path.holds {
+							select {
+							case <-client.delivered:
+							case <-time.After(10 * time.Second):
+								t.Error("the chunk never reached the client")
+							}
+						}
+						cancel()
+					}
 				}
-				c, _ := gin.CreateTestContext(httptest.NewRecorder())
+				c, _ := gin.CreateTestContext(client)
 				c.Request = httptest.NewRequest(http.MethodPost, "/", nil).WithContext(ctx)
 				info := &relaycommon.RelayInfo{
 					OriginModelName: "gpt-4o", RelayFormat: path.format, RelayMode: path.mode, IsStream: true, DisablePing: true, StartTime: time.Now(),
