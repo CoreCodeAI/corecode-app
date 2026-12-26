@@ -86,10 +86,17 @@ func refusalFallbackListSeparator(r rune) bool {
 // fallback model rather than counted against the customer. An empty category is
 // named by RefusalFallbackNoCategory.
 func (s RefusalFallbackSetting) FallbackCategory(category string) bool {
+	return refusalCategoryListed(s.Categories, category)
+}
+
+// refusalCategoryListed reports whether list, separated by commas or
+// whitespace, names a refusal category. An empty category is named by
+// RefusalFallbackNoCategory.
+func refusalCategoryListed(list, category string) bool {
 	if category == "" {
 		category = RefusalFallbackNoCategory
 	}
-	for _, listed := range strings.FieldsFunc(s.Categories, refusalFallbackListSeparator) {
+	for _, listed := range strings.FieldsFunc(list, refusalFallbackListSeparator) {
 		if strings.EqualFold(listed, category) {
 			return true
 		}

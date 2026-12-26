@@ -490,6 +490,11 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	logModel := relayInfo.GetBillingModelName()
 	charge := chargeText(ctx, relayInfo, billingUsage)
 	summary, tieredResult, billingUsage := charge.summary, charge.tieredResult, charge.usage
+	unbilled := isUnbilledRefusal(ctx, summary)
+	if unbilled {
+		summary.Quota = 0
+		extraContent = append(extraContent, common.NewMessage("The model declined this request before any output, so nothing was charged"))
+	}
 
 	for _, item := range summary.ToolSurchargeItems {
 		q := decimal.NewFromFloat(item.Price).
@@ -554,7 +559,7 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	if message := appendRefusalFallbackForLog(ctx, relayInfo, other); message != nil {
 		extraContent = append(extraContent, message)
 	}
-	if message := lowerPriceMessage(ctx, relayInfo); message != nil {
+	if message := lowerPriceMessage(ctx, relayInfo); message != nil && !unbilled {
 		extraContent = append(extraContent, message)
 	}
 	if billingUsage != nil && billingUsage.CompletionTokenDetails.ReasoningTokens > 0 {
@@ -629,6 +634,15 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		PromptIncludesCache: promptIncludesCache,
 	})
 	relayInfo.PerformanceOutputTokens = int64(summary.CompletionTokens)
+}
+
+// isUnbilledRefusal reports whether this charge is for a request the upstream
+// refused before any output, in a category that is not billed. A refusal partway
+// through is billed for its input and the output so far, whatever its category.
+func isUnbilledRefusal(ctx *gin.Context, summary textQuotaSummary) bool {
+	return summary.Quota > 0 && summary.CompletionTokens == 0 &&
+		common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamRefusal) &&
+		operation_setting.GetRefusalBillingSetting().Unbilled(common.GetContextKeyString(ctx, constant.ContextKeyUpstreamRefusalCategory))
 }
 
 // appendUpstreamRefusalForLog tells the log owner the upstream refused this

@@ -23,6 +23,9 @@ type ClaudeResponseInfo struct {
 	Usage        *dto.Usage
 	Done         bool
 
+	// contentStarted is set by the first content block.
+	contentStarted bool
+
 	// Only snapshots synthesized from partial display usage may be refreshed by
 	// later display deltas. Serialized BillingUsage always remains authoritative.
 	billingUsageSynthesized bool
@@ -494,6 +497,17 @@ func setMessageDeltaUsageInt(data string, path string, localValue int) string {
 	return patchedData
 }
 
+// refusedBeforeOutput reports whether this message_delta ends the stream with a
+// refusal that came before any output. message_start counts an output token or
+// two before there is any, and such a refusal leaves that count as it was.
+func refusedBeforeOutput(messageDelta *dto.ClaudeResponse, claudeInfo *ClaudeResponseInfo) bool {
+	if claudeInfo.contentStarted || messageDelta.Delta == nil || messageDelta.Delta.StopReason == nil ||
+		!strings.EqualFold(*messageDelta.Delta.StopReason, "refusal") {
+		return false
+	}
+	return messageDelta.Usage.OutputTokens == 0 || messageDelta.Usage.OutputTokens == claudeInfo.Usage.CompletionTokens
+}
+
 func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *dto.ChatCompletionsStreamResponse, claudeInfo *ClaudeResponseInfo) bool {
 	if claudeInfo == nil {
 		return false
@@ -549,7 +563,9 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 			if cacheCreation1h := claudeResponse.Usage.GetCacheCreation1hTokens(); cacheCreation1h > 0 {
 				claudeInfo.Usage.ClaudeCacheCreation1hTokens = cacheCreation1h
 			}
-			if claudeResponse.Usage.OutputTokens > 0 {
+			if refusedBeforeOutput(claudeResponse, claudeInfo) {
+				claudeInfo.Usage.CompletionTokens = 0
+			} else if claudeResponse.Usage.OutputTokens > 0 {
 				claudeInfo.Usage.CompletionTokens = claudeResponse.Usage.OutputTokens
 			}
 			// message_delta usage is cumulative: a reported breakdown (even 0)
@@ -566,6 +582,7 @@ func FormatClaudeResponseInfo(claudeResponse *dto.ClaudeResponse, oaiResponse *d
 
 		claudeInfo.Done = true
 	} else if claudeResponse.Type == "content_block_start" {
+		claudeInfo.contentStarted = true
 		// Tool calls are most of an agent turn's output; count them for usage fallback.
 		if block := claudeResponse.ContentBlock; block != nil && block.Type == "tool_use" {
 			claudeInfo.ResponseText.WriteString(block.Name)

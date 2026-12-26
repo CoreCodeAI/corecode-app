@@ -6602,6 +6602,7 @@
     "Upstream Response (billing-usage-openai)": "Phản hồi upstream (billing-usage-openai)",
     "Upstream returned no usage": "Thượng nguồn không trả về mức sử dụng",
     "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)": "Thượng nguồn không trả về mức sử dụng nên không tính phí (có thể do thượng nguồn hết thời gian chờ)",
+    "The model declined this request before any output, so nothing was charged": "Mô hình đã từ chối yêu cầu này trước khi có đầu ra nên không tính phí",
     "upstream services integrated": "dịch vụ thượng nguồn tích hợp",
     "Upstream Task ID": "ID tác vụ thượng nguồn",
     "Upstream task not found": "Không tìm thấy tác vụ ở thượng nguồn",
