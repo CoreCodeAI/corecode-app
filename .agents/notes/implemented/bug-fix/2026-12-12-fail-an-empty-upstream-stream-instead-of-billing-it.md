@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Superseded in part on 2026-12-26 by [charge nothing for an answer that broke off](2026-12-26-charge-nothing-for-an-answer-that-broke-off.md): a started Responses stream that broke off owes nothing.
+
 ## Problem
 
 Channel #21 is an OpenAI-type channel to a third party that serves Gemini models. When its own

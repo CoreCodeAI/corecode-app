@@ -308,6 +308,9 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		}
 		if service.IsResponsesTerminalEvent(streamResp.Type) {
 			info.ApplyVendorToolUsage([]byte(data))
+			// As for a chat upstream, an answer that hit its limit is a finished
+			// one. stopStream turns a failure into a failed one.
+			info.StreamStatus.MarkCompleted()
 		}
 		if streamResp.Type == "response.error" || streamResp.Type == "response.failed" {
 			upstreamFailed = true
@@ -337,6 +340,7 @@ func OaiResponsesToChatStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			}
 		}
 	})
+	info.StreamStatus.RequireTerminal()
 
 	if streamErr != nil {
 		if !upstreamFailed || state.UsageText() == "" {

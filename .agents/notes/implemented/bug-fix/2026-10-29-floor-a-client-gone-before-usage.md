@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Superseded in part on 2026-12-26 by [charge nothing for an answer that broke off](2026-12-26-charge-nothing-for-an-answer-that-broke-off.md): an upstream break that is not a client disconnect is not charged.
+
 ## Problem
 
 User 318 reported request `202610280840183417112358268d9d6u2PcFh20` on

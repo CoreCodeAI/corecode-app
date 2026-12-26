@@ -58,6 +58,8 @@ type StreamStatus struct {
 	errorStatus      int
 	incompleteReason string
 	expectsTerminal  bool
+	answered         bool
+	clientStalled    bool
 }
 
 // StreamOutcome holds classification facts only; upstream messages never
@@ -111,6 +113,47 @@ func (s *StreamStatus) RequireTerminal() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.expectsTerminal = true
+}
+
+// MarkAnswered records that the model finished its answer, for a protocol that
+// says so before its terminal event.
+func (s *StreamStatus) MarkAnswered() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.answered = true
+}
+
+// MarkClientStalled records that the client stopped reading for a while. The
+// upstream waits behind it and may drop the connection.
+func (s *StreamStatus) MarkClientStalled() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.clientStalled = true
+}
+
+// CutOff reports whether the answer broke off through no act of the client: the
+// stream ended before the model finished, and the client was still there and
+// reading. Protocols without RequireTerminal cannot tell, so they never do.
+func (s *StreamStatus) CutOff() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.expectsTerminal || s.response != ResponseOutcomeUnknown || s.answered || s.clientStalled {
+		return false
+	}
+	switch s.EndReason {
+	case StreamEndReasonEOF, StreamEndReasonScannerErr, StreamEndReasonTimeout, StreamEndReasonPanic:
+		return true
+	}
+	return false
 }
 
 // MarkCompleted, MarkIncomplete and MarkCancelled keep the first terminal seen;

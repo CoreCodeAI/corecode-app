@@ -207,6 +207,8 @@ export interface LogOtherData {
   upstream_refusal_category?: string
   /** The requested model, when another one answered after it refused. */
   fallback_from?: string
+  /** The answer broke off before it was finished, and nothing was charged. */
+  cut_off?: boolean
   admin_info?: {
     request_policy?: PolicyEvent[]
     request_plugins?: RequestPluginAdminStep[]

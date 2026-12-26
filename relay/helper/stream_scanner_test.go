@@ -11,6 +11,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"time"
 
 	"github.com/QuantumNous/new-api/constant"
@@ -755,4 +756,29 @@ func TestSetEventStreamHeadersBoundsStreamWritesByBudget(t *testing.T) {
 	require.NotEmpty(t, recorder.deadlines)
 	assert.False(t, recorder.deadlines[0].Before(before.Add(streamWriteTimeout+450*time.Second)))
 	assert.Contains(t, recorder.Body.String(), "data: AAAA")
+}
+
+// A client that stops reading holds the upstream back until it drops the
+// connection, which must not look like the upstream breaking off.
+func TestStreamScannerHandlerTellsAStalledClientFromABrokenUpstream(t *testing.T) {
+	previous := ClientStallLimit
+	ClientStallLimit = 20 * time.Millisecond
+	t.Cleanup(func() { ClientStallLimit = previous })
+
+	for _, tc := range []struct {
+		name  string
+		write time.Duration
+		want  bool
+	}{
+		{name: "client reads", want: true},
+		{name: "client stops reading", write: 60 * time.Millisecond},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, resp, info := setupStreamTest(t, io.MultiReader(strings.NewReader("data: {\"id\":1}\n"), iotest.ErrReader(io.ErrUnexpectedEOF)))
+			StreamScannerHandler(c, resp, info, func(string, *StreamResult) { time.Sleep(tc.write) })
+			info.StreamStatus.RequireTerminal()
+			assert.Equal(t, relaycommon.StreamEndReasonScannerErr, info.StreamStatus.EndReason)
+			assert.Equal(t, tc.want, info.StreamStatus.CutOff())
+		})
+	}
 }

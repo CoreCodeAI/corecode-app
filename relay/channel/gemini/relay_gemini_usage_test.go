@@ -1029,3 +1029,33 @@ func TestGeminiHandlersCountGroundingQueries(t *testing.T) {
 		})
 	}
 }
+
+// Gemini sends its usage along with the text, so only a finish reason says that
+// the answer is finished.
+func TestGeminiStreamIsCutOffOnlyBeforeTheFinishReason(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = previousTimeout })
+
+	const text = `{"candidates":[{"content":{"role":"model","parts":[{"text":"hello"}]}}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":1,"totalTokenCount":11}}`
+	const finish = `{"candidates":[{"content":{"role":"model","parts":[{"text":"."}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":2,"totalTokenCount":12}}`
+	for _, tc := range []struct {
+		name   string
+		chunks []string
+		cutOff bool
+	}{
+		{"midway", []string{text}, true},
+		{"after the finish reason", []string{text, finish}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/v1beta/models/gemini-3-pro-preview:streamGenerateContent", nil)
+			info := &relaycommon.RelayInfo{OriginModelName: "gemini-3-pro-preview", DisablePing: true, ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gemini-3-pro-preview"}}
+			resp := &http.Response{Body: io.NopCloser(strings.NewReader("data: " + strings.Join(tc.chunks, "\n\ndata: ") + "\n\n"))}
+			_, apiErr := geminiStreamHandler(c, info, resp, func(string, *dto.GeminiChatResponse) bool { return true })
+			require.Nil(t, apiErr)
+			assert.Equal(t, tc.cutOff, info.StreamStatus.CutOff())
+		})
+	}
+}

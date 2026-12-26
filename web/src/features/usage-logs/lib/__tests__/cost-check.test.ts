@@ -67,11 +67,12 @@ const opus: LogOtherData = {
 }
 
 describe('buildCostCheck', () => {
-  test('does not rebuild a charge for a refusal that cost nothing', () => {
+  test('does not rebuild a charge for a request that cost nothing', () => {
     const refusal = { ...opus, upstream_refusal: true }
     const free = log({ prompt_tokens: 1_000, quota: 0 })
     const charged = log({ prompt_tokens: 1_000, quota: 3_000 })
     expect(buildCostCheck(free, refusal)).toBeNull()
+    expect(buildCostCheck(free, { ...opus, cut_off: true })).toBeNull()
     expect(buildCostCheck(charged, refusal)?.status).toBe('match')
     expect(buildCostCheck(free, opus)?.status).toBe('adjusted')
   })

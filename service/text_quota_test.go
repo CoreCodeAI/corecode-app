@@ -1789,3 +1789,57 @@ func TestPostTextConsumeQuotaLogsMissingUsageAsStructuredContent(t *testing.T) {
 		map[string]any{"key": "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)"},
 	}, other["content_parts"])
 }
+
+// The log of an answer that broke off names no charge: neither the tokens nor
+// the tools the model had called cost anything.
+func TestPostTextConsumeQuotaChargesNothingForACutOffAnswer(t *testing.T) {
+	truncate(t)
+	const userID, channelID, message = 64, 64, "The answer broke off before it was finished, so nothing was charged"
+	seedUser(t, userID, 1_000_000)
+	seedChannel(t, channelID)
+	gin.SetMode(gin.TestMode)
+	for _, tc := range []struct {
+		name   string
+		finish func(*relaycommon.StreamStatus)
+		charge bool
+	}{
+		{name: "finished", finish: (*relaycommon.StreamStatus).MarkCompleted, charge: true},
+		{name: "broke off", finish: func(*relaycommon.StreamStatus) {}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest("POST", "/v1/responses", nil)
+			info := &relaycommon.RelayInfo{
+				UserId: userID, OriginModelName: "o1", UsingGroup: "default", StartTime: time.Now(), IsStream: true,
+				RelayFormat: types.RelayFormatOpenAIResponses, ChannelMeta: &relaycommon.ChannelMeta{ChannelId: channelID},
+				PriceData:    hosttypes.PriceData{ModelRatio: 5, CompletionRatio: 5, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+				StreamStatus: relaycommon.NewStreamStatus(),
+				ResponsesUsageInfo: &relaycommon.ResponsesUsageInfo{BuiltInTools: map[string]*relaycommon.BuildInToolInfo{
+					dto.BuildInToolWebSearchPreview: {CallCount: 1},
+				}},
+			}
+			info.StreamStatus.RequireTerminal()
+			tc.finish(info.StreamStatus)
+			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonEOF, nil)
+
+			PostTextConsumeQuota(ctx, info, &dto.Usage{PromptTokens: 1000, CompletionTokens: 10, TotalTokens: 1010}, nil)
+
+			log := getLastLog(t)
+			require.NotNil(t, log)
+			var other map[string]any
+			require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+			assert.Equal(t, 1000, log.PromptTokens)
+			if tc.charge {
+				assert.Positive(t, log.Quota)
+				assert.Contains(t, log.Content, "called 1 times")
+				assert.Contains(t, other, "tool_surcharges")
+				assert.NotContains(t, other, "cut_off")
+				return
+			}
+			assert.Zero(t, log.Quota)
+			assert.Equal(t, message, log.Content)
+			assert.NotContains(t, other, "tool_surcharges")
+			assert.Equal(t, true, other["cut_off"])
+		})
+	}
+}

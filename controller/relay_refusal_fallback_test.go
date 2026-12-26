@@ -57,6 +57,9 @@ type refusalRelay struct {
 	model    string // the model send asks for
 	stream   bool   // whether turn asks for a stream; send takes it as an argument
 	held     []int  // quota taken from the user when each upstream call arrives
+
+	lastEvent string // a stream breaks off after this event
+	ending    string // how: "closed", "lost" or "silent"
 }
 
 func newRefusalRelay(t *testing.T, retryTimes int) *refusalRelay {
@@ -163,7 +166,24 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 		return
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
-	event := func(name, data string) { _, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, data) }
+	broken := false
+	event := func(name, data string) {
+		if broken {
+			return
+		}
+		_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, data)
+		if name != r.lastEvent {
+			return
+		}
+		broken = true
+		w.(http.Flusher).Flush()
+		switch r.ending {
+		case "lost":
+			panic(http.ErrAbortHandler)
+		case "silent":
+			<-req.Context().Done()
+		}
+	}
 	event("message_start", fmt.Sprintf(`{"type":"message_start","message":{"id":"msg","type":"message","role":"assistant","model":%q,"content":[],"usage":{"input_tokens":1000,"output_tokens":1}}}`, body.Model))
 	if !noOutput {
 		event("content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`)

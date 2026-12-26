@@ -180,3 +180,39 @@ func TestStreamStatus_Summary_NilSafe(t *testing.T) {
 	var s *StreamStatus
 	assert.Equal(t, "StreamStatus<nil>", s.Summary())
 }
+
+func TestStreamStatusCutOff(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		end  StreamEndReason
+		mark func(*StreamStatus)
+		want bool
+	}{
+		{name: "upstream closed the stream", end: StreamEndReasonEOF, want: true},
+		{name: "upstream connection failed", end: StreamEndReasonScannerErr, want: true},
+		{name: "upstream went silent", end: StreamEndReasonTimeout, want: true},
+		{name: "relay panicked", end: StreamEndReasonPanic, want: true},
+		{name: "client left", end: StreamEndReasonClientGone},
+		{name: "keepalive could not reach the client", end: StreamEndReasonPingFail},
+		{name: "handler stopped the stream", end: StreamEndReasonHandlerStop},
+		{name: "stream said it was done", end: StreamEndReasonDone},
+		{name: "terminal event arrived", end: StreamEndReasonEOF, mark: (*StreamStatus).MarkCompleted},
+		{name: "answer hit its limit", end: StreamEndReasonEOF, mark: func(s *StreamStatus) { s.MarkIncomplete("max_output_tokens") }},
+		{name: "upstream reported a failure", end: StreamEndReasonEOF, mark: func(s *StreamStatus) { s.MarkFailed("server_error", "", 0) }},
+		{name: "answer ended before the terminal event", end: StreamEndReasonScannerErr, mark: (*StreamStatus).MarkAnswered},
+		{name: "client had stopped reading", end: StreamEndReasonScannerErr, mark: (*StreamStatus).MarkClientStalled},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStreamStatus()
+			if tc.mark != nil {
+				tc.mark(s)
+			}
+			s.SetEndReason(tc.end, nil)
+			assert.False(t, s.CutOff(), "a protocol without a terminal event cannot tell")
+			s.RequireTerminal()
+			assert.Equal(t, tc.want, s.CutOff())
+		})
+	}
+	assert.False(t, (*StreamStatus)(nil).CutOff())
+}
