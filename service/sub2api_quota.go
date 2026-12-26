@@ -46,24 +46,25 @@ type sub2APIQuotaSnapshot struct {
 }
 
 type sub2APIQuotaAccount struct {
-	ID             int64               `json:"id"`
-	Name           string              `json:"name"`
-	Platform       string              `json:"platform"`
-	Type           string              `json:"type"`
-	Available      bool                `json:"available"`
-	Blocked        string              `json:"blocked,omitempty"`
-	BlockedTill    *time.Time          `json:"blocked_until,omitempty"`
-	Concurrency    int                 `json:"concurrency"`
-	Priority       int                 `json:"priority"`
-	GroupIDs       []int64             `json:"group_ids"`
-	ReadFailed     bool                `json:"read_failed,omitempty"`
-	SampledAt      *time.Time          `json:"sampled_at"`
-	FiveHour       *sub2APIQuotaWindow `json:"five_hour"`
-	SevenDay       *sub2APIQuotaWindow `json:"seven_day"`
-	SevenDayFable  *sub2APIQuotaWindow `json:"seven_day_fable,omitempty"`
-	SevenDaySonnet *sub2APIQuotaWindow `json:"seven_day_sonnet,omitempty"`
-	NeedsReauth    bool                `json:"needs_reauth,omitempty"`
-	Banned         bool                `json:"banned,omitempty"`
+	ID                 int64               `json:"id"`
+	Name               string              `json:"name"`
+	Platform           string              `json:"platform"`
+	Type               string              `json:"type"`
+	Available          bool                `json:"available"`
+	Blocked            string              `json:"blocked,omitempty"`
+	BlockedTill        *time.Time          `json:"blocked_until,omitempty"`
+	Concurrency        int                 `json:"concurrency"`
+	CurrentConcurrency int                 `json:"current_concurrency"`
+	Priority           int                 `json:"priority"`
+	GroupIDs           []int64             `json:"group_ids"`
+	ReadFailed         bool                `json:"read_failed,omitempty"`
+	SampledAt          *time.Time          `json:"sampled_at"`
+	FiveHour           *sub2APIQuotaWindow `json:"five_hour"`
+	SevenDay           *sub2APIQuotaWindow `json:"seven_day"`
+	SevenDayFable      *sub2APIQuotaWindow `json:"seven_day_fable,omitempty"`
+	SevenDaySonnet     *sub2APIQuotaWindow `json:"seven_day_sonnet,omitempty"`
+	NeedsReauth        bool                `json:"needs_reauth,omitempty"`
+	Banned             bool                `json:"banned,omitempty"`
 	// Today and Daily need accounts.stats.read; Daily is oldest first.
 	Today *sub2APIPoolDay  `json:"today,omitempty"`
 	Daily []sub2APIPoolDay `json:"daily,omitempty"`
@@ -91,19 +92,20 @@ type sub2APIQuotaWindow struct {
 }
 
 type sub2APIInventoryAccount struct {
-	ID           int64      `json:"id"`
-	Name         string     `json:"name"`
-	Concurrency  int        `json:"concurrency"`
-	Priority     int        `json:"priority"`
-	GroupIDs     []int64    `json:"group_ids"`
-	Platform     string     `json:"platform"`
-	Type         string     `json:"type"`
-	Status       string     `json:"status"`
-	Schedulable  bool       `json:"schedulable"`
-	ExpiresAt    *int64     `json:"expires_at"`
-	RateLimit    *time.Time `json:"rate_limit_reset_at"`
-	Overload     *time.Time `json:"overload_until"`
-	TemporaryBan *time.Time `json:"temp_unschedulable_until"`
+	ID                 int64      `json:"id"`
+	Name               string     `json:"name"`
+	Concurrency        int        `json:"concurrency"`
+	CurrentConcurrency int        `json:"current_concurrency"`
+	Priority           int        `json:"priority"`
+	GroupIDs           []int64    `json:"group_ids"`
+	Platform           string     `json:"platform"`
+	Type               string     `json:"type"`
+	Status             string     `json:"status"`
+	Schedulable        bool       `json:"schedulable"`
+	ExpiresAt          *int64     `json:"expires_at"`
+	RateLimit          *time.Time `json:"rate_limit_reset_at"`
+	Overload           *time.Time `json:"overload_until"`
+	TemporaryBan       *time.Time `json:"temp_unschedulable_until"`
 }
 
 func (a sub2APIInventoryAccount) available(now time.Time) bool {
@@ -265,7 +267,8 @@ func (c sub2APIQuotaClient) collect(ctx context.Context, now time.Time, previous
 				snapshot.Accounts = append(snapshot.Accounts, sub2APIQuotaAccount{
 					ID: account.ID, Name: account.Name, Platform: account.Platform, Type: account.Type,
 					Available: reason == "", Blocked: reason, BlockedTill: until,
-					Concurrency: account.Concurrency, Priority: account.Priority, GroupIDs: groups,
+					Concurrency: account.Concurrency, CurrentConcurrency: account.CurrentConcurrency,
+					Priority: account.Priority, GroupIDs: groups,
 				})
 			}
 		}

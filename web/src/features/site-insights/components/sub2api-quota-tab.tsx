@@ -841,9 +841,19 @@ function AccountsPanel(props: {
   const concurrencyCell = (account: Sub2APIQuotaAccount) => {
     const set = accountLimits.get(account.id)
     return set ? (
-      <ConcurrencyLine limits={set} onEdit={() => setEditing({ account })} />
+      <ConcurrencyLine
+        limits={set}
+        current={account.current_concurrency}
+        onEdit={() => setEditing({ account })}
+      />
     ) : (
-      <span>{account.concurrency ?? '-'}</span>
+      <span>
+        {account.current_concurrency == null
+          ? (account.concurrency ?? '-')
+          : `${account.current_concurrency}/${
+              account.concurrency === 0 ? '∞' : (account.concurrency ?? '-')
+            }`}
+      </span>
     )
   }
   const limitHint = platformLimits
@@ -913,7 +923,7 @@ function AccountsPanel(props: {
     },
     {
       key: 'slots',
-      label: t('Slots'),
+      label: t('Concurrency (current / limit)'),
       align: 'right',
       hint: t(
         'Concurrency, and the scheduling priority; a lower number goes first.'

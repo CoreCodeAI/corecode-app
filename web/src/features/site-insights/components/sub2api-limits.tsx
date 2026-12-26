@@ -71,13 +71,15 @@ function LimitButton(props: {
 /** The account's concurrency; selecting it edits. */
 export function ConcurrencyLine(props: {
   limits: AccountLimits
+  current?: number
   onEdit: () => void
 }) {
   const { t } = useTranslation()
   const { effective_concurrency: limit, concurrency: own } = props.limits
-  const text = `${limit === 0 ? t('No limit') : limit}${
-    own === null ? '' : ` · ${t('Own')}`
-  }`
+  const cap = limit === 0 ? '∞' : String(limit)
+  let reading = limit === 0 ? t('No limit') : cap
+  if (props.current != null) reading = `${props.current}/${cap}`
+  const text = `${reading}${own === null ? '' : ` · ${t('Own')}`}`
   return (
     <LimitButton
       label={t('Concurrency {{limit}}', { limit: text })}

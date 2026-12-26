@@ -10489,7 +10489,8 @@
     "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "某个渠道的某个模型 1 分钟内失败至少 5 次，且占尝试的八成以上时，请求先走同分组的其他渠道。1 分钟后用一个请求试探：成功就恢复，失败则等待时间加倍，最长 5 分钟。没有其他渠道时照常使用。",
     "The channel keeps failing this model": "该渠道的这个模型连续报错",
     "Streaming first byte timeout (seconds)": "流式首字节超时（秒）",
-    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "到时上游仍无任何返回且还有其他可用渠道时，请求换到其他渠道。被放弃的那次上游仍可能计费。0 关闭此上限。"
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "到时上游仍无任何返回且还有其他可用渠道时，请求换到其他渠道。被放弃的那次上游仍可能计费。0 关闭此上限。",
+    "Concurrency (current / limit)": "并发（进行中/上限）"
   },
   "Payment received!": "已收到付款！",
   "Failed to load plans": "加载套餐失败"

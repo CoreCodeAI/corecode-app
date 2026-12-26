@@ -289,6 +289,31 @@ describe('pool account limits', () => {
     ).toBeInTheDocument()
   })
 
+  it('shows current sessions over the concurrency limit when both are reported', async () => {
+    vi.mocked(getSub2APIQuota).mockResolvedValue({
+      configured: true,
+      failed: false,
+      snapshot: {
+        collected_at: inMinutes(-1),
+        accounts: [
+          { ...account(1, 62), current_concurrency: 2 },
+          { ...account(3, null), current_concurrency: 1 },
+        ],
+      },
+    })
+    renderPool()
+    expect(
+      (await accountRow('pool-1')).getByRole('button', {
+        name: 'Concurrency 2/3',
+      })
+    ).toHaveTextContent(/^2\/3$/)
+    expect(
+      (await accountRow('pool-3')).getByRole('button', {
+        name: 'Concurrency 1/6 · Own',
+      })
+    ).toHaveTextContent(/^1\/6 · Own$/)
+  })
+
   it('sets a default concurrency and says which accounts it moves', async () => {
     const dialog = await openDefaults()
     const slots = field(dialog, 'Concurrency')

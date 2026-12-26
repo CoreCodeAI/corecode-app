@@ -159,6 +159,7 @@ func TestSub2APIEnrichReadsStatsAndGroupsAndNamesWhatItCannotRead(t *testing.T) 
 		item := sub2APIQuotaTestInventoryItem(7, "anthropic", "oauth")
 		item["group_ids"] = []int64{2}
 		item["concurrency"] = 5
+		item["current_concurrency"] = 2
 		item["priority"] = 3
 		writeSub2APIQuotaTestEnvelope(w, map[string]any{"items": []any{item}, "pages": 1})
 	}
@@ -206,6 +207,7 @@ func TestSub2APIEnrichReadsStatsAndGroupsAndNamesWhatItCannotRead(t *testing.T) 
 		account := snapshot.Accounts[0]
 		assert.Equal(t, []int64{2}, account.GroupIDs)
 		assert.Equal(t, 5, account.Concurrency)
+		assert.Equal(t, 2, account.CurrentConcurrency)
 		assert.Equal(t, 3, account.Priority)
 		assert.True(t, account.NeedsReauth)
 		require.NotNil(t, account.FiveHour.Cost)
