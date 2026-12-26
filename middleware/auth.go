@@ -612,6 +612,15 @@ func hasModelListCredential(c *gin.Context) bool {
 	return ok
 }
 
+// abortInvalidToken rejects a request whose API key is invalid, and tells the
+// client that sending it again cannot help. Without X-Should-Retry, Claude Code
+// retries a 401 ten times over about 3 minutes before it shows the reason, and
+// `claude -p` prints nothing meanwhile.
+func abortInvalidToken(c *gin.Context) {
+	c.Header("X-Should-Retry", "false")
+	abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+}
+
 func TokenAuth() func(c *gin.Context) {
 	return func(c *gin.Context) {
 		// 先检测是否为ws
@@ -669,8 +678,7 @@ func TokenAuth() func(c *gin.Context) {
 				abortWithOpenAiMessage(c, http.StatusInternalServerError,
 					common.TranslateMessage(c, i18n.MsgDatabaseError))
 			} else {
-				abortWithOpenAiMessage(c, http.StatusUnauthorized,
-					common.TranslateMessage(c, i18n.MsgTokenInvalid))
+				abortInvalidToken(c)
 			}
 			return
 		}
@@ -694,7 +702,7 @@ func TokenAuth() func(c *gin.Context) {
 		userCache, err := model.GetUserCache(token.UserId)
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			// A self-deleted account keeps its API keys; they must read as invalid.
-			abortWithOpenAiMessage(c, http.StatusUnauthorized, common.TranslateMessage(c, i18n.MsgTokenInvalid))
+			abortInvalidToken(c)
 			return
 		}
 		if err != nil {
