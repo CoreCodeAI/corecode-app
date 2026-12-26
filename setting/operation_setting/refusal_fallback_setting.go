@@ -115,6 +115,14 @@ func (s RefusalFallbackSetting) cyberCategory(category string) bool {
 	return false
 }
 
+// MayAnswer reports whether modelName may answer a request that refusedBy
+// declined in this category. Enabled does not matter: a client can switch
+// models itself, as Claude Code does.
+func (s RefusalFallbackSetting) MayAnswer(refusedBy, category, modelName string) bool {
+	return s.FallbackCategory(category) &&
+		slices.ContainsFunc(s.Chain(refusedBy), func(name string) bool { return strings.EqualFold(name, modelName) })
+}
+
 // Chain is the models a refusal of modelName may be answered by, in order, or
 // nothing when the model has no chain. It names each model once and never
 // modelName itself, so a walk down it always ends.

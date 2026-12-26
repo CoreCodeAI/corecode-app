@@ -144,7 +144,8 @@ func CheckRiskGate(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIErr
 
 	// The refusal cache: the violation guard's suspensions and refused
 	// conversations follow the guard's own mode.
-	if verdict, apiErr := violationGuardVerdict(c, info); verdict != "" {
+	verdict, apiErr := violationGuardVerdict(c, info)
+	if verdict != "" && verdict != violationVerdictSwitch {
 		action := model.RiskGateActionObserved
 		if apiErr != nil {
 			action = model.RiskGateActionBlocked
@@ -152,7 +153,8 @@ func CheckRiskGate(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIErr
 		hit.record(model.RiskGateStageRefusalCache, verdict, "", action)
 		return apiErr
 	}
-	if gate.SimilarityEnabled {
+	// A switch repeats the refused message, which is always similar to itself.
+	if gate.SimilarityEnabled && verdict != violationVerdictSwitch {
 		if score := similarRefusal(latest); score >= gate.SimilarityThreshold {
 			return hit.apply(model.RiskGateStageRefusalCache, "similar", fmt.Sprintf("similarity %.2f", score), false)
 		}

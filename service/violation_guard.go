@@ -152,6 +152,10 @@ const (
 	violationVerdictClientCheck  = "client_check"
 	violationVerdictModelRefusal = "model_refusal"
 	violationVerdictResend       = "resend"
+	// violationVerdictSwitch lets the request pass: it asks a held
+	// conversation again of a model that may answer in place of the one that
+	// refused it.
+	violationVerdictSwitch = "switch"
 )
 
 // violationRefusedRecently reports whether the upstream refused one of the
@@ -175,8 +179,10 @@ func violationRefusedRecently(userId int) bool {
 // client checks the upstream keeps refusing, a request to an uncounted model
 // from an account whose requests to those models it keeps refusing, a request that resends a
 // conversation the upstream refused, or a request that repeats a held
-// conversation's refused request with no new human message. In observe mode it only logs what it would reject. When
-// the state cannot be loaded the request passes.
+// conversation's refused request with no new human message, unless it asks a
+// model that may answer in place of the one that refused. In observe mode it
+// only logs what it would reject. When the state cannot be loaded the request
+// passes.
 func CheckViolationGuard(c *gin.Context, info *relaycommon.RelayInfo) *types.NewAPIError {
 	_, apiErr := violationGuardVerdict(c, info)
 	return apiErr
@@ -184,7 +190,8 @@ func CheckViolationGuard(c *gin.Context, info *relaycommon.RelayInfo) *types.New
 
 // violationGuardVerdict is CheckViolationGuard that also reports what it
 // found, violationVerdictSuspended, violationVerdictClientCheck,
-// violationVerdictModelRefusal, violationVerdictConversation or violationVerdictResend, in either mode.
+// violationVerdictModelRefusal, violationVerdictConversation, violationVerdictResend
+// or violationVerdictSwitch, in either mode.
 // A rejection is a 400: Claude Code reads a 403 as a rejected API key and
 // shows "Credentials rejected" instead of the message.
 func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string, *types.NewAPIError) {
@@ -259,9 +266,21 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 	}
 	violationGuardState.RUnlock()
 	if blocked == nil && resent != nil {
+		fallback := operation_setting.GetRefusalFallbackSetting()
+		if fallback.MayAnswer(resent.ModelName, resent.Category, info.OriginModelName) {
+			return violationVerdictSwitch, nil
+		}
 		if !enforce {
 			logger.LogInfo(c, common.LogText("violation guard (observe): user %d resent a refused request unchanged; enforce mode would reject this request", info.UserId))
 			return violationVerdictResend, nil
+		}
+		// Claude Code asks the refusing model once more before it switches to
+		// another, and only a refusal makes it switch.
+		if strings.EqualFold(resent.ModelName, info.OriginModelName) && riskOfficialUA.MatchString(c.Request.UserAgent()) {
+			next := fallback.NextModel(info.OriginModelName, info.OriginModelName, resent.Category)
+			if next != "" && clientMayAsk(c, info, next) {
+				common.SetContextKey(c, constant.ContextKeyRepeatedRefusal, resent.Category)
+			}
 		}
 		RequestPolicy(c).AddEvent(PolicyEvent{ErrorCode: string(types.ErrorCodeViolationConversationBlocked), ErrorSource: "local", Decision: PolicyDecision{Action: "stop", Reason: "local_rejection", Source: "global"}, Health: "unchanged"})
 		return violationVerdictResend, types.NewErrorWithStatusCode(errors.New(i18n.T(c, i18n.MsgViolationResendBlocked)),
@@ -582,7 +601,7 @@ func applyViolationStrike(setting operation_setting.ViolationGuardSetting, recor
 		conversation.RefusedAt = now
 		conversation.Blocked = conversation.Blocked || seen || !setting.LenientCategory(record.Category)
 		if !seen {
-			conversation.Message = record.Excerpt
+			conversation.ModelName, conversation.Category, conversation.Message = record.ModelName, record.Category, record.Excerpt
 		}
 		violationGuardState.conversations[record.UserId][record.ConversationKey] = conversation
 	}

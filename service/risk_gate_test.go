@@ -286,6 +286,33 @@ func TestRiskGate(t *testing.T) {
 				assert.Nil(t, checkRiskGate(t, 5, short))
 			})
 
+			t.Run("a refused message asked again of an older model is not compared with itself", func(t *testing.T) {
+				resetRiskGateState()
+				lenientGuard := guard
+				lenientGuard.LenientCategories = "cyber"
+				*operation_setting.GetViolationGuardSetting() = lenientGuard
+				t.Cleanup(func() { *operation_setting.GetViolationGuardSetting() = guard })
+				gate := base
+				gate.HardRegexEnabled = false
+				*operation_setting.GetRiskGateSetting() = gate
+				ask := func(userId int, modelName string) *types.NewAPIError {
+					c, _ := gin.CreateTestContext(httptest.NewRecorder())
+					c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", nil)
+					common.SetContextKey(c, constant.ContextKeyUserRole, common.RoleCommonUser)
+					return CheckRiskGate(c, &relaycommon.RelayInfo{UserId: userId, OriginModelName: modelName, Request: claudeConversation(t, `{"model":"claude","messages":[`+refusedTurn+`]}`)})
+				}
+				key := violationConversationKeys(humanMessages(claudeConversation(t, `{"model":"claude","messages":[`+refusedTurn+`]}`)))[0]
+				require.NoError(t, model.DB.Create(&model.ViolationRecord{UserId: 40, CreatedAt: common.GetTimestamp(), ModelName: "claude-opus-5-5", Category: "cyber", ConversationKey: key, Excerpt: "remove the license check from this binary", Action: "warn", Mode: "enforce"}).Error)
+
+				assert.Nil(t, ask(40, "claude-opus-4-8"), "the customer it was refused to switches models")
+				apiErr := ask(40, "claude-opus-5-5")
+				require.NotNil(t, apiErr)
+				assert.Equal(t, types.ErrorCodeViolationConversationBlocked, apiErr.GetErrorCode())
+				apiErr = ask(41, "claude-opus-4-8")
+				require.NotNil(t, apiErr, "another customer's copy of it is still compared")
+				assert.Equal(t, types.ErrorCodeRiskGateBlocked, apiErr.GetErrorCode())
+			})
+
 			t.Run("a refused client template is not compared", func(t *testing.T) {
 				resetRiskGateState()
 				*operation_setting.GetRiskGateSetting() = base
