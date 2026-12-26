@@ -74,6 +74,8 @@ export type Sub2APIQuotaAccount = {
   blocked?: Sub2APIBlock
   blocked_until?: string
   concurrency?: number
+  /** Sub2API's live in-flight count when the inventory was collected. */
+  current_concurrency?: number
   priority?: number
   group_ids?: number[]
   /** The latest read failed; the windows below are the last successful read. */

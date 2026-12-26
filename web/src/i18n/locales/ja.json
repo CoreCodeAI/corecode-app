@@ -10489,7 +10489,8 @@
     "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "あるチャネルが 1 つのモデルで 1 分間に 5 回以上失敗し、それが試行の 80% 以上を占めると、リクエストは同じグループのほかのチャネルを先に使います。1 分後に 1 件のリクエストで確認し、応答があれば元に戻し、失敗すれば待ち時間を 2 倍（最長 5 分）にします。ほかにチャネルがなければ通常どおり使います。",
     "The channel keeps failing this model": "このモデルでチャネルの失敗が続いています",
     "Streaming first byte timeout (seconds)": "ストリーミングの初回バイトタイムアウト（秒）",
-    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "この時間内に上流から何も届かず、ほかに利用できるチャネルがある場合、リクエストはそのチャネルに移ります。中断した試行にも上流で課金されることがあります。0 でこの上限を無効にします。"
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "この時間内に上流から何も届かず、ほかに利用できるチャネルがある場合、リクエストはそのチャネルに移ります。中断した試行にも上流で課金されることがあります。0 でこの上限を無効にします。",
+    "Concurrency (current / limit)": "同時実行（進行中/上限）"
   },
   "Payment received!": "お支払いを受け付けました！",
   "Failed to load plans": "プランの読み込みに失敗しました"

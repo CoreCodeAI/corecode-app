@@ -111,6 +111,21 @@ async function tableReady() {
 }
 
 describe('PoolTab quota table', () => {
+  it('shows current sessions over the snapshot concurrency limit without live limits', async () => {
+    quotaMock.mockResolvedValue({
+      configured: true,
+      failed: false,
+      snapshot: {
+        collected_at: minutesAgo(1),
+        accounts: [account({ concurrency: 3, current_concurrency: 2 })],
+      },
+    })
+    renderPool()
+
+    const table = await tableReady()
+    expect(table.getByText('2/3')).toBeInTheDocument()
+  })
+
   it('shows a measured zero as 0% and a missing window as unknown', async () => {
     quotaMock.mockResolvedValue(
       view({

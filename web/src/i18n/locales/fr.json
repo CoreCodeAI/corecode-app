@@ -10489,7 +10489,8 @@
     "When a channel fails a model at least 5 times within a minute, and in at least 80% of attempts, requests go to the other channels of the group first. After a minute one request tests it: an answer restores the channel, a failure doubles the wait up to 5 minutes. With no other channel it is used as usual.": "Lorsqu'un canal échoue sur un modèle au moins 5 fois en une minute, et dans au moins 80 % des tentatives, les requêtes passent d'abord par les autres canaux du groupe. Après une minute, une requête le teste : une réponse rétablit le canal, un échec double l'attente, jusqu'à 5 minutes. Sans autre canal, il est utilisé normalement.",
     "The channel keeps failing this model": "Le canal échoue de façon répétée sur ce modèle",
     "Streaming first byte timeout (seconds)": "Délai du premier octet en streaming (secondes)",
-    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Si l'amont n'a encore rien envoyé et qu'un autre canal est disponible, la requête passe à ce canal. La tentative abandonnée peut quand même être facturée par l'amont. 0 désactive cette limite."
+    "If the upstream has sent nothing by then and another channel is available, the request moves to it. The abandoned attempt may still be billed upstream. 0 disables this limit.": "Si l'amont n'a encore rien envoyé et qu'un autre canal est disponible, la requête passe à ce canal. La tentative abandonnée peut quand même être facturée par l'amont. 0 désactive cette limite.",
+    "Concurrency (current / limit)": "Concurrence (en cours / limite)"
   },
   "Payment received!": "Paiement reçu !",
   "Failed to load plans": "Échec du chargement des forfaits"
