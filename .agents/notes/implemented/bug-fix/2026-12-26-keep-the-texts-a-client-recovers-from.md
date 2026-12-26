@@ -7,7 +7,8 @@ Status: implemented
 Since `2026-12-16-public-relay-errors.md`, a customer reads one fixed sentence for every upstream 400:
 "could not process this request. Check the model and request parameters." Claude Code decides from
 the vendor's sentence how to go on. Without it, it sends the same request again, and every later turn
-of the conversation fails too.
+of the conversation fails too. When the prompt is too long, `/compact` by hand fails the same way,
+because its own request is refused with the same fixed sentence.
 
 Claude Code 2.1.358 against a stand-in upstream, three to six turns per conversation:
 
