@@ -6602,6 +6602,7 @@
     "Upstream Response (billing-usage-openai)": "アップストリームレスポンス (billing-usage-openai)",
     "Upstream returned no usage": "上流から使用量が返されませんでした",
     "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)": "上流から使用量が返されなかったため課金されていません（上流のタイムアウトの可能性があります）",
+    "The model declined this request before any output, so nothing was charged": "モデルが出力前にこのリクエストを拒否したため、課金されていません",
     "upstream services integrated": "アップストリームサービス連携",
     "Upstream Task ID": "アップストリームタスク ID",
     "Upstream task not found": "上流でタスクが見つかりません",

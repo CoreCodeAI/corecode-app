@@ -48,6 +48,7 @@ type refusalRelay struct {
 	mu       sync.Mutex
 	calls    []string
 	refuse   map[string]string        // model -> refusal category
+	partway  bool                     // refusals come after the answer's text, not before any output
 	fail     map[string]int           // "channel:model" -> status
 	failBody map[string]string        // "channel:model" -> error message, "slow down" by default
 	delay    map[string]time.Duration // model or "channel:model" -> wait before the first byte
@@ -146,7 +147,14 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 	}
 	stop, content, output := `"stop_reason":"end_turn"`, `[{"type":"text","text":"ANSWER"}]`, 10
 	if refused {
-		stop, content, output = fmt.Sprintf(`"stop_reason":"refusal","stop_details":{"type":"refusal","category":%q}`, category), `[]`, 0
+		stop = fmt.Sprintf(`"stop_reason":"refusal","stop_details":{"type":"refusal","category":%q}`, category)
+		if category == "" {
+			stop = `"stop_reason":"refusal","stop_details":{"type":"refusal","category":null}`
+		}
+	}
+	noOutput := refused && !r.partway
+	if noOutput {
+		content, output = `[]`, 0
 	}
 	if !body.Stream {
 		w.Header().Set("Content-Type", "application/json")
@@ -155,8 +163,8 @@ func (r *refusalRelay) serve(channel string, w http.ResponseWriter, req *http.Re
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	event := func(name, data string) { _, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", name, data) }
-	event("message_start", fmt.Sprintf(`{"type":"message_start","message":{"id":"msg","type":"message","role":"assistant","model":%q,"content":[],"usage":{"input_tokens":1000,"output_tokens":0}}}`, body.Model))
-	if !refused {
+	event("message_start", fmt.Sprintf(`{"type":"message_start","message":{"id":"msg","type":"message","role":"assistant","model":%q,"content":[],"usage":{"input_tokens":1000,"output_tokens":1}}}`, body.Model))
+	if !noOutput {
 		event("content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`)
 		event("content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"ANSWER"}}`)
 		event("content_block_stop", `{"type":"content_block_stop","index":0}`)

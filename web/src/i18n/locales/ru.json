@@ -6602,6 +6602,7 @@
     "Upstream Response (billing-usage-openai)": "Ответ upstream (billing-usage-openai)",
     "Upstream returned no usage": "Upstream не вернул данные об использовании",
     "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)": "Upstream не вернул данные об использовании, поэтому ничего не списано (возможно, истекло время ожидания)",
+    "The model declined this request before any output, so nothing was charged": "Модель отклонила этот запрос до начала ответа, поэтому ничего не списано",
     "upstream services integrated": "интеграций с вышестоящими сервисами",
     "Upstream Task ID": "ID задачи вышестоящего сервиса",
     "Upstream task not found": "Задача не найдена в upstream",
