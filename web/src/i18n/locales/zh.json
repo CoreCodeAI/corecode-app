@@ -7450,6 +7450,7 @@
     "Sorted by schedule order: schedulable first, then the lower priority number.": "按调度顺序：可调度的在前，再按优先级数字从小到大。",
     "5-hour window": "5 小时窗口",
     "7-day window": "7 天窗口",
+    "No 7-day limit": "无 7 天限制",
     "Fable {{share}}": "Fable {{share}}",
     "Sonnet {{share}}": "Sonnet {{share}}",
     "Slots": "可用并发",

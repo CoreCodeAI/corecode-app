@@ -7450,6 +7450,7 @@
     "Sorted by schedule order: schedulable first, then the lower priority number.": "По порядку планирования: сначала доступные, затем меньший номер приоритета.",
     "5-hour window": "5-часовое окно",
     "7-day window": "7-дневное окно",
+    "No 7-day limit": "Нет 7-дневного лимита",
     "Fable {{share}}": "Fable {{share}}",
     "Sonnet {{share}}": "Sonnet {{share}}",
     "Slots": "Слоты",

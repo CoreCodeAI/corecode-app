@@ -7450,6 +7450,7 @@
     "Sorted by schedule order: schedulable first, then the lower priority number.": "スケジュール順：スケジュール可能なものが先、次に優先度の数字が小さい順。",
     "5-hour window": "5 時間ウィンドウ",
     "7-day window": "7 日ウィンドウ",
+    "No 7-day limit": "7 日間の制限なし",
     "Fable {{share}}": "Fable {{share}}",
     "Sonnet {{share}}": "Sonnet {{share}}",
     "Slots": "スロット",

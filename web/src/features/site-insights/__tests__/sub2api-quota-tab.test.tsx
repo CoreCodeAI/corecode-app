@@ -149,6 +149,29 @@ describe('PoolTab quota table', () => {
     expect(table.queryByText('100%')).not.toBeInTheDocument()
   })
 
+  it('shows no weekly limit when a successful account reports only 5-hour usage', async () => {
+    quotaMock.mockResolvedValue(
+      view({
+        snapshot: {
+          collected_at: minutesAgo(1),
+          accounts: [
+            account({ id: 1, seven_day: null }),
+            account({
+              id: 2,
+              seven_day: { utilization: 12, resets_at: minutesFromNow(600) },
+            }),
+            account({ id: 3, seven_day: null, read_failed: true }),
+          ],
+        },
+      })
+    )
+    renderPool()
+
+    const table = await tableReady()
+    expect(table.getAllByText('No 7-day limit')).toHaveLength(1)
+    expect(table.getByText('Unknown')).toBeInTheDocument()
+  })
+
   it('shows a 7-day column only when an account reports a weekly window', async () => {
     quotaMock.mockResolvedValue(view())
     const first = renderPool()
