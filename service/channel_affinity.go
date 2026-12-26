@@ -14,11 +14,13 @@ import (
 	"github.com/QuantumNous/new-api/constant"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/pkg/cachex"
+	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/setting/operation_setting"
 	"github.com/gin-gonic/gin"
 	"github.com/samber/hot"
+	"github.com/tidwall/gjson"
 )
 
 const (
@@ -27,6 +29,7 @@ const (
 	ginKeyChannelAffinityMeta        = "channel_affinity_meta"
 	ginKeyChannelAffinityLogInfo     = "channel_affinity_log_info"
 	ginKeyChannelAffinitySkipRetry   = "channel_affinity_skip_retry_on_failure"
+	ginKeyHeldByStrictChannel        = "held_by_strict_channel"
 	ginKeyChannelAffinityRetryOffset = "channel_affinity_retry_offset"
 
 	channelAffinityCacheNamespace           = "new-api:channel_affinity:v1"
@@ -884,9 +887,48 @@ func preferLastChannelWithoutKey(c *gin.Context, setting *operation_setting.Chan
 	return lastChannelID, true
 }
 
+// holdOnStrictChannel decides, and records for the rest of the request, whether
+// the channel its session or token used before keeps this request even if it
+// fails. A strict channel keeps a tool loop that replays thinking. It also keeps
+// a pinned session's request without history, such as a title: served elsewhere,
+// it would move the pin under the loop. A new prompt may leave, because the
+// relay drops the history's thinking when another channel refuses it.
+func holdOnStrictChannel(c *gin.Context, channel *model.Channel) bool {
+	held := false
+	if channel.SessionStrict() {
+		messages := requestMessages(c)
+		meta, _ := getChannelAffinityMeta(c)
+		held = relaycommon.TurnInProgressHasThinking(messages) ||
+			!meta.LastChannelFallback && meta.CacheKey != "" && !messages.Get(`#(role=="assistant")`).Exists()
+	}
+	c.Set(ginKeyHeldByStrictChannel, held)
+	return held
+}
+
+func requestMessages(c *gin.Context) gjson.Result {
+	storage, err := common.GetBodyStorage(c)
+	if err != nil || storage == nil {
+		return gjson.Result{}
+	}
+	raw, err := storage.Bytes()
+	if err != nil {
+		return gjson.Result{}
+	}
+	return gjson.GetBytes(raw, "messages")
+}
+
+// HeldByStrictChannel reports whether the request must succeed or fail on the
+// channel it was given.
+func HeldByStrictChannel(c *gin.Context) bool {
+	return c != nil && c.GetBool(ginKeyHeldByStrictChannel)
+}
+
 func ShouldSkipRetryAfterChannelAffinityFailure(c *gin.Context) bool {
 	if c == nil {
 		return false
+	}
+	if HeldByStrictChannel(c) {
+		return true
 	}
 	// In a session-exclusive group the exclusive binding owns the retry lock:
 	// new sessions may fail over until their first successful response,

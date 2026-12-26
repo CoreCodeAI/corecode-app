@@ -5529,6 +5529,8 @@
     "Session defaults": "세션 기본값",
     "Session Exclusivity": "세션 독점",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "우선순위가 높은 채널이 복구되어도 새 세션을 처음 서비스한 채널에 유지합니다. 해당 채널이 실패하면 세션은 이 설정이 꺼진 채널로 옮겨 가고 돌아오지 않습니다.",
+    "Strict Session": "세션 엄격 고정",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "도구 호출이 진행 중이면 이 채널이 실패해도 다른 채널로 전환하지 않으며, 클라이언트의 재시도도 여기로 돌아옵니다. 새 메시지를 보내면 채널이 바뀔 수 있습니다. 사고 서명을 다른 채널이 거부하는 업스트림에 사용합니다.",
     "Session expired!": "세션이 만료되었습니다!",
     "Session expired?": "세션이 만료되었나요?",
     "Your session expired. Please sign in again.": "세션이 만료되었습니다. 다시 로그인하세요.",

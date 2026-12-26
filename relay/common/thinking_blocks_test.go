@@ -72,3 +72,23 @@ func TestStripThinkingBlocksKeepsTheTurnInProgress(t *testing.T) {
 	assert.False(t, changed)
 	assert.Equal(t, inProgressOnly, string(out))
 }
+
+func TestTurnInProgressHasThinking(t *testing.T) {
+	const thinking = `{"role":"assistant","content":[{"type":"thinking","thinking":"a","signature":"s"},{"type":"tool_use","id":"t","name":"Read","input":{}}]}`
+	const result = `{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"}]}`
+	for name, tc := range map[string]struct {
+		messages string
+		want     bool
+	}{
+		"tool loop":            {`{"role":"user","content":"hi"},` + thinking + `,` + result, true},
+		"redacted":             {`{"role":"user","content":"hi"},{"role":"assistant","content":[{"type":"redacted_thinking","data":"d"}]},` + result, true},
+		"no real prompt":       {thinking + `,` + result, true},
+		"new prompt":           {`{"role":"user","content":"hi"},` + thinking + `,` + result + `,{"role":"user","content":"go on"}`, false},
+		"prompt with a result": {`{"role":"user","content":"hi"},` + thinking + `,{"role":"user","content":[{"type":"tool_result","tool_use_id":"t","content":"ok"},{"type":"text","text":"go on"}]}`, false},
+		"loop without it":      {`{"role":"user","content":"hi"},{"role":"assistant","content":[{"type":"tool_use","id":"t","name":"Read","input":{}}]},` + result, false},
+		"no messages":          {``, false},
+	} {
+		assert.Equal(t, tc.want, TurnInProgressHasThinking(gjson.Parse(`[`+tc.messages+`]`)), name)
+	}
+	assert.False(t, TurnInProgressHasThinking(gjson.Result{}))
+}

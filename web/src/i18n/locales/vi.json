@@ -5529,6 +5529,8 @@
     "Session defaults": "Mặc định phiên",
     "Session Exclusivity": "Độc quyền phiên",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "Giữ mỗi phiên mới trên kênh phục vụ nó, ngay cả khi kênh ưu tiên cao hơn phục hồi. Nếu kênh đó lỗi, phiên chuyển sang kênh không bật cài đặt này và không quay lại.",
+    "Strict Session": "Phiên nghiêm ngặt",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "Giữ vòng lặp công cụ đang chạy trên kênh này ngay cả khi kênh lỗi; lần thử lại của máy khách sẽ quay về đây. Tin nhắn mới vẫn có thể đổi kênh. Dành cho nhà cung cấp có phần suy nghĩ đã ký mà các kênh khác từ chối.",
     "Session expired!": "Phiên hết hạn!",
     "Session expired?": "Phiên đã hết hạn?",
     "Your session expired. Please sign in again.": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.",

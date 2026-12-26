@@ -40,6 +40,7 @@ const ADVANCED_SETTINGS_FIELDS = new Set<FieldPath<ChannelFormValues>>([
   'pass_through_body_enabled',
   'responses_websocket_enabled',
   'session_exclusive',
+  'session_strict',
   'proxy',
   'http_protocol',
   'http2_connection_shards',

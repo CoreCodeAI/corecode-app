@@ -5529,6 +5529,8 @@
     "Session defaults": "セッションのデフォルト",
     "Session Exclusivity": "セッション独占",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "新しいセッションを、最初にサービスを提供したチャネルに固定し、優先度の高いチャネルが復旧しても切り替えません。そのチャネルが失敗すると、セッションはこの設定がオフのチャネルに移り、元には戻りません。",
+    "Strict Session": "セッション厳格固定",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "ツール呼び出しの途中は、このチャネルが失敗しても別のチャネルに切り替えず、クライアントの再試行もここに戻します。新しいメッセージでは切り替わることがあります。思考の署名が他のチャネルで受け付けられないアップストリーム向けです。",
     "Session expired!": "セッションが期限切れです！",
     "Session expired?": "セッションが期限切れになりましたか？",
     "Your session expired. Please sign in again.": "セッションの有効期限が切れました。もう一度サインインしてください。",

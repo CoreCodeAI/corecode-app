@@ -5529,6 +5529,8 @@
     "Session defaults": "Настройки сеанса по умолчанию",
     "Session Exclusivity": "Эксклюзивность сессии",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "Оставляет новую сессию на обслуживающем её канале, даже если каналы с более высоким приоритетом восстановятся. Если канал даёт сбой, сессия переходит на канал без этой настройки и не возвращается.",
+    "Strict Session": "Строгая сессия",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "Оставляет выполняющийся цикл инструментов на этом канале даже при его сбое: повтор клиента вернётся сюда. Новое сообщение всё ещё может сменить канал. Для провайдера, чьи подписанные размышления не принимают другие каналы.",
     "Session expired!": "Сессия истекла!",
     "Session expired?": "Сессия истекла?",
     "Your session expired. Please sign in again.": "Сеанс истёк. Войдите снова.",

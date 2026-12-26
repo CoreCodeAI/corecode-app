@@ -5529,6 +5529,8 @@
     "Session defaults": "工作階段預設",
     "Session Exclusivity": "工作階段獨占",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "新工作階段固定在首個為它服務的渠道，更高優先級的渠道恢復也不切換。該渠道出錯後，工作階段會換到未開啟此設定的渠道，不再換回。",
+    "Strict Session": "工作階段嚴格綁定",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "工具呼叫進行中時，即使該渠道出錯也不換渠道，用戶端重試仍回到這裡。使用者傳送新訊息時仍可換渠道。適用於思考簽名不被其他渠道接受的上游。",
     "Session expired!": "對話已過期！",
     "Session expired?": "對話已過期？",
     "Your session expired. Please sign in again.": "登入已過期，請重新登入。",

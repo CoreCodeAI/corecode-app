@@ -274,6 +274,7 @@ export const channelFormSchema = z
     pass_through_body_enabled: z.boolean().optional(),
     responses_websocket_enabled: z.boolean().optional(),
     session_exclusive: z.boolean().optional(),
+    session_strict: z.boolean().optional(),
     system_prompt: z.string().optional(),
     system_prompt_override: z.boolean().optional(),
     // Type-specific settings (stored in settings JSON)
@@ -479,6 +480,7 @@ export const CHANNEL_FORM_DEFAULT_VALUES: ChannelFormValues = {
   pass_through_body_enabled: false,
   responses_websocket_enabled: false,
   session_exclusive: false,
+  session_strict: false,
   system_prompt: '',
   system_prompt_override: false,
   // Type-specific settings
@@ -532,6 +534,7 @@ export function transformChannelToFormDefaults(
     pass_through_body_enabled: false,
     responses_websocket_enabled: false,
     session_exclusive: false,
+    session_strict: false,
     system_prompt: '',
     system_prompt_override: false,
   }
@@ -561,6 +564,7 @@ export function transformChannelToFormDefaults(
         responses_websocket_enabled:
           parsed.responses_websocket_enabled === true,
         session_exclusive: parsed.session_exclusive === true,
+        session_strict: parsed.session_strict === true,
         system_prompt: parsed.system_prompt || '',
         system_prompt_override: parsed.system_prompt_override || false,
       }
@@ -718,6 +722,7 @@ export function buildSettingJSON(formData: ChannelFormValues): string {
         formData.type === CHANNEL_TYPE_TASK_PLUGIN) &&
       formData.responses_websocket_enabled === true,
     session_exclusive: formData.session_exclusive === true,
+    session_strict: formData.session_strict === true,
     system_prompt: formData.system_prompt || '',
     system_prompt_override: formData.system_prompt_override || false,
   }
