@@ -2,6 +2,7 @@ package service
 
 import (
 	"net/http"
+	"regexp"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -48,8 +49,13 @@ func PublicRelayError(c *gin.Context, err *types.NewAPIError) *types.NewAPIError
 		code = "context_length_exceeded"
 		message = i18n.T(c, i18n.MsgRelayTooLarge)
 	}
-	if status == http.StatusBadRequest && invalidThinkingSignature(err.Error()) {
-		message = i18n.TBilingual(c, i18n.MsgRelayThinkingSignatureHint)
+	if status == http.StatusBadRequest {
+		if text := clientRecoveryText(err.Error()); text != "" {
+			message = text
+		}
+		if invalidThinkingSignature(err.Error()) {
+			message = withThinkingSignatureHint(c, message)
+		}
 	}
 	if UpstreamRefusesForeignTurn(err) {
 		code = string(types.ErrorCodeNewConversationRequired)
@@ -90,6 +96,48 @@ func PublicOpenAIError(c *gin.Context, err *types.NewAPIError) types.OpenAIError
 		out.Message = common.MessageWithRequestId(out.Message, id)
 	}
 	return out
+}
+
+// requestPath is where Anthropic says a refused request is wrong. It starts at a
+// field of the Messages API, so a provider's own name in front of a colon is
+// not taken for one.
+const requestPath = `(?:messages|system|tools|tool_choice|thinking|output_config|output_format|context_management|cache_control|metadata|diagnostics|safeguards|fallbacks|resumption|service_tier|speed|container|mcp_servers)(?:\.[a-z0-9_]+)*`
+
+// clientRecoveryTexts are the sentences of a 400 that Claude Code acts on. After
+// the first group it changes the request and sends it again: it compacts the
+// conversation, lowers max_tokens, or leaves out an image, the thinking blocks
+// or an optional field. After the second it tells the user which step to take.
+// Without the sentence it repeats the refused request on every turn, and the
+// conversation cannot go on.
+//
+// A pattern admits fixed words, numbers and request paths only, and the reply
+// carries nothing but the match, so other provider text stays out of it.
+var clientRecoveryTexts = []*regexp.Regexp{
+	regexp.MustCompile(`prompt is too long(?:: \d+ tokens > \d+ maximum)?`),
+	regexp.MustCompile("input length and `max_tokens` exceed context limit: \\d+ \\+ \\d+ > \\d+"),
+	regexp.MustCompile(`(?:` + requestPath + `: )?At least one of the image dimensions exceed max allowed size(?: for many-image requests)?: \d+ pixels`),
+	regexp.MustCompile(`(?:` + requestPath + `: )?image exceeds \d+(?:\.\d+)? MB maximum(?:: \d+ bytes > \d+ bytes)?`),
+	regexp.MustCompile(`(?:` + requestPath + `: )?Could not process image`),
+	regexp.MustCompile("(?:" + requestPath + ": )?Invalid `(?:signature|data)` in `(?:redacted_)?thinking` block"),
+	regexp.MustCompile("(?:" + requestPath + ": )?`thinking` or `redacted_thinking` blocks in the latest assistant message cannot be modified"),
+	regexp.MustCompile(requestPath + `: Extra inputs are not permitted`),
+	regexp.MustCompile(`This model does not support the effort parameter`),
+	regexp.MustCompile(`adaptive thinking is not supported on this model`),
+
+	regexp.MustCompile(`The PDF specified (?:is password protected|was not valid)`),
+	regexp.MustCompile(`A maximum of \d+ PDF pages may be provided`),
+	regexp.MustCompile("(?:" + requestPath + ": )?`tool_use` ids were found without `tool_result` blocks immediately after"),
+	regexp.MustCompile("(?:" + requestPath + ": )?unexpected `tool_use_id` found in `tool_result` blocks"),
+	regexp.MustCompile("(?:" + requestPath + ": )?`tool_use` ids must be unique"),
+}
+
+func clientRecoveryText(message string) string {
+	for _, pattern := range clientRecoveryTexts {
+		if text := pattern.FindString(message); text != "" {
+			return text
+		}
+	}
+	return ""
 }
 
 func invalidThinkingSignature(message string) bool {

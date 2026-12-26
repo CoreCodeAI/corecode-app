@@ -241,3 +241,55 @@ func TestPublicRelayErrorPreservesRecoveryHintsAndLocalIDs(t *testing.T) {
 	assert.Equal(t, delta, PublicStreamEvent(c, delta))
 	assert.NotContains(t, PublicStreamEvent(nil, `{"type":"error","message":"private-id"}`), "private-id")
 }
+
+// Claude Code goes on by itself only when it can read these sentences. What a
+// provider writes around them must still not reach the customer.
+func TestPublicRelayErrorKeepsTheTextsAClientRecoversFrom(t *testing.T) {
+	require.NoError(t, i18n.Init())
+	c := relayErrorContext("en")
+	reply := func(status int, message string) string {
+		body, err := common.Marshal(map[string]any{"error": map[string]any{"type": "invalid_request_error", "message": message}})
+		require.NoError(t, err)
+		upstream := RelayErrorHandler(c, &http.Response{StatusCode: status, Body: io.NopCloser(bytes.NewReader(body))}, true)
+		assert.Contains(t, upstream.Error(), "private-", "operator detail remains available")
+		return PublicRelayError(c, upstream).ToClaudeError().Message
+	}
+	generic := i18n.T(c, i18n.MsgRelayInvalidInput)
+	for _, text := range []string{
+		"prompt is too long: 1003040 tokens > 1000000 maximum",
+		"prompt is too long",
+		"input length and `max_tokens` exceed context limit: 188240 + 128000 > 200000",
+		"messages.0.content.1.image.source.base64.data: At least one of the image dimensions exceed max allowed size: 8000 pixels",
+		"messages.0.content.1.image.source.base64.data: At least one of the image dimensions exceed max allowed size for many-image requests: 3000 pixels",
+		"messages.0.content.1.image.source.base64: image exceeds 5 MB maximum: 5820000 bytes > 5242880 bytes",
+		"Could not process image",
+		"messages.1.content.0: Invalid `data` in `redacted_thinking` block",
+		"messages.1.content.0: `thinking` or `redacted_thinking` blocks in the latest assistant message cannot be modified",
+		"output_config.effort: Extra inputs are not permitted",
+		"thinking.adaptive.block_binding: Extra inputs are not permitted",
+		"This model does not support the effort parameter",
+		"adaptive thinking is not supported on this model",
+		"The PDF specified is password protected",
+		"The PDF specified was not valid",
+		"A maximum of 600 PDF pages may be provided",
+		"messages.1: `tool_use` ids were found without `tool_result` blocks immediately after",
+		"messages.2.content.0: unexpected `tool_use_id` found in `tool_result` blocks",
+		"messages: `tool_use` ids must be unique",
+	} {
+		assert.Equal(t, text, reply(http.StatusBadRequest, "private-group: "+text+". private-channel (request id: private-id)"))
+		assert.NotContains(t, reply(http.StatusInternalServerError, "private-group: "+text), text, "only a 400 blames the request")
+	}
+
+	signature := reply(http.StatusBadRequest, "private-group: messages.1.content.0: Invalid `signature` in `thinking` block (request id: private-id)")
+	assert.True(t, strings.HasPrefix(signature, "messages.1.content.0: Invalid `signature` in `thinking` block "), signature)
+	assert.Contains(t, signature, "/clear", "clients that cannot recover still get the hint")
+	assert.NotContains(t, signature, "private-")
+
+	for _, message := range []string{
+		"private-group has no account for this model",
+		"private_group: Extra inputs are not permitted",
+		"private-group.tier: Extra inputs are not permitted",
+	} {
+		assert.Equal(t, generic, reply(http.StatusBadRequest, message+" private-id"))
+	}
+}
