@@ -28,8 +28,10 @@ tells customers that the model they ask for is never swapped.
   `stop_reason: refusal`, the recorded category and an explanation that says the request was not
   forwarded. Nothing goes upstream and nothing is charged. Other clients still get the 400, whose text
   tells a person how to go on.
-- **Only when the switch can succeed.** The 400 stays when the key may not use the older model or no
-  channel of its groups serves it. A switch would leave that session on a model the key cannot reach.
+- **Only when the switch can succeed.** The 400 stays when the key can reach none of the older models:
+  its limits leave them out, or no channel of its groups serves them. A switch would leave that session
+  on a model the key cannot reach. A model of the chain that is not served is skipped. Fable 5.1 heads
+  the chain of Fable 5.2 and corecode.live does not sell it, while Claude Code goes to Opus 5 or 4.8.
 - **A second refusal still blocks the conversation.** When the older model refuses as well, the guard
   treats it as any quick second refusal. One conversation costs a pool account no more refusals than it
   could before.
@@ -60,6 +62,10 @@ tells customers that the model they ask for is never swapped.
   request and one answer each time, also with 1 ms between client and relay. The interactive client
   showed `Switched to Opus 4.8` and stayed there for the next message. The same run on the base commit
   ends at the 400.
+- The same client on every model from Fable 5.2 to Haiku 5.5 with each of six categories, on a relay
+  that serves all of them but Fable 5.1. Each switch in the official table happened, to the model the
+  table names. The one difference is `cryptanalysis` on Fable 5.2, which goes to Opus 4.8 instead of
+  Fable 5.1. Without the skipping, `bio` and `frontier_llm` on Fable 5.2 end at the 400.
 - The first build passed its tests and still ended at the 400 there: it looked for the older model with
   the relay's own fallback planner, which never leaves a session's bound channel. The tests now bind
   the session as Claude Code's requests do.
