@@ -54,8 +54,9 @@ type refusalRelay struct {
 	delay    map[string]time.Duration // model or "channel:model" -> wait before the first byte
 	channels map[string]*model.Channel
 	prepare  func(c *gin.Context)
-	stream   bool  // whether turn asks for a stream; send takes it as an argument
-	held     []int // quota taken from the user when each upstream call arrives
+	model    string // the model send asks for
+	stream   bool   // whether turn asks for a stream; send takes it as an argument
+	held     []int  // quota taken from the user when each upstream call arrives
 }
 
 func newRefusalRelay(t *testing.T, retryTimes int) *refusalRelay {
@@ -99,7 +100,7 @@ func newRefusalRelay(t *testing.T, retryTimes int) *refusalRelay {
 		require.NoError(t, sqlDB.Close())
 	})
 
-	r := &refusalRelay{t: t, db: db, refuse: map[string]string{}, fail: map[string]int{}, failBody: map[string]string{}, delay: map[string]time.Duration{}, channels: map[string]*model.Channel{}}
+	r := &refusalRelay{t: t, db: db, model: opus55, refuse: map[string]string{}, fail: map[string]int{}, failBody: map[string]string{}, delay: map[string]time.Duration{}, channels: map[string]*model.Channel{}}
 	require.NoError(t, db.Create(&model.User{Id: fallbackUser, Username: "fallback", AffCode: "fallback", Password: "unused", Group: "default", Quota: fallbackQuota, Status: common.UserStatusEnabled, Role: common.RoleCommonUser}).Error)
 	for i, name := range []string{"pool", "backup"} {
 		upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) { r.serve(name, w, req) }))
@@ -183,7 +184,7 @@ func (r *refusalRelay) send(text string, stream bool) (*httptest.ResponseRecorde
 	recorder := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(recorder)
 	c.Request = httptest.NewRequest(http.MethodPost, "/v1/messages", strings.NewReader(
-		fmt.Sprintf(`{"model":%q,"max_tokens":64,"stream":%t,"messages":[{"role":"user","content":%q}]}`, opus55, stream, text)))
+		fmt.Sprintf(`{"model":%q,"max_tokens":64,"stream":%t,"messages":[{"role":"user","content":%q}]}`, r.model, stream, text)))
 	c.Request.Header.Set("Content-Type", "application/json")
 	common.SetContextKey(c, constant.ContextKeyUserId, fallbackUser)
 	common.SetContextKey(c, constant.ContextKeyUserGroup, "default")
@@ -194,7 +195,7 @@ func (r *refusalRelay) send(text string, stream bool) (*httptest.ResponseRecorde
 	if r.prepare != nil {
 		r.prepare(c)
 	}
-	require.Nil(r.t, middleware.SetupContextForSelectedChannel(c, r.channels["pool"], opus55))
+	require.Nil(r.t, middleware.SetupContextForSelectedChannel(c, r.channels["pool"], r.model))
 	Relay(c, types.RelayFormatClaude)
 	r.mu.Lock()
 	defer r.mu.Unlock()

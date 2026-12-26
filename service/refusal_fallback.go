@@ -190,18 +190,7 @@ func findFallbackChannel(c *gin.Context, info *relaycommon.RelayInfo, modelName 
 	}
 	constraints := GetChannelConstraints(c)
 	filters := append(slices.Clone(constraints.Filters), modelRewriteFilter(c))
-
-	groups := []string{info.TokenGroup}
-	switch info.TokenGroup {
-	case "":
-		groups = []string{info.UsingGroup}
-	case "auto":
-		groups = GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
-		// The group the request is priced at comes first.
-		if current := common.GetContextKeyString(c, constant.ContextKeyAutoGroup); slices.Contains(groups, current) {
-			groups = append([]string{current}, slices.DeleteFunc(slices.Clone(groups), func(group string) bool { return group == current })...)
-		}
-	}
+	groups := requestGroups(c, info)
 
 	pin, pinned, _ := constraints.ResolvedPin()
 	if pinned {
@@ -239,6 +228,31 @@ func findFallbackChannel(c *gin.Context, info *relaycommon.RelayInfo, modelName 
 		}
 	}
 	return nil
+}
+
+// requestGroups is the groups whose channels may serve this request, in order.
+func requestGroups(c *gin.Context, info *relaycommon.RelayInfo) []string {
+	switch info.TokenGroup {
+	case "":
+		return []string{info.UsingGroup}
+	case "auto":
+		groups := GetRequestAutoGroups(c, common.GetContextKeyString(c, constant.ContextKeyUserGroup))
+		// The group the request is priced at comes first.
+		if current := common.GetContextKeyString(c, constant.ContextKeyAutoGroup); slices.Contains(groups, current) {
+			groups = append([]string{current}, slices.DeleteFunc(slices.Clone(groups), func(group string) bool { return group == current })...)
+		}
+		return groups
+	}
+	return []string{info.TokenGroup}
+}
+
+// clientMayAsk reports whether the client could send this request for modelName
+// itself: its key allows the model and a channel of its groups serves it.
+func clientMayAsk(c *gin.Context, info *relaycommon.RelayInfo, modelName string) bool {
+	return tokenAllowsModel(c, modelName) && slices.ContainsFunc(requestGroups(c, info), func(group string) bool {
+		channel, err := model.GetRandomSatisfiedChannel(group, modelName, 0, GetChannelConstraints(c).Filters)
+		return err == nil && channel != nil
+	})
 }
 
 // tokenAllowsModel applies the API key's model limit to a model the customer

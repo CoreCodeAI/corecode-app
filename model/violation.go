@@ -202,22 +202,24 @@ func GetActiveViolationSuspensions(now int64) (map[int]int64, error) {
 
 // RefusedConversation is a conversation the upstream refused, as the
 // violation guard holds it: when it was last refused, whether resending it is
-// blocked, and the refused message, for the customer to recognize.
+// blocked, and its first refusal: the model that refused, the category it
+// named, and the refused message, for the customer to recognize.
 type RefusedConversation struct {
 	RefusedAt int64
 	Blocked   bool
+	ModelName string
+	Category  string
 	Message   string
 }
 
 // GetRefusedViolationConversations returns, per user, the refused
 // conversations recorded after since and not forgiven. A conversation is
 // blocked once it has a refusal whose category is not lenient, or a second
-// refusal of any category; a single lenient refusal only holds it. Message is
-// the first refusal's excerpt. Conversations of exempt administrators are left
-// out.
+// refusal of any category; a single lenient refusal only holds it.
+// Conversations of exempt administrators are left out.
 func GetRefusedViolationConversations(since int64, lenient func(category string) bool) (map[int]map[string]RefusedConversation, error) {
 	var records []ViolationRecord
-	err := DB.Select("user_id", "conversation_key", "created_at", "category", "excerpt").
+	err := DB.Select("user_id", "conversation_key", "created_at", "model_name", "category", "excerpt").
 		Where("created_at > ? AND conversation_key <> '' AND mode <> ?", since, ViolationModeExempt).
 		Order("id").Find(&records).Error
 	if err != nil {
@@ -239,7 +241,7 @@ func GetRefusedViolationConversations(since int64, lenient func(category string)
 		conversation.RefusedAt = max(conversation.RefusedAt, record.CreatedAt)
 		conversation.Blocked = conversation.Blocked || seen || !lenient(record.Category)
 		if !seen {
-			conversation.Message = record.Excerpt
+			conversation.ModelName, conversation.Category, conversation.Message = record.ModelName, record.Category, record.Excerpt
 		}
 		refused[record.UserId][record.ConversationKey] = conversation
 	}

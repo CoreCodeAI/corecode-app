@@ -94,6 +94,12 @@ const (
 	ContextKeyUpstreamRefusal         ContextKey = "upstream_refusal"
 	ContextKeyUpstreamRefusalCategory ContextKey = "upstream_refusal_category"
 
+	// ContextKeyRepeatedRefusal is set on a request the violation guard stopped
+	// because the upstream just refused it unchanged, when the client is to
+	// receive that refusal again instead of an error. It holds the refusal's
+	// category, which may be empty.
+	ContextKeyRepeatedRefusal ContextKey = "repeated_refusal"
+
 	// ContextKeyRefusalFallback holds the state of a request whose refusal
 	// another model may answer. It is set only where the caller asks that model.
 	ContextKeyRefusalFallback ContextKey = "refusal_fallback"

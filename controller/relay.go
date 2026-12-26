@@ -116,6 +116,10 @@ func Relay(c *gin.Context, relayFormat types.RelayFormat) {
 			case types.RelayFormatOpenAIRealtime:
 				helper.WssError(c, ws, service.PublicOpenAIError(c, newAPIError))
 			case types.RelayFormatClaude:
+				if category, repeated := common.GetContextKey(c, constant.ContextKeyRepeatedRefusal); repeated {
+					helper.ClaudeRefusal(c, relayInfo, category.(string), newAPIError.Error())
+					return
+				}
 				c.JSON(newAPIError.StatusCode, types.NewClaudeErrorResponse(service.PublicRelayError(c, newAPIError).ToClaudeError(common.UpstreamAddresses(c)...), requestId))
 			default:
 				c.JSON(newAPIError.StatusCode, gin.H{
