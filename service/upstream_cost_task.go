@@ -36,6 +36,16 @@ const (
 	// log holds only its newest entries, so an hour spent held loses requests
 	// for good rather than delaying them.
 	upstreamCostRetrySoon = 2 * time.Minute
+	// A request log is read this often while the channel is spending. A
+	// new-api site allows an address 20 token queries in 20 minutes by
+	// default, over all its keys and shared with the balance query, so many
+	// channels on one site read every tick use it all up. It must stay well
+	// under the time a busy channel takes to fill the site's newest 1,000
+	// entries: the busiest took over 850 in 15 minutes.
+	upstreamCostReadInterval = 15 * time.Minute
+	// A channel that spent nothing since its last read is read this often,
+	// for a request the upstream charged and we did not.
+	upstreamCostIdleInterval = time.Hour
 	// Keys read per channel; a multi-key channel's further keys are left out.
 	upstreamCostMaxKeys = 5
 	// The most bytes read from one answer; a new-api site returns at most
@@ -59,6 +69,8 @@ var (
 	// upstreamCostSkip holds, per channel id, when a channel whose upstream
 	// is not a new-api site may be tried again.
 	upstreamCostSkip = map[int]time.Time{}
+	// upstreamCostRead holds, per channel id, its last request log read.
+	upstreamCostRead = map[int]upstreamCostMark{}
 	// upstreamBillNext holds, per channel id, when a Sub2API bill may be
 	// read again. Reads are idempotent, so each server keeps its own.
 	upstreamBillNext = map[int]time.Time{}
@@ -67,8 +79,31 @@ var (
 	upstreamMeterNext = map[int]time.Time{}
 )
 
-// StartUpstreamCostTask reads the upstream bills every five minutes on the
-// master node. During a release both colors run it; a stored request is not
+// upstreamCostMark is a request log read: when, and what the channel had spent
+// in all when it began.
+type upstreamCostMark struct {
+	at   time.Time
+	used int64
+}
+
+// upstreamCostDue reports whether a channel's request log is to be read on this
+// tick. Spending since the last read shows in the channel's own used quota, so
+// a standby channel that takes over is read on the next tick.
+func upstreamCostDue(channel *model.Channel, now time.Time) bool {
+	last, ok := upstreamCostRead[channel.Id]
+	if !ok {
+		return true
+	}
+	wait := upstreamCostIdleInterval
+	if channel.UsedQuota != last.used {
+		wait = upstreamCostReadInterval
+	}
+	// Ticks drift by moments; without the slack a read slips a whole tick.
+	return now.Sub(last.at) >= wait-upstreamCostTickInterval/2
+}
+
+// StartUpstreamCostTask looks every five minutes for upstream bills to read, on
+// the master node. During a release both colors run it; a stored request is not
 // stored twice.
 func StartUpstreamCostTask() {
 	upstreamCostOnce.Do(func() {
@@ -95,6 +130,20 @@ func syncUpstreamCosts(ctx context.Context) {
 		return
 	}
 	now := time.Now()
+	syncUpstreamChannels(ctx, channels, now)
+	if err := model.PruneUpstreamCosts(now.Unix()); err != nil {
+		logger.LogWarn(ctx, common.LogText("upstream costs: prune: %v", err))
+	}
+	if err := model.PruneUpstreamBillDays(now.Unix()); err != nil {
+		logger.LogWarn(ctx, common.LogText("upstream bills: prune: %v", err))
+	}
+	if err := model.PruneUpstreamMeterReads(now.Unix()); err != nil {
+		logger.LogWarn(ctx, common.LogText("upstream meters: prune: %v", err))
+	}
+}
+
+// syncUpstreamChannels reads the bills that are due among channels.
+func syncUpstreamChannels(ctx context.Context, channels []*model.Channel, now time.Time) {
 	owners := newBillOwners(channels)
 	meterOwners := newMeterOwners(channels)
 	for _, channel := range channels {
@@ -106,7 +155,10 @@ func syncUpstreamCosts(ctx context.Context) {
 		if until, ok := upstreamCostSkip[channel.Id]; ok && now.Before(until) {
 			continue
 		}
-		added, err := syncUpstreamChannel(ctx, channel, owners)
+		if !upstreamCostDue(channel, now) {
+			continue
+		}
+		added, err := syncUpstreamChannel(ctx, channel, owners, now)
 		if err != nil {
 			wait := upstreamRetryAfter(err)
 			upstreamCostSkip[channel.Id] = now.Add(wait)
@@ -117,15 +169,6 @@ func syncUpstreamCosts(ctx context.Context) {
 		if added > 0 {
 			logger.LogInfo(ctx, common.LogText("upstream costs: channel %d stored %d requests", channel.Id, added))
 		}
-	}
-	if err := model.PruneUpstreamCosts(now.Unix()); err != nil {
-		logger.LogWarn(ctx, common.LogText("upstream costs: prune: %v", err))
-	}
-	if err := model.PruneUpstreamBillDays(now.Unix()); err != nil {
-		logger.LogWarn(ctx, common.LogText("upstream bills: prune: %v", err))
-	}
-	if err := model.PruneUpstreamMeterReads(now.Unix()); err != nil {
-		logger.LogWarn(ctx, common.LogText("upstream meters: prune: %v", err))
 	}
 }
 
@@ -142,7 +185,7 @@ type upstreamLog struct {
 	Other            string `json:"other"`
 }
 
-func syncUpstreamChannel(ctx context.Context, channel *model.Channel, owners func(key, modelName string) int) (int64, error) {
+func syncUpstreamChannel(ctx context.Context, channel *model.Channel, owners func(key, modelName string) int, now time.Time) (int64, error) {
 	setting := channel.GetSetting()
 	client, err := GetHttpClientWithProxySettings(setting.Proxy, setting)
 	if err != nil {
@@ -208,11 +251,14 @@ func syncUpstreamChannel(ctx context.Context, channel *model.Channel, owners fun
 	if !read {
 		// Not a new-api site: read it as a Sub2API site. Its error, if any,
 		// is reported with the new-api one, and the channel is retried later.
-		if err := syncSub2APIBills(ctx, client, channel, owners, time.Now()); err != nil {
+		if err := syncSub2APIBills(ctx, client, channel, owners, now); err != nil {
 			return 0, fmt.Errorf("%w; Sub2API bill: %v", lastErr, err)
 		}
 		return 0, nil
 	}
+	// A Sub2API site keeps its own interval, so only a request log is marked.
+	// With several keys, one refused key waits for the others' next read.
+	upstreamCostRead[channel.Id] = upstreamCostMark{at: now, used: channel.UsedQuota}
 	return added, nil
 }
 
