@@ -7821,6 +7821,7 @@
     "{{label}} from {{first}} to {{last}}, latest {{value}}": "{{label}}：{{first}} 至 {{last}}，最新 {{value}}",
     "Model check": "模型检测",
     "Fingerprinted with the open-source ModelTrace every 3 days. Probability each model is Claude on {{date}}:": "每 3 天用开源的 ModelTrace 指纹检测一次。{{date}} 各模型判为 Claude 的概率：",
+    "Not in the ModelTrace fingerprint bank yet, so it cannot judge them:": "ModelTrace 的指纹库还没有收录、无法判断的型号：",
     "Every 3 days we fingerprint each Claude model with the open-source ModelTrace and publish the results.": "我们每 3 天用开源的 ModelTrace 给每个 Claude 模型做一次指纹检测，并公开结果。",
     "View report": "查看检测报告",
     "Distillation": "蒸馏",

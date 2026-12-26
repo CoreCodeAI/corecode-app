@@ -7821,6 +7821,7 @@
     "{{label}} from {{first}} to {{last}}, latest {{value}}": "{{label}} from {{first}} to {{last}}, latest {{value}}",
     "Model check": "Model check",
     "Fingerprinted with the open-source ModelTrace every 3 days. Probability each model is Claude on {{date}}:": "Fingerprinted with the open-source ModelTrace every 3 days. Probability each model is Claude on {{date}}:",
+    "Not in the ModelTrace fingerprint bank yet, so it cannot judge them:": "Not in the ModelTrace fingerprint bank yet, so it cannot judge them:",
     "Every 3 days we fingerprint each Claude model with the open-source ModelTrace and publish the results.": "Every 3 days we fingerprint each Claude model with the open-source ModelTrace and publish the results.",
     "View report": "View report",
     "Distillation": "Distillation",

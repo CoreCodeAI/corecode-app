@@ -68,15 +68,15 @@ function respond(status: number, body: unknown) {
 }
 
 function renderBanner() {
-  return render(
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  render(
+    <QueryClientProvider client={client}>
       <ModelCheckBanner />
     </QueryClientProvider>
   )
+  return client
 }
 
 afterEach(async () => {
@@ -100,6 +100,42 @@ it('shows each checked model with its Claude probability', async () => {
   expect(fetch).toHaveBeenCalledWith('/docs/verify/model-trace/latest.json', {
     cache: 'no-cache',
   })
+})
+
+// Outside the bank even a real Claude model can score low, so its figure would
+// read as evidence of a fake.
+const UNLISTED = {
+  model: 'claude-sonnet-5-6',
+  in_bank: false,
+  rounds: 3,
+  rounds_total: 3,
+  claude: 0.0881,
+  self: null,
+  top: 'gpt-6-astra',
+}
+
+it('names a model the fingerprint bank lacks without a probability', async () => {
+  respond(200, { ...LATEST, models: [...LATEST.models, UNLISTED] })
+  renderBanner()
+  expect(await screen.findByText(/so it cannot judge them/)).toBeInTheDocument()
+  const [judged, unjudged] = screen.getAllByRole('list')
+  expect(within(judged).getAllByRole('listitem')).toHaveLength(2)
+  expect(unjudged).toHaveTextContent(/^claude-sonnet-5-6$/)
+})
+
+it('keeps the description when the bank lacks every checked model', async () => {
+  respond(200, { ...LATEST, models: [UNLISTED] })
+  const client = renderBanner()
+  // The description also shows while the summary loads, so wait for it to land.
+  await act(() =>
+    vi.waitFor(() =>
+      expect(client.getQueryData(['pricing', 'model-check'])).toBeTruthy()
+    )
+  )
+  expect(
+    screen.getByText(/we fingerprint each Claude model/)
+  ).toBeInTheDocument()
+  expect(screen.queryByText(/claude-sonnet-5-6/)).toBeNull()
 })
 
 it('keeps the description and the link when the summary is missing', async () => {
