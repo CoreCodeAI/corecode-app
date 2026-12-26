@@ -170,12 +170,18 @@ function WindowCell(props: {
   now: number
   /** Shows the dollars left under the share used. */
   dollars?: boolean
+  /** Shown in place of Unknown when the account reports no such window. */
+  emptyLabel?: string
 }) {
   const { t } = useTranslation()
   const fmt = useInsightsFormat()
   const { window, account, now } = props
   if (!window) {
-    return <span className='text-muted-foreground'>{t('Unknown')}</span>
+    return (
+      <span className='text-muted-foreground'>
+        {props.emptyLabel ?? t('Unknown')}
+      </span>
+    )
   }
   const old =
     account.read_failed === true || isWindowOld(window, account.sampled_at, now)
@@ -823,6 +829,14 @@ function AccountsPanel(props: {
   // Sub2API answers with the limit in force for each account it lets the key see.
   const windowCell = (account: Sub2APIQuotaAccount, window: LimitWindow) => {
     const limit = accountLimits.get(account.id)?.effective[window]
+    // A successful reading with a five-hour window and no weekly window
+    // belongs to an account that has no weekly limit.
+    const noWeeklyLimit =
+      window === '7d' &&
+      account.five_hour != null &&
+      account.seven_day == null &&
+      account.read_failed !== true &&
+      parseInstant(account.sampled_at) !== null
     return (
       <div className='flex flex-col items-start gap-0.5'>
         <WindowCell
@@ -830,6 +844,7 @@ function AccountsPanel(props: {
           account={account}
           now={props.now}
           dollars
+          emptyLabel={noWeeklyLimit ? t('No 7-day limit') : undefined}
         />
         {limit ? (
           <LimitLine limit={limit} onEdit={() => setEditing({ account })} />

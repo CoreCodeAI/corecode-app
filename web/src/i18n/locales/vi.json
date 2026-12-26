@@ -7450,6 +7450,7 @@
     "Sorted by schedule order: schedulable first, then the lower priority number.": "Theo thứ tự lập lịch: lập lịch được trước, rồi số ưu tiên nhỏ hơn.",
     "5-hour window": "5-hour window",
     "7-day window": "7-day window",
+    "No 7-day limit": "Không có giới hạn 7 ngày",
     "Fable {{share}}": "Fable {{share}}",
     "Sonnet {{share}}": "Sonnet {{share}}",
     "Slots": "Slots",

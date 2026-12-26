@@ -7450,6 +7450,7 @@
     "Sorted by schedule order: schedulable first, then the lower priority number.": "스케줄 순서: 스케줄 가능한 계정 먼저, 그다음 우선순위 숫자가 작은 순.",
     "5-hour window": "5시간 창",
     "7-day window": "7일 창",
+    "No 7-day limit": "7일 제한 없음",
     "Fable {{share}}": "Fable {{share}}",
     "Sonnet {{share}}": "Sonnet {{share}}",
     "Slots": "슬롯",
