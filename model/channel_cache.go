@@ -38,6 +38,17 @@ func (channel *Channel) SessionExclusive() bool {
 	return common.Unmarshal([]byte(*channel.Setting), &setting) == nil && setting.SessionExclusive
 }
 
+// SessionStrict reads the routing flag the way SessionExclusive does.
+func (channel *Channel) SessionStrict() bool {
+	if channel == nil || channel.Setting == nil || *channel.Setting == "" {
+		return false
+	}
+	var setting struct {
+		SessionStrict bool `json:"session_strict"`
+	}
+	return common.Unmarshal([]byte(*channel.Setting), &setting) == nil && setting.SessionStrict
+}
+
 func indexExclusiveGroups(channels map[int]*Channel) map[string]bool {
 	groups := make(map[string]bool)
 	for _, ch := range channels {

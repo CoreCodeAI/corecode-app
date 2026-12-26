@@ -151,8 +151,9 @@ func Distribute() func(c *gin.Context) {
 		c.Next()
 		// A client error says nothing about the channel, so its pin stands: the
 		// session keeps its cache. A server-side failure does, and the channel
-		// that could not serve must not inherit the session's next request.
-		if channel != nil && c.Writer != nil && c.Writer.Status() >= http.StatusInternalServerError {
+		// that could not serve must not inherit the session's next request,
+		// unless it holds the session: the client's retry has to return to it.
+		if channel != nil && c.Writer != nil && c.Writer.Status() >= http.StatusInternalServerError && !service.HeldByStrictChannel(c) {
 			service.ClearCurrentChannelAffinityCache(c)
 			service.ClearLastChannel(c, modelRequest.Model)
 			return

@@ -213,8 +213,9 @@ func findFallbackChannel(c *gin.Context, info *relaycommon.RelayInfo, modelName 
 			}
 		}
 	}
-	// A pinned request and a strict session stay on their channel or refuse.
-	if pinned || RequestPolicy(c).SessionMode == "strict" {
+	// A pinned request, a strict session and a request its strict channel holds
+	// stay on their channel or refuse.
+	if pinned || RequestPolicy(c).SessionMode == "strict" || HeldByStrictChannel(c) {
 		return nil
 	}
 	for _, group := range groups {

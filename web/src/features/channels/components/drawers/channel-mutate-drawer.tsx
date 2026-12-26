@@ -239,6 +239,7 @@ import {
 import { ModelRedirectPanel } from '../model-redirect-panel'
 import { ResponsesWebSocketSetting } from '../responses-websocket-setting'
 import { SessionExclusivitySetting } from '../session-exclusivity-setting'
+import { SessionStrictSetting } from '../session-strict-setting'
 import { UpstreamModelSelection } from '../upstream-model-selection'
 import {
   ChannelConfiguration,
@@ -344,6 +345,7 @@ const SENSITIVE_FORM_FIELDS = [
   'pass_through_body_enabled',
   'responses_websocket_enabled',
   'session_exclusive',
+  'session_strict',
   'system_prompt',
   'system_prompt_override',
   'allow_service_tier',
@@ -5071,6 +5073,9 @@ export function ChannelMutateDrawer({
                 {thinkingFields}
                 {passthroughFields}
                 <SessionExclusivitySetting
+                  disabled={sensitiveLocked || isSubmitting}
+                />
+                <SessionStrictSetting
                   disabled={sensitiveLocked || isSubmitting}
                 />
                 {systemPromptFields}

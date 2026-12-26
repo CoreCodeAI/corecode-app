@@ -5529,6 +5529,8 @@
     "Session defaults": "Session defaults",
     "Session Exclusivity": "Session Exclusivity",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.",
+    "Strict Session": "Strict Session",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.",
     "Session expired!": "Session expired!",
     "Session expired?": "Session expired?",
     "Your session expired. Please sign in again.": "Your session expired. Please sign in again.",

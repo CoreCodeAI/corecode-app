@@ -370,15 +370,17 @@ type ChannelSelectError struct {
 }
 
 // affinityMayServe reports whether a session's remembered channel may serve it
-// from group: always for a strict session, never while the channel is failing
-// the model and another can take it, and with prefer_top_priority only while
-// the channel is in the highest priority tier the group offers the model. A
-// lower tier is a fallback: a session that failed over to it, or a token that
-// last landed there, goes back to the higher tier on its next request. The
-// skip is recorded in the request's decision log.
-func affinityMayServe(c *gin.Context, group string, modelName string, channelID int, filters []dto.ChannelFilter) bool {
+// from group: always for a strict session or a request its strict channel
+// holds, never while the channel is failing the model and another can take it,
+// and with prefer_top_priority only while the channel is in the highest
+// priority tier the group offers the model. A lower tier is a fallback: a
+// session that failed over to it, or a token that last landed there, goes back
+// to the higher tier on its next request. The skip is recorded in the request's
+// decision log.
+func affinityMayServe(c *gin.Context, group string, modelName string, channel *model.Channel, filters []dto.ChannelFilter) bool {
+	channelID := channel.Id
 	setting := operation_setting.GetChannelAffinitySetting()
-	if setting == nil || RequestPolicy(c).SessionMode == "strict" {
+	if holdOnStrictChannel(c, channel) || setting == nil || RequestPolicy(c).SessionMode == "strict" {
 		return true
 	}
 	// A failing channel is no tier to go back to, so the session stays on its
@@ -440,6 +442,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 		if exclusiveState != nil && exclusiveState.Affected && exclusiveState.Bound && exclusiveState.ExclusiveBound {
 			boundChannel, boundGroup, boundErr := selectBoundSessionExclusiveChannel(c, exclusiveState, modelName, usingGroup, constraints.Filters)
 			if boundErr == nil && boundChannel != nil {
+				holdOnStrictChannel(c, boundChannel)
 				MarkChannelAffinityUsed(c, boundGroup, boundChannel.Id)
 				noteSessionExclusiveSelected(c, boundChannel, boundGroup)
 				return boundChannel, boundGroup, nil
@@ -460,7 +463,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 					userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 					for _, g := range GetRequestAutoGroups(c, userGroup) {
 						if model.IsChannelEnabledForGroupModel(g, modelName, preferred.Id) {
-							if !affinityMayServe(c, g, modelName, preferred.Id, constraints.Filters) {
+							if !affinityMayServe(c, g, modelName, preferred, constraints.Filters) {
 								break
 							}
 							selectGroup = g
@@ -472,7 +475,7 @@ func SelectChannelForRequest(c *gin.Context, modelName string, retry *RetryParam
 						}
 					}
 				} else if model.IsChannelEnabledForGroupModel(usingGroup, modelName, preferred.Id) &&
-					affinityMayServe(c, usingGroup, modelName, preferred.Id, constraints.Filters) {
+					affinityMayServe(c, usingGroup, modelName, preferred, constraints.Filters) {
 					channel = preferred
 					selectGroup = usingGroup
 					affinityUsable = true

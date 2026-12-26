@@ -2,6 +2,7 @@ package common
 
 import (
 	"bytes"
+	"slices"
 
 	"github.com/tidwall/gjson"
 )
@@ -40,6 +41,19 @@ func CurrentTurnStart(messages gjson.Result) int {
 		}
 	}
 	return -1
+}
+
+// TurnInProgressHasThinking reports whether the tool-use turn in progress
+// replays a thinking block, which only an upstream that accepts its signature
+// can continue.
+func TurnInProgressHasThinking(messages gjson.Result) bool {
+	items := messages.Array()
+	for _, message := range items[CurrentTurnStart(messages)+1:] {
+		if message.Get("role").String() == "assistant" && slices.ContainsFunc(message.Get("content").Array(), isThinkingBlock) {
+			return true
+		}
+	}
+	return false
 }
 
 // StripThinkingBlocks removes the thinking and redacted_thinking blocks of the

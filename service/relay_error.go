@@ -51,6 +51,9 @@ func DecideRelayRetry(c *gin.Context, err *types.NewAPIError, retryTimes int) Po
 		if source == "" {
 			source = "session_rule"
 		}
+		if HeldByStrictChannel(c) {
+			source = "channel"
+		}
 		return PolicyDecision{Action: "stop", Reason: "strict_session", Source: source}
 	}
 	if GetChannelConstraints(c).SuppressesRetry() {

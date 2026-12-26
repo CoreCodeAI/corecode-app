@@ -5529,6 +5529,8 @@
     "Session defaults": "会话默认设置",
     "Session Exclusivity": "会话独占",
     "Keep each new session on the channel that serves it, even when higher-priority channels recover. If the channel fails, the session moves to a channel without this setting and does not return.": "新会话固定在首个为它提供服务的渠道，更高优先级的渠道恢复也不切换。该渠道报错后，会话会换到未开启此设置的渠道，不再换回。",
+    "Strict Session": "会话严格绑定",
+    "Keep a running tool loop on this channel even if the channel fails, so the client's retry returns here. A new message may still switch channels. For an upstream whose signed thinking other channels refuse.": "工具调用进行中时，即使该渠道报错也不换渠道，客户端重试仍回到这里。用户发送新消息时仍可换渠道。适用于思考签名不被其他渠道接受的上游。",
     "Session expired!": "会话已过期！",
     "Session expired?": "会话已过期？",
     "Your session expired. Please sign in again.": "登录已过期，请重新登录。",

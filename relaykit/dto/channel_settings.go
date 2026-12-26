@@ -13,7 +13,12 @@ import (
 )
 
 type ChannelSettings struct {
-	SessionExclusive          bool   `json:"session_exclusive,omitempty"`
+	SessionExclusive bool `json:"session_exclusive,omitempty"`
+	// SessionStrict keeps a running tool loop on this channel when the channel
+	// fails: the client gets the failure and its retry returns here. It is for
+	// an upstream whose signed thinking no other channel accepts, where moving
+	// the loop turns a passing failure into a 400 that a retry repeats.
+	SessionStrict             bool   `json:"session_strict,omitempty"`
 	TaskPluginKey             string `json:"task_plugin_key,omitempty"`
 	ForceFormat               bool   `json:"force_format,omitempty"`
 	ThinkingToContent         bool   `json:"thinking_to_content,omitempty"`
