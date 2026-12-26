@@ -30,6 +30,7 @@ type upstreamStub struct {
 	meter      string // when set, the billing usage endpoint answers this counter
 	meterHits  int
 	refuse     int // when set, /api/log/token answers this status
+	logHits    int
 }
 
 func (s *upstreamStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -39,6 +40,9 @@ func (s *upstreamStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.Header.Get("Authorization") != "Bearer "+s.key {
 		http.Error(w, `{"error":"unauthorized"}`, http.StatusUnauthorized)
 		return
+	}
+	if r.URL.Path == "/api/log/token" {
+		s.logHits++
 	}
 	if s.refuse != 0 && r.URL.Path == "/api/log/token" {
 		http.Error(w, `{"error":"rate limited"}`, s.refuse)
@@ -84,6 +88,12 @@ func (s *upstreamStub) meters() int {
 	return s.meterHits
 }
 
+func (s *upstreamStub) logs() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.logHits
+}
+
 func setupUpstreamBillTestDB(t *testing.T) {
 	t.Helper()
 	previousDB := model.DB
@@ -97,6 +107,8 @@ func setupUpstreamBillTestDB(t *testing.T) {
 	// A read in an earlier test must not hold this one's off.
 	upstreamBillNext = map[int]time.Time{}
 	upstreamMeterNext = map[int]time.Time{}
+	upstreamCostSkip = map[int]time.Time{}
+	upstreamCostRead = map[int]upstreamCostMark{}
 	t.Cleanup(func() { model.DB = previousDB })
 }
 
@@ -264,7 +276,7 @@ func TestNewAPIBillPathIsUnchanged(t *testing.T) {
 	channel := billChannel(12, server.URL, "sk-new", "gpt-x")
 	owners := newBillOwners([]*model.Channel{channel})
 
-	added, err := syncUpstreamChannel(context.Background(), channel, owners)
+	added, err := syncUpstreamChannel(context.Background(), channel, owners, billNow)
 	require.NoError(t, err)
 	assert.EqualValues(t, 1, added, "the request-level read stores the request")
 	assert.Zero(t, stub.hits(), "a new-api site is never asked for Sub2API usage")
@@ -330,10 +342,88 @@ func TestRateLimitedLogReadIsRetriedSoon(t *testing.T) {
 	defer server.Close()
 	channel := billChannel(23, server.URL, "sk-limited", "claude-x")
 
-	_, err := syncUpstreamChannel(context.Background(), channel, newBillOwners([]*model.Channel{channel}))
+	_, err := syncUpstreamChannel(context.Background(), channel, newBillOwners([]*model.Channel{channel}), billNow)
 	require.Error(t, err)
 	assert.Equal(t, upstreamCostRetrySoon, upstreamRetryAfter(err), "a rate limit passes, so it is not held for six hours")
 	assert.Equal(t, upstreamCostRetrySoon, upstreamRetryAfter(fmt.Errorf("wrapped: %w", upstreamStatus(http.StatusBadGateway))))
 	assert.Equal(t, upstreamCostRetryAfter, upstreamRetryAfter(upstreamStatus(http.StatusNotFound)), "a site without the path keeps the long hold")
 	assert.Equal(t, upstreamCostRetryAfter, upstreamRetryAfter(fmt.Errorf("no key")), "an error that is not an answer keeps the long hold")
+}
+
+// logReads runs the task's ticks over a stub site for the given time and
+// returns the minutes at which it read the request log. spend is called before
+// each tick; every other tick comes a second early, as a ticker's can.
+func logReads(t *testing.T, stub *upstreamStub, span time.Duration, spend func(minute int, channel *model.Channel)) []int {
+	t.Helper()
+	setupUpstreamBillTestDB(t)
+	server := httptest.NewServer(stub)
+	defer server.Close()
+	channel := billChannel(7, server.URL, stub.key, "gpt-x")
+	minutes := []int{}
+	for tick := 0; time.Duration(tick)*upstreamCostTickInterval < span; tick++ {
+		minute := tick * int(upstreamCostTickInterval/time.Minute)
+		spend(minute, channel)
+		before := stub.logs()
+		drift := -time.Duration(tick%2) * time.Second
+		syncUpstreamChannels(context.Background(), []*model.Channel{channel}, billNow.Add(time.Duration(minute)*time.Minute+drift))
+		if stub.logs() > before {
+			minutes = append(minutes, minute)
+		}
+	}
+	return minutes
+}
+
+func newAPIStub() *upstreamStub {
+	return &upstreamStub{key: "sk-new", newAPIBody: `{"success":true,"message":"","data":[]}`}
+}
+
+// A new-api site allows an address 20 token queries in 20 minutes over all its
+// keys, so a request log is read by what the channel spends, not every tick.
+func TestRequestLogIsReadByWhatTheChannelSpends(t *testing.T) {
+	busy := logReads(t, newAPIStub(), time.Hour, func(_ int, channel *model.Channel) { channel.UsedQuota += 100 })
+	assert.Equal(t, []int{0, 15, 30, 45}, busy)
+
+	idle := logReads(t, newAPIStub(), 3*time.Hour, func(int, *model.Channel) {})
+	assert.Equal(t, []int{0, 60, 120}, idle)
+
+	// A standby channel that takes over at minute 25 is read on that tick.
+	standby := logReads(t, newAPIStub(), time.Hour, func(minute int, channel *model.Channel) {
+		if minute >= 25 {
+			channel.UsedQuota += 100
+		}
+	})
+	assert.Equal(t, []int{0, 25, 40, 55}, standby)
+}
+
+// A refused read is not a read: it is asked again on the next tick.
+func TestRefusedLogReadDoesNotWaitForTheInterval(t *testing.T) {
+	stub := newAPIStub()
+	stub.refuse = http.StatusTooManyRequests
+	minutes := logReads(t, stub, 40*time.Minute, func(minute int, _ *model.Channel) {
+		if minute == 15 {
+			stub.mu.Lock()
+			stub.refuse = 0
+			stub.mu.Unlock()
+		}
+	})
+	assert.Equal(t, []int{0, 5, 10, 15}, minutes)
+}
+
+// A Sub2API site answers no request log; its bill keeps its own interval.
+func TestSub2APIBillIntervalIsUnchangedByTheLogInterval(t *testing.T) {
+	setupUpstreamBillTestDB(t)
+	stub := &upstreamStub{key: "sk-sub", total: "0"}
+	server := httptest.NewServer(stub)
+	defer server.Close()
+	channel := billChannel(9, server.URL, "sk-sub", "claude-x")
+	channel.CreatedTime = billNow.Unix()
+	reads := 0
+	for minute := 0; minute < 60; minute += 5 {
+		before := stub.hits()
+		syncUpstreamChannels(context.Background(), []*model.Channel{channel}, billNow.Add(time.Duration(minute)*time.Minute))
+		if stub.hits() > before {
+			reads++
+		}
+	}
+	assert.Equal(t, 4, reads)
 }
