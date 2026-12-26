@@ -6603,6 +6603,7 @@
     "Upstream returned no usage": "L'amont n'a renvoyé aucune utilisation",
     "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)": "L'amont n'a renvoyé aucune utilisation, rien n'a été facturé (probablement un délai d'attente en amont)",
     "The answer broke off before it was finished, so nothing was charged": "La réponse s'est interrompue avant la fin, rien n'a donc été facturé",
+    "The answer was empty, so nothing was charged": "La réponse était vide, rien n'a donc été facturé",
     "The model declined this request before any output, so nothing was charged": "Le modèle a refusé cette requête avant toute sortie, rien n'a donc été facturé",
     "upstream services integrated": "services en amont intégrés",
     "Upstream Task ID": "ID de tâche en amont",

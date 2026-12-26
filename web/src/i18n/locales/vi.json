@@ -6603,6 +6603,7 @@
     "Upstream returned no usage": "Thượng nguồn không trả về mức sử dụng",
     "Upstream returned no usage, so nothing was charged (possibly an upstream timeout)": "Thượng nguồn không trả về mức sử dụng nên không tính phí (có thể do thượng nguồn hết thời gian chờ)",
     "The answer broke off before it was finished, so nothing was charged": "Câu trả lời bị ngắt giữa chừng nên không tính phí",
+    "The answer was empty, so nothing was charged": "Câu trả lời trống nên không tính phí",
     "The model declined this request before any output, so nothing was charged": "Mô hình đã từ chối yêu cầu này trước khi có đầu ra nên không tính phí",
     "upstream services integrated": "dịch vụ thượng nguồn tích hợp",
     "Upstream Task ID": "ID tác vụ thượng nguồn",

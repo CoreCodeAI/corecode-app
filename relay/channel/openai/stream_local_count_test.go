@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/QuantumNous/new-api/constant"
+	"github.com/QuantumNous/new-api/i18n"
 	relaycommon "github.com/QuantumNous/new-api/relay/common"
 	relayconstant "github.com/QuantumNous/new-api/relay/constant"
 	"github.com/QuantumNous/new-api/relaykit/dto"
@@ -220,5 +221,87 @@ func TestStreamIsCutOffOnlyBeforeTheAnswerIsFinished(t *testing.T) {
 			require.Nil(t, apiErr)
 			assert.Equal(t, tc.cutOff, info.StreamStatus.CutOff())
 		})
+	}
+}
+
+// An answer is empty only when no event carried any part of it and the upstream
+// gave no reason. An event the gateway cannot read counts as part of an answer.
+func TestStreamIsEmptyOnlyWithoutOutputOrAReason(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	require.NoError(t, i18n.Init())
+	previousTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = previousTimeout })
+
+	const role = `{"id":"c1","choices":[{"index":0,"delta":{"role":"assistant","content":""}}]}`
+	const usage = `{"id":"c1","choices":[],"usage":{"prompt_tokens":7,"completion_tokens":0,"total_tokens":7}}`
+	delta := func(fields string) string { return `{"id":"c1","choices":[{"index":0,"delta":{` + fields + `}}]}` }
+	finish := func(reason string) string {
+		return `{"id":"c1","choices":[{"index":0,"delta":{},"finish_reason":"` + reason + `"}]}`
+	}
+	const created = `{"type":"response.created","response":{"id":"r1","status":"in_progress","output":[],"completed_at":null}}`
+	const inputUsage = `"usage":{"input_tokens":7,"output_tokens":0,"total_tokens":7}`
+	for _, path := range []struct {
+		name    string
+		format  types.RelayFormat
+		mode    int
+		handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.NewAPIError)
+		streams map[bool]map[string][]string // empty -> name -> chunks
+	}{
+		{"chat", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, OaiStreamHandler, map[bool]map[string][]string{
+			true: {
+				"usage alone":             {usage},
+				"role, stop, usage":       {role, finish("stop"), usage},
+				"tool_calls without one":  {delta(`"tool_calls":[],"content":null`), finish("tool_calls"), usage},
+				"untyped error and usage": {`{"error":{"message":"unavailable"}}`, usage},
+			},
+			false: {
+				"text":                   {delta(`"content":"hello"`), finish("stop"), usage},
+				"text after early usage": {usage, delta(`"content":"hello"`), finish("stop"), usage},
+				"reasoning":              {delta(`"reasoning_content":"thinking"`), finish("stop"), usage},
+				"tool call":              {delta(`"tool_calls":[{"index":0,"id":"t1","type":"function","function":{"name":"shell","arguments":""}}]`), finish("tool_calls"), usage},
+				"unknown field":          {delta(`"audio":{"data":"payload"}`), finish("stop"), usage},
+				"unreadable chunk":       {`{"choices":`, usage},
+				"limit reached":          {role, finish("length"), usage},
+				"content filter":         {role, finish("content_filter"), usage},
+			},
+		}},
+		{"responses", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, OaiResponsesStreamHandler, map[bool]map[string][]string{
+			true: {
+				"status events alone":      {created, `{"type":"response.in_progress","response":{"id":"r1","status":"in_progress"}}`},
+				"completed, nothing in it": {created, `{"type":"response.completed","response":{"status":"completed","output":[],` + inputUsage + `}}`},
+				"done, nothing in it":      {created, `{"type":"response.done","response":{"status":"completed",` + inputUsage + `}}`},
+				"untyped error":            {created, `{"error":{"message":"unavailable"}}`},
+			},
+			false: {
+				"text":                     {created, `{"type":"response.output_text.delta","delta":"hello"}`},
+				"output at the end only":   {created, `{"type":"response.completed","response":{"status":"completed","output":[{"type":"message","content":[{"type":"output_text","text":"hello"}]}],` + inputUsage + `}}`},
+				"output in a status event": {`{"type":"response.in_progress","response":{"output":[{"type":"reasoning"}]}}`},
+				"tool call":                {created, `{"type":"response.output_item.done","item":{"type":"function_call","name":"shell"}}`},
+				"image":                    {created, `{"type":"response.image_generation_call.partial_image","partial_image_b64":"image"}`},
+				"unknown event":            {created, `{"type":"response.hologram.delta","delta":"payload"}`},
+				"untyped payload":          {created, `{"delta":"payload"}`},
+				"unreadable event":         {created, `{"type":`},
+				"limit reached":            {created, `{"type":"response.incomplete","response":{"status":"incomplete",` + inputUsage + `}}`},
+				"failed":                   {created, `{"type":"response.failed","response":{"status":"failed",` + inputUsage + `}}`},
+				"cancelled":                {created, `{"type":"response.cancelled","response":{"status":"cancelled",` + inputUsage + `}}`},
+			},
+		}},
+	} {
+		for empty, streams := range path.streams {
+			for name, chunks := range streams {
+				t.Run(path.name+"/"+name, func(t *testing.T) {
+					c, _ := gin.CreateTestContext(httptest.NewRecorder())
+					c.Request = httptest.NewRequest(http.MethodPost, "/", nil)
+					info := &relaycommon.RelayInfo{
+						OriginModelName: "gpt-4o", RelayFormat: path.format, RelayMode: path.mode, IsStream: true, DisablePing: true, StartTime: time.Now(),
+						ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gpt-4o"},
+					}
+					_, apiErr := path.handler(c, info, &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: io.NopCloser(strings.NewReader(sse(chunks...)))})
+					require.Nil(t, apiErr)
+					assert.Equal(t, empty, info.StreamStatus.Empty())
+				})
+			}
+		}
 	}
 }

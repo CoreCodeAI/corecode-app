@@ -139,14 +139,14 @@ func ProcessStreamResponse(streamResponse dto.ChatCompletionsStreamResponse, res
 	return nil
 }
 
-// streamChunkCarriesOutput reports whether one Chat Completions stream chunk
-// carries something the request is billed for: upstream usage, Completions
-// text, or a delta field other than role with a non-empty value. The last
-// covers text, reasoning and tool calls, and also fields this gateway does not
-// model, such as images or a legacy function_call, so an unfamiliar shape is
+// inspectStreamChunk reports what one Chat Completions stream chunk carries of
+// the things a request is billed for: output, and upstream usage. Completions
+// text and a delta field other than role with a non-empty value are output. The
+// last covers text, reasoning and tool calls, and also fields this gateway does
+// not model, such as images or a legacy function_call, so an unfamiliar shape is
 // forwarded and billed. A chunk that does not parse counts as output for the
 // same reason.
-func streamChunkCarriesOutput(data string) bool {
+func inspectStreamChunk(data string) (output, usage bool) {
 	var chunk struct {
 		Choices []struct {
 			Delta   map[string]json.RawMessage `json:"delta"`
@@ -156,14 +156,12 @@ func streamChunkCarriesOutput(data string) bool {
 		Usage *dto.Usage `json:"usage"`
 	}
 	if err := common.UnmarshalJsonStr(data, &chunk); err != nil {
-		return true
+		return true, false
 	}
-	if service.ValidUsage(chunk.Usage) {
-		return true
-	}
+	usage = service.ValidUsage(chunk.Usage)
 	for _, choice := range chunk.Choices {
 		if choice.Text != "" {
-			return true
+			return true, usage
 		}
 		for _, fields := range []map[string]json.RawMessage{choice.Delta, choice.Message} {
 			for key, value := range fields {
@@ -174,11 +172,11 @@ func streamChunkCarriesOutput(data string) bool {
 				case "", "null", `""`, "[]", "{}":
 					continue
 				}
-				return true
+				return true, usage
 			}
 		}
 	}
-	return false
+	return false, usage
 }
 
 func processTokenData(info *relaycommon.RelayInfo, data string, responseTextBuilder *strings.Builder, toolCount *int) error {

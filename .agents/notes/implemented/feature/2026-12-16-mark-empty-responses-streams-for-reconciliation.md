@@ -2,6 +2,8 @@
 
 Status: implemented
 
+Superseded on 2026-12-26 by [charge nothing for an empty answer](../bug-fix/2026-12-26-charge-nothing-for-an-empty-answer.md): these streams are no longer charged, and `empty_answer` in the usage log replaces the marker.
+
 ## Problem
 
 A supplier can end a Responses stream with `[DONE]` after a failed attempt without

@@ -41,9 +41,6 @@ type StreamErrorEntry struct {
 }
 
 type StreamStatus struct {
-	// Set after the SSE scanner joins. For supplier reconciliation only, never settlement.
-	EmptyResponsesPromptShadow bool `json:"-"`
-
 	EndReason StreamEndReason
 	EndError  error
 	endOnce   sync.Once
@@ -60,6 +57,8 @@ type StreamStatus struct {
 	expectsTerminal  bool
 	answered         bool
 	clientStalled    bool
+	empty            bool
+	withheld         bool
 }
 
 // StreamOutcome holds classification facts only; upstream messages never
@@ -151,6 +150,47 @@ func (s *StreamStatus) CutOff() bool {
 	}
 	switch s.EndReason {
 	case StreamEndReasonEOF, StreamEndReasonScannerErr, StreamEndReasonTimeout, StreamEndReasonPanic:
+		return true
+	}
+	return false
+}
+
+// MarkEmpty records that no event of the stream carried any part of an answer.
+// Only a handler that looks at every event can say so.
+func (s *StreamStatus) MarkEmpty() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.empty = true
+}
+
+// MarkWithheld records that the finish reason says why output is missing: the
+// client's own limit or a content filter.
+func (s *StreamStatus) MarkWithheld() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.withheld = true
+}
+
+// Empty reports whether the upstream ended the stream without an answer and
+// without a reason, while the client was still there. A failure, a limit and a
+// content filter are reasons.
+func (s *StreamStatus) Empty() bool {
+	if s == nil {
+		return false
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.empty || s.withheld || (s.response != ResponseOutcomeUnknown && s.response != ResponseOutcomeCompleted) {
+		return false
+	}
+	switch s.EndReason {
+	case StreamEndReasonDone, StreamEndReasonEOF, StreamEndReasonScannerErr, StreamEndReasonTimeout, StreamEndReasonPanic:
 		return true
 	}
 	return false

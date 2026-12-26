@@ -411,11 +411,15 @@ func newResponsesWSBillingTest(t *testing.T, expression string, handle func(*web
 		c.Set(common.RequestIdKey, "responses-ws-billing")
 		ResponsesWebSocket(c)
 	})
-	engine.POST("/v1/responses", middleware.TokenAuth(), middleware.ModelRequestRateLimit(), middleware.Distribute(), func(c *gin.Context) {
-		defer func() { fixture.httpDone <- struct{}{} }()
-		c.Set(common.RequestIdKey, "responses-http-billing")
-		Relay(c, types.RelayFormatOpenAIResponses)
-	})
+	for path, format := range map[string]types.RelayFormat{
+		"/v1/responses": types.RelayFormatOpenAIResponses, "/v1/chat/completions": types.RelayFormatOpenAI, "/v1/messages": types.RelayFormatClaude,
+	} {
+		engine.POST(path, middleware.TokenAuth(), middleware.ModelRequestRateLimit(), middleware.Distribute(), func(c *gin.Context) {
+			defer func() { fixture.httpDone <- struct{}{} }()
+			c.Set(common.RequestIdKey, "responses-http-billing")
+			Relay(c, format)
+		})
+	}
 	gateway := httptest.NewServer(engine)
 	fixture.gatewayURL = gateway.URL
 	t.Cleanup(gateway.Close)
@@ -890,6 +894,7 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 			delta       bool
 			failed      bool
 			ignored     bool
+			empty       bool
 		}{
 			{name: "failed-null-fixed", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.failed","response":{"id":"first","status":"failed","usage":null,"error":{"code":"server_error","message":"sensitive upstream detail"}}}`, failed: true},
 			{name: "failed-missing-fixed", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.failed","response":{"id":"first","status":"failed"}}`, failed: true},
@@ -898,7 +903,7 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 			{name: "error-after-created", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"error","status":500,"error":{"type":"server_error","code":"server_error","message":"Internal server error"}}`, sseTerminal: `{"type":"error","code":"server_error","message":"Internal server error","param":null,"sequence_number":2}`, failed: true},
 			{name: "business-error-after-created", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"error","status":400,"error":{"type":"invalid_request_error","code":"context_length_exceeded","message":"Input too long"}}`, sseTerminal: `{"type":"error","code":"context_length_exceeded","message":"Input too long","param":null,"sequence_number":2}`, failed: true, ignored: true},
 			{name: "completed-at-output-limit", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.incomplete","response":{"id":"first","status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":1000,"output_tokens":1,"total_tokens":1001}}}`},
-			{name: "completed-zero-fixed", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.completed","response":{"id":"first","status":"completed","usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}`},
+			{name: "completed-zero-fixed", expression: `tier("request", fixed(0.002))`, terminal: `{"type":"response.completed","response":{"id":"first","status":"completed","usage":{"input_tokens":0,"output_tokens":0,"total_tokens":0}}}`, empty: true},
 		} {
 			t.Run(transport+"/"+tc.name, func(t *testing.T) {
 				events := []string{`{"type":"response.created","response":{"id":"first","status":"in_progress"}}`}
@@ -987,6 +992,11 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 					}
 				}
 				quotas := []int{1000}
+				if tc.empty && transport == "http-sse" {
+					// Over a WebSocket a request may ask for no output, so an empty
+					// answer there keeps its charge.
+					quotas = []int{0}
+				}
 				if tc.failed {
 					// The first terminal must complete settlement and middleware before
 					// admitting this immediately following request.
@@ -1031,42 +1041,50 @@ func TestResponsesStreamOutcomesPreserveAccounting(t *testing.T) {
 	}
 }
 
-func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
+// A Responses stream that ends without an answer and without a reason costs
+// nothing, whether its price counts tokens or requests. One the client left, one
+// the upstream reports as failed or limited, and one that asked for no output
+// keep their charge.
+func TestResponsesSSEChargesNothingForAnEmptyAnswer(t *testing.T) {
 	const created = `{"type":"response.created","response":{"id":"partial","status":"in_progress","output":[],"usage":null}}`
+	const tokenQuota, requestQuota = 2, 1000
 	for _, tc := range []struct {
 		name, event string
-		shadow      bool
+		quota       int
 		end         string
 		fixed       bool
+		noOutput    bool
 	}{
-		{"disconnect before output", "", false, "client_gone", false},
-		{"EOF before output", "", false, "eof", false},
-		{"fixed charge", `{"type":"response.in_progress","response":{"status":"in_progress"}}`, false, "done", true},
-		{"metadata only", `{"type":"response.in_progress","response":{"status":"in_progress"}}`, true, "done", false},
-		{"untyped error", `{"error":{"message":"upstream unavailable"}}`, true, "done", false},
-		{"real input usage", `{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":2}}}`, false, "done", false},
-		{"incomplete", `{"type":"response.incomplete","response":{"status":"incomplete"}}`, false, "done", false},
-		{"early usage", `{"type":"response.in_progress","response":{"usage":{"input_tokens":1}}}`, false, "done", false},
-		{"reasoning", `{"type":"response.reasoning_text.delta","delta":"thought"}`, false, "done", false},
-		{"tool without text", `{"type":"response.output_item.done","item":{"type":"function_call","name":"shell"}}`, false, "done", false},
-		{"image", `{"type":"response.image_generation_call.partial_image","partial_image_b64":"image"}`, false, "done", false},
-		{"embedded output", `{"type":"response.in_progress","response":{"output":[{"type":"reasoning"}]}}`, false, "done", false},
-		{"unknown payload", `{"type":"response.in_progress","response":{"status":"in_progress"},"audio":"payload"}`, false, "done", false},
-		{"vendor tool counts", `{"type":"response.in_progress","response":{"tool_usage":{"web_search":{"num_requests":1}}}}`, false, "done", false},
-		{"text", `{"type":"response.output_text.delta","delta":"hello"}`, false, "done", false},
+		{name: "disconnect before output", end: "client_gone", quota: tokenQuota},
+		{name: "EOF before output", end: "eof"},
+		{name: "metadata only", event: `{"type":"response.in_progress","response":{"status":"in_progress"}}`},
+		{name: "metadata only, priced per request", event: `{"type":"response.in_progress","response":{"status":"in_progress"}}`, fixed: true},
+		{name: "metadata only, no output asked for", event: `{"type":"response.in_progress","response":{"status":"in_progress"}}`, noOutput: true, quota: tokenQuota},
+		{name: "untyped error", event: `{"error":{"message":"upstream unavailable"}}`},
+		{name: "completed without output", event: `{"type":"response.completed","response":{"status":"completed","output":[],"usage":{"input_tokens":2}}}`},
+		{name: "incomplete", event: `{"type":"response.incomplete","response":{"status":"incomplete"}}`, quota: tokenQuota},
+		{name: "failed", event: `{"type":"response.failed","response":{"status":"failed","usage":{"input_tokens":2}}}`, quota: tokenQuota},
+		{name: "reasoning", event: `{"type":"response.reasoning_text.delta","delta":"thought"}`, quota: tokenQuota},
+		{name: "tool without text", event: `{"type":"response.output_item.done","item":{"type":"function_call","name":"shell"}}`, quota: tokenQuota},
+		{name: "unknown event", event: `{"type":"response.hologram.delta","delta":"payload"}`, quota: tokenQuota},
+		{name: "text", event: `{"type":"response.output_text.delta","delta":"hello"}`, quota: tokenQuota},
+		{name: "text, priced per request", event: `{"type":"response.output_text.delta","delta":"hello"}`, fixed: true, quota: requestQuota},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			expr := `tier("input", p * 2)`
-			wantQuota := 2
+			expr, limit := `tier("input", p * 2)`, 1
 			if tc.fixed {
-				expr, wantQuota = `tier("request", fixed(0.002))`, 1000
+				expr = `tier("request", fixed(0.002))`
 			}
-			if tc.end == "eof" {
-				wantQuota = 0 // the answer broke off
+			if tc.noOutput {
+				limit = 0
+			}
+			end := tc.end
+			if end == "" {
+				end = "done"
 			}
 			fixture := newResponsesWSBillingTest(t, expr, func(*websocket.Conn, *http.Request) {}, created, tc.event)
 			constant.CountToken = true
-			if tc.end != "done" {
+			if tc.end != "" {
 				fixture.httpUpstream = func(w http.ResponseWriter, r *http.Request) {
 					w.Header().Set("Content-Type", "text/event-stream")
 					_, _ = fmt.Fprintf(w, "data: %s\n\n", created)
@@ -1078,7 +1096,8 @@ func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			req, err := http.NewRequestWithContext(ctx, http.MethodPost, fixture.gatewayURL+"/v1/responses", strings.NewReader(`{"model":"ws-billing","input":"hello","stream":true,"max_output_tokens":1}`))
+			req, err := http.NewRequestWithContext(ctx, http.MethodPost, fixture.gatewayURL+"/v1/responses",
+				strings.NewReader(fmt.Sprintf(`{"model":"ws-billing","input":"hello","stream":true,"max_output_tokens":%d}`, limit)))
 			require.NoError(t, err)
 			req.Header.Set("Authorization", "Bearer sk-"+fixture.token.Key)
 			req.Header.Set("Content-Type", "application/json")
@@ -1095,12 +1114,15 @@ func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
 				body, err := io.ReadAll(resp.Body)
 				require.NoError(t, err)
 				assert.Contains(t, string(body), created)
-				// The relay delivers CoreCode copy for an upstream error, so this
-				// case asserts the public message and that the provider text is gone.
+				// The relay delivers CoreCode copy for an upstream error, so these
+				// cases assert the public message and that the provider text is gone.
 				want := tc.event
 				if tc.name == "untyped error" {
 					want = `"message":"CoreCode is temporarily unavailable. Please try again later.`
 					assert.NotContains(t, string(body), "upstream unavailable")
+				}
+				if tc.name == "failed" {
+					want = "response.failed"
 				}
 				if want != "" {
 					assert.Contains(t, string(body), want)
@@ -1111,26 +1133,26 @@ func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
 			case <-time.After(5 * time.Second):
 				t.Fatal("HTTP request did not finish")
 			}
-			assertResponsesWSAccounting(t, fixture, []int{wantQuota})
+			assertResponsesWSAccounting(t, fixture, []int{tc.quota})
 			var log model.Log
 			require.NoError(t, model.LOG_DB.Where("token_id = ? AND type = ?", fixture.token.Id, model.LogTypeConsume).First(&log).Error)
+			assert.Equal(t, 2, log.PromptTokens, "the log keeps the input")
+			// The customer's own log says why the request was free.
+			logs, _, err := model.GetUserLogs(fixture.user.Id, model.LogFilter{Type: model.LogTypeConsume}, 0, 1)
+			require.NoError(t, err)
+			require.Len(t, logs, 1)
 			var other map[string]any
-			require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+			require.NoError(t, common.UnmarshalJsonStr(logs[0].Other, &other))
 			stream, ok := other["stream_status"].(map[string]any)
 			require.True(t, ok)
-			assert.Equal(t, tc.end, stream["end_reason"])
-			admin, ok := other["admin_info"].(map[string]any)
-			require.True(t, ok)
-			if tc.shadow {
-				assert.Equal(t, true, admin["responses_empty_prompt_shadow"])
-				assert.Equal(t, 2, log.PromptTokens)
-				assert.Zero(t, log.CompletionTokens)
-				logs, _, err := model.GetUserLogs(fixture.user.Id, model.LogFilter{Type: model.LogTypeConsume}, 0, 1)
-				require.NoError(t, err)
-				require.Len(t, logs, 1)
-				assert.NotContains(t, logs[0].Other, "responses_empty_prompt_shadow")
+			assert.Equal(t, end, stream["end_reason"])
+			if tc.quota == 0 && tc.end == "" {
+				assert.Equal(t, true, other["empty_answer"])
+				assert.Contains(t, log.Content, emptyAnswerMessage)
+				assert.NotContains(t, other, "cut_off")
 			} else {
-				assert.NotContains(t, admin, "responses_empty_prompt_shadow")
+				assert.NotContains(t, other, "empty_answer")
+				assert.NotContains(t, log.Content, emptyAnswerMessage)
 			}
 		})
 	}
