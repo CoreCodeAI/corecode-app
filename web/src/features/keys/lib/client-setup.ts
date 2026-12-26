@@ -401,14 +401,14 @@ const MAGPIE_BALANCE_FIELD =
   '$(data.user_quota.total_available + data.user_quota.subscription_available) / 500000'
 
 /**
- * Web link for Magpie's one-click import. Everything rides in the fragment, so
- * the key never reaches a server; the page hands it to `magpie://import`, and
- * Magpie shows a confirmation before it saves. The id is the one the CLI snippet
- * gives: CoreCode's replaces Magpie's built-in preset instead of adding a second
- * provider, and another site's leaves that preset alone. No `models`:
- * Magpie then reads /v1/models with the key, so each agent sees what that key
- * can call, GPT models included on an Auto key. The balance query shows the
- * account's balance on the provider card.
+ * Link that opens Magpie's one-click import in the app itself. It uses the
+ * `magpie://` scheme and not Magpie's import web page, so the key never enters a
+ * web address or the browser history. Magpie shows a confirmation before it
+ * saves. The id is the one the CLI snippet gives: CoreCode's replaces Magpie's
+ * built-in preset instead of adding a second provider, and another site's leaves
+ * that preset alone. No `models`: Magpie then reads /v1/models with the key, so
+ * each agent sees what that key can call, GPT models included on an Auto key.
+ * The balance query shows the account's balance on the provider card.
  */
 export function buildMagpieImportURL(args: {
   baseUrl: string
@@ -434,5 +434,5 @@ export function buildMagpieImportURL(args: {
   )
   params.set('balance', `${args.baseUrl}${MAGPIE_BALANCE_PATH}`)
   params.set('balance_path', MAGPIE_BALANCE_FIELD)
-  return `https://usemagpie.ai/import#${params.toString()}`
+  return `magpie://import?${params.toString()}`
 }

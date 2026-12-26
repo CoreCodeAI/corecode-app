@@ -314,13 +314,11 @@ describe('buildCCSwitchURL usage script', () => {
 
 describe('buildMagpieImportURL', () => {
   const url = buildMagpieImportURL(args)
-  const params = new URLSearchParams(new URL(url).hash.slice(1))
+  const params = new URL(url).searchParams
 
-  test('keeps every parameter, the key included, in the fragment', () => {
-    const parsed = new URL(url)
-    expect(parsed.origin + parsed.pathname).toBe('https://usemagpie.ai/import')
-    expect(parsed.search).toBe('')
-    expect(url.split('#')[0]).not.toContain(args.apiKey)
+  test('opens the app itself, so the key never enters a web address', () => {
+    expect(url.startsWith('magpie://import?')).toBe(true)
+    expect(new URL(url).hash).toBe('')
     expect(params.get('key')).toBe(args.apiKey)
   })
 
@@ -351,25 +349,21 @@ describe('buildMagpieImportURL', () => {
   })
 
   test("takes another site's own id and logo, leaving the CoreCode preset alone", () => {
-    const other = new URLSearchParams(
-      new URL(
-        buildMagpieImportURL({
-          ...args,
-          providerName: 'Искра API',
-          logo: 'https://relay.example/icon.svg',
-        })
-      ).hash.slice(1)
-    )
+    const other = new URL(
+      buildMagpieImportURL({
+        ...args,
+        providerName: 'Искра API',
+        logo: 'https://relay.example/icon.svg',
+      })
+    ).searchParams
     expect(other.get('id')).toBe('api')
     expect(other.get('icon')).toBe('https://relay.example/icon.svg')
   })
 
   test('encodes special characters', () => {
-    const encoded = new URLSearchParams(
-      new URL(
-        buildMagpieImportURL({ ...args, providerName: 'A & B' })
-      ).hash.slice(1)
-    )
+    const encoded = new URL(
+      buildMagpieImportURL({ ...args, providerName: 'A & B' })
+    ).searchParams
     expect(encoded.get('name')).toBe('A & B')
   })
 })
