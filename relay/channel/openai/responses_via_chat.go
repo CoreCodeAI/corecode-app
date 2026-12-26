@@ -156,6 +156,15 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 		}
 
 		info.ObserveResponseModel(chunk.Model)
+		for _, choice := range chunk.Choices {
+			if choice.FinishReason != nil && *choice.FinishReason != "" {
+				info.StreamStatus.MarkCompleted()
+			}
+		}
+		if len(chunk.Choices) == 0 && service.ValidUsage(chunk.Usage) {
+			// The usage chunk follows the answer, also from an upstream that sends no finish reason.
+			info.StreamStatus.MarkAnswered()
+		}
 		results, err := service.ConvertStreamResponseChunk(c, info, state, &chunk)
 		if err != nil {
 			if failResponsesStream(err) {
@@ -180,6 +189,7 @@ func OaiChatToResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo
 			}
 		}
 	})
+	info.StreamStatus.RequireTerminal()
 
 	if streamErr != nil {
 		return nil, streamErr

@@ -22,6 +22,7 @@ import (
 	"github.com/QuantumNous/new-api/middleware"
 	"github.com/QuantumNous/new-api/model"
 	"github.com/QuantumNous/new-api/relay"
+	"github.com/QuantumNous/new-api/relay/helper"
 	"github.com/QuantumNous/new-api/relaykit/dto"
 	"github.com/QuantumNous/new-api/relaykit/types"
 	"github.com/QuantumNous/new-api/service"
@@ -486,7 +487,11 @@ func TestResponsesInterruptedStreamHealth(t *testing.T) {
 				}
 			}
 			fixture.closeAndWait(t)
-			assertResponsesWSAccounting(t, fixture, []int{1000})
+			charge := 0
+			if scenario == "sse client cancel" {
+				charge = 1000
+			}
+			assertResponsesWSAccounting(t, fixture, []int{charge})
 			if scenario == "sse client cancel" {
 				keys, err := common.RDB.Keys(context.Background(), "perf:ws-billing:*").Result()
 				require.NoError(t, err)
@@ -1056,6 +1061,9 @@ func TestResponsesSSEEmptyPromptShadow(t *testing.T) {
 			if tc.fixed {
 				expr, wantQuota = `tier("request", fixed(0.002))`, 1000
 			}
+			if tc.end == "eof" {
+				wantQuota = 0 // the answer broke off
+			}
 			fixture := newResponsesWSBillingTest(t, expr, func(*websocket.Conn, *http.Request) {}, created, tc.event)
 			constant.CountToken = true
 			if tc.end != "done" {
@@ -1269,6 +1277,8 @@ func TestResponsesWebSocketCloseCodes(t *testing.T) {
 		upstreamClose    int
 		drop, waitClient bool
 		timeout          bool
+		stalled          bool // the client counts as having stopped reading
+		cutOff           bool // the answer broke off, so nothing is charged
 		end              func(*testing.T, *responsesWSBillingTest)
 		code             int
 		reason           string
@@ -1278,9 +1288,10 @@ func TestResponsesWebSocketCloseCodes(t *testing.T) {
 		{name: "idle upstream goes away", events: []string{completed}, waitClient: true, upstreamClose: websocket.CloseGoingAway, code: websocket.CloseGoingAway, reason: "upstream connection closed"},
 		{name: "idle upstream drops", events: []string{completed}, waitClient: true, drop: true, code: websocket.CloseInternalServerErr, reason: "upstream connection closed"},
 		// A normal upstream close still truncates the active response.
-		{name: "upstream closes mid-response", events: []string{created, delta}, upstreamClose: websocket.CloseNormalClosure, code: websocket.CloseInternalServerErr, reason: "upstream connection closed"},
-		{name: "upstream drops mid-response", events: []string{created, delta}, drop: true, code: websocket.CloseInternalServerErr, reason: "upstream connection closed"},
-		{name: "upstream response times out", events: []string{created}, timeout: true, code: websocket.CloseInternalServerErr, reason: "upstream response timed out", upstreamCode: websocket.CloseInternalServerErr},
+		{name: "upstream closes mid-response", events: []string{created, delta}, upstreamClose: websocket.CloseNormalClosure, cutOff: true, code: websocket.CloseInternalServerErr, reason: "upstream connection closed"},
+		{name: "upstream drops mid-response", events: []string{created, delta}, drop: true, cutOff: true, code: websocket.CloseInternalServerErr, reason: "upstream connection closed"},
+		{name: "upstream drops a stalled client", events: []string{created, delta}, drop: true, stalled: true, code: websocket.CloseInternalServerErr, reason: "upstream connection closed"},
+		{name: "upstream response times out", events: []string{created}, timeout: true, cutOff: true, code: websocket.CloseInternalServerErr, reason: "upstream response timed out", upstreamCode: websocket.CloseInternalServerErr},
 		{name: "client closes", events: []string{completed}, end: func(t *testing.T, fixture *responsesWSBillingTest) {
 			require.NoError(t, fixture.client.WriteControl(websocket.CloseMessage, websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""), time.Now().Add(time.Second)))
 		}, code: websocket.CloseNormalClosure, upstreamCode: websocket.CloseNormalClosure},
@@ -1329,6 +1340,11 @@ func TestResponsesWebSocketCloseCodes(t *testing.T) {
 			if tc.timeout {
 				constant.StreamingTimeout = 1
 			}
+			if tc.stalled {
+				previous := helper.ClientStallLimit
+				helper.ClientStallLimit = -1
+				t.Cleanup(func() { helper.ClientStallLimit = previous })
+			}
 			require.NoError(t, fixture.client.WriteMessage(websocket.TextMessage, []byte(`{"type":"response.create","model":"ws-billing","input":"hi"}`)))
 			for _, event := range tc.events {
 				actual, err := common.Marshal(readResponsesWSTestEvent(t, fixture.client))
@@ -1346,7 +1362,11 @@ func TestResponsesWebSocketCloseCodes(t *testing.T) {
 			assert.Equal(t, tc.code, closeErr.Code)
 			assert.Equal(t, tc.reason, closeErr.Text)
 			fixture.closeAndWait(t)
-			assertResponsesWSAccounting(t, fixture, []int{1000})
+			charge := 1000
+			if tc.cutOff {
+				charge = 0
+			}
+			assertResponsesWSAccounting(t, fixture, []int{charge})
 			if tc.upstreamCode != 0 {
 				require.Len(t, upstreamCodes, 1)
 				assert.Equal(t, tc.upstreamCode, <-upstreamCodes)

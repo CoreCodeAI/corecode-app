@@ -117,7 +117,8 @@ func (b *brokenStreamBody) Close() error { return nil }
 
 // A client that leaves before the usage arrives owes its estimated prompt at the
 // cache-read rate on every OpenAI stream path. An upstream that breaks off while
-// the client is still there bills the estimate as uncached input.
+// the client is still there logs the estimate as uncached input and is marked as
+// cut off, which is not charged.
 func TestStreamClientGoneBeforeUsageBillsCacheReadFloor(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	previousTimeout := constant.StreamingTimeout
@@ -162,10 +163,62 @@ func TestStreamClientGoneBeforeUsageBillsCacheReadFloor(t *testing.T) {
 				require.Nil(t, apiErr)
 				require.NotNil(t, usage)
 				assert.Equal(t, clientGone, info.StreamStatus.EndReason == relaycommon.StreamEndReasonClientGone)
+				assert.Equal(t, !clientGone, info.StreamStatus.CutOff())
 				assert.Equal(t, 4000, usage.PromptTokens)
 				assert.Equal(t, wantCached, usage.PromptTokensDetails.CachedTokens)
 				assert.Positive(t, usage.CompletionTokens)
 			})
 		}
+	}
+}
+
+// An upstream that finished the answer before it dropped the connection did not
+// cut it off, whichever event says so. Usage that runs along with the text does
+// not.
+func TestStreamIsCutOffOnlyBeforeTheAnswerIsFinished(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousTimeout := constant.StreamingTimeout
+	constant.StreamingTimeout = 30
+	t.Cleanup(func() { constant.StreamingTimeout = previousTimeout })
+
+	const chatText = `{"id":"c1","model":"gpt-4o","choices":[{"index":0,"delta":{"role":"assistant","content":"hello"}}]}`
+	const chatStop = `{"id":"c1","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`
+	const chatUsage = `{"id":"c1","choices":[],"usage":{"prompt_tokens":7,"completion_tokens":3,"total_tokens":10}}`
+	const chatRunningUsage = `{"id":"c1","model":"gpt-4o","choices":[{"index":0,"delta":{"role":"assistant","content":"hello"}}],"usage":{"prompt_tokens":7,"completion_tokens":1,"total_tokens":8}}`
+	const responsesText = `{"type":"response.output_text.delta","delta":"hello"}`
+	const responsesDone = `{"type":"response.completed","response":{"status":"completed","usage":{"input_tokens":7,"output_tokens":3,"total_tokens":10}}}`
+	const responsesLimit = `{"type":"response.incomplete","response":{"status":"incomplete","incomplete_details":{"reason":"max_output_tokens"},"usage":{"input_tokens":7,"output_tokens":3,"total_tokens":10}}}`
+	type handler func(*gin.Context, *relaycommon.RelayInfo, *http.Response) (*dto.Usage, *types.NewAPIError)
+	for _, tc := range []struct {
+		name    string
+		format  types.RelayFormat
+		mode    int
+		handler handler
+		chunks  []string
+		cutOff  bool
+	}{
+		{"chat, finish reason", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, OaiStreamHandler, []string{chatText, chatStop}, false},
+		{"chat, usage without a finish reason", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, OaiStreamHandler, []string{chatText, chatUsage}, false},
+		{"chat, running usage", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, OaiStreamHandler, []string{chatRunningUsage}, true},
+		{"responses, completed", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, OaiResponsesStreamHandler, []string{responsesText, responsesDone}, false},
+		{"responses, limit reached", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, OaiResponsesStreamHandler, []string{responsesText, responsesLimit}, false},
+		{"chat via responses, completed", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, OaiResponsesToChatStreamHandler, []string{responsesText, responsesDone}, false},
+		{"chat via responses, limit reached", types.RelayFormatOpenAI, relayconstant.RelayModeChatCompletions, OaiResponsesToChatStreamHandler, []string{responsesText, responsesLimit}, false},
+		{"responses via chat, finish reason", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, OaiChatToResponsesStreamHandler, []string{chatText, chatStop}, false},
+		{"responses via chat, usage without a finish reason", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, OaiChatToResponsesStreamHandler, []string{chatText, chatUsage}, false},
+		{"responses via chat, running usage", types.RelayFormatOpenAIResponses, relayconstant.RelayModeResponses, OaiChatToResponsesStreamHandler, []string{chatRunningUsage}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			c, _ := gin.CreateTestContext(httptest.NewRecorder())
+			c.Request = httptest.NewRequest(http.MethodPost, "/", nil)
+			info := &relaycommon.RelayInfo{
+				OriginModelName: "gpt-4o", RelayFormat: tc.format, RelayMode: tc.mode, IsStream: true, DisablePing: true, StartTime: time.Now(),
+				ChannelMeta: &relaycommon.ChannelMeta{UpstreamModelName: "gpt-4o"},
+			}
+			body := &brokenStreamBody{data: strings.NewReader("data: " + strings.Join(tc.chunks, "\n\ndata: ") + "\n\n"), onEnd: func() {}}
+			_, apiErr := tc.handler(c, info, &http.Response{StatusCode: http.StatusOK, Header: make(http.Header), Body: body})
+			require.Nil(t, apiErr)
+			assert.Equal(t, tc.cutOff, info.StreamStatus.CutOff())
+		})
 	}
 }

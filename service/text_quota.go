@@ -490,10 +490,16 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	logModel := relayInfo.GetBillingModelName()
 	charge := chargeText(ctx, relayInfo, billingUsage)
 	summary, tieredResult, billingUsage := charge.summary, charge.tieredResult, charge.usage
-	unbilled := isUnbilledRefusal(ctx, summary)
+	cutOff := summary.Quota > 0 && relayInfo.StreamStatus.CutOff()
+	unbilled := cutOff || isUnbilledRefusal(ctx, summary)
 	if unbilled {
-		summary.Quota = 0
-		extraContent = append(extraContent, common.NewMessage("The model declined this request before any output, so nothing was charged"))
+		// The log names no surcharge either.
+		summary.Quota, summary.ToolSurchargeItems, summary.AudioInputPrice = 0, nil, 0
+		reason := "The model declined this request before any output, so nothing was charged"
+		if cutOff {
+			reason = "The answer broke off before it was finished, so nothing was charged"
+		}
+		extraContent = append(extraContent, common.NewMessage(reason))
 	}
 
 	for _, item := range summary.ToolSurchargeItems {
@@ -556,6 +562,9 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other.SetAdmin("reject_reason", adminRejectReason)
 	}
 	appendUpstreamRefusalForLog(ctx, other)
+	if cutOff {
+		other.SetPublic("cut_off", true)
+	}
 	if message := appendRefusalFallbackForLog(ctx, relayInfo, other); message != nil {
 		extraContent = append(extraContent, message)
 	}

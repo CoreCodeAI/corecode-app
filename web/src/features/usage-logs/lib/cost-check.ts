@@ -154,8 +154,8 @@ export function buildCostCheck(
   if (isPerCallBilling(other.model_price)) return null
   if (other.billing_mode === 'tiered_expr' || other.is_task) return null
   if (other.audio || other.ws || other.image) return null
-  // A refusal that was not charged still logs the tokens the model read.
-  if (other.upstream_refusal && !(log.quota > 0)) return null
+  // A refusal or a broken-off answer that was not charged still logs its tokens.
+  if ((other.upstream_refusal || other.cut_off) && !(log.quota > 0)) return null
 
   const modelRatio = other.model_ratio
   const groupRatio = other.group_ratio

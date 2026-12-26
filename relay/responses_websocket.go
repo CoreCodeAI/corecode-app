@@ -457,6 +457,7 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 		select {
 		case incoming := <-state.inbox:
 			idle.Reset(timeout)
+			received := time.Now()
 			if incoming.err != nil {
 				finishSocket()
 				info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonScannerErr, incoming.err)
@@ -565,6 +566,9 @@ func (s *responsesWSSession) runCall(c *gin.Context, state *responsesWSCallState
 					stopErr = socket.Stopped()
 				} else if err := s.writeClient(incoming.kind, []byte(service.PublicStreamEvent(c, string(incoming.body)))); err != nil {
 					s.shutdown(websocket.CloseInternalServerErr, "")
+				}
+				if time.Since(received) > helper.ClientStallLimit {
+					info.StreamStatus.MarkClientStalled()
 				}
 			}
 			if accepted && pendingControl != nil {

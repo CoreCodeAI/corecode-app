@@ -231,6 +231,10 @@ func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[str
 	if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
 		return
 	}
+	if len(streamResponse.Choices) == 0 && service.ValidUsage(streamResponse.Usage) {
+		// The usage chunk follows the answer, also from an upstream that sends no finish reason.
+		info.StreamStatus.MarkAnswered()
+	}
 	for _, choice := range streamResponse.Choices {
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
 			if *choice.FinishReason == constant.FinishReasonContentFilter {

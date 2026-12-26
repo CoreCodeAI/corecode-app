@@ -36,6 +36,11 @@ const (
 	streamMinClientRate = 8 << 10 // bytes per second
 )
 
+// ClientStallLimit is how long delivering one event may take before the client
+// counts as having stopped reading. It is shorter than upstreams wait before
+// they drop a connection that no longer drains.
+var ClientStallLimit = 10 * time.Second
+
 func getScannerBufferSize() int {
 	if constant.StreamScannerMaxBufferMB > 0 {
 		return constant.StreamScannerMaxBufferMB << 20
@@ -259,11 +264,15 @@ func StreamScannerHandler(c *gin.Context, resp *http.Response, info *relaycommon
 		}()
 		for data := range dataChan {
 			sr.reset()
+			received := time.Now()
 			func() {
 				writeMutex.Lock()
 				defer writeMutex.Unlock()
 				dataHandler(data, sr)
 			}()
+			if time.Since(received) > ClientStallLimit {
+				info.StreamStatus.MarkClientStalled()
+			}
 			if sr.IsStopped() {
 				return
 			}
