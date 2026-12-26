@@ -7821,6 +7821,7 @@
     "{{label}} from {{first}} to {{last}}, latest {{value}}": "{{label}} с {{first}} по {{last}}, сейчас {{value}}",
     "Model check": "Проверка моделей",
     "Fingerprinted with the open-source ModelTrace every 3 days. Probability each model is Claude on {{date}}:": "Отпечатки снимаются с помощью открытого ModelTrace каждые 3 дня. Вероятность того, что модель является Claude, на {{date}}:",
+    "Not in the ModelTrace fingerprint bank yet, so it cannot judge them:": "Пока нет в базе отпечатков ModelTrace, поэтому судить о них нельзя:",
     "Every 3 days we fingerprint each Claude model with the open-source ModelTrace and publish the results.": "Каждые 3 дня мы снимаем отпечаток каждой модели Claude с помощью открытого ModelTrace и публикуем результаты.",
     "View report": "Смотреть отчёт",
     "Distillation": "Дистилляция",

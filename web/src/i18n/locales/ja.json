@@ -7821,6 +7821,7 @@
     "{{label}} from {{first}} to {{last}}, latest {{value}}": "{{label}}：{{first}} から {{last}}、最新 {{value}}",
     "Model check": "モデルチェック",
     "Fingerprinted with the open-source ModelTrace every 3 days. Probability each model is Claude on {{date}}:": "オープンソースの ModelTrace で 3 日ごとにフィンガープリントを取得しています。{{date}} 時点で各モデルが Claude である確率：",
+    "Not in the ModelTrace fingerprint bank yet, so it cannot judge them:": "ModelTrace の指紋ライブラリに未収録のため判定できないモデル：",
     "Every 3 days we fingerprint each Claude model with the open-source ModelTrace and publish the results.": "3 日ごとに、オープンソースの ModelTrace で各 Claude モデルのフィンガープリントを取得し、結果を公開しています。",
     "View report": "レポートを見る",
     "Distillation": "蒸留",

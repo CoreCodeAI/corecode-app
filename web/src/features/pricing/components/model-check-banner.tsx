@@ -29,7 +29,12 @@ const LATEST_CHECK_URL = '/docs/verify/model-trace/latest.json'
 
 type CheckedModel = {
   model: string
-  /** Mean probability, from 0 to 1, that the answers came from a Claude model. */
+  /** Whether ModelTrace has a fingerprint of this model to compare with. */
+  in_bank: boolean
+  /**
+   * Mean probability, from 0 to 1, that the answers came from a Claude model.
+   * It says nothing about a model outside the bank: a real one can score low.
+   */
   claude: number
 }
 
@@ -39,6 +44,7 @@ function isCheckedModel(value: unknown): value is CheckedModel {
   const entry = value as Partial<CheckedModel> & { rounds?: unknown }
   return (
     typeof entry?.model === 'string' &&
+    typeof entry.in_bank === 'boolean' &&
     typeof entry.claude === 'number' &&
     typeof entry.rounds === 'number' &&
     entry.rounds > 0
@@ -82,6 +88,8 @@ export function ModelCheckBanner(props: { className?: string }) {
     staleTime: 10 * 60 * 1000,
     retry: false,
   })
+  const judged = data?.models.filter((entry) => entry.in_bank) ?? []
+  const unjudged = data?.models.filter((entry) => !entry.in_bank) ?? []
 
   return (
     <section
@@ -98,7 +106,7 @@ export function ModelCheckBanner(props: { className?: string }) {
         />
         {t('Model check')}
       </span>
-      {data ? (
+      {data && judged.length > 0 ? (
         <>
           <span className='text-muted-foreground'>
             {t(
@@ -108,7 +116,7 @@ export function ModelCheckBanner(props: { className?: string }) {
             )}
           </span>
           <ul className='flex flex-wrap gap-x-3 gap-y-1'>
-            {data.models.map((entry) => (
+            {judged.map((entry) => (
               <li
                 key={entry.model}
                 className='inline-flex items-center gap-1.5'
@@ -120,6 +128,22 @@ export function ModelCheckBanner(props: { className?: string }) {
               </li>
             ))}
           </ul>
+          {unjudged.length > 0 && (
+            <>
+              <span className='text-muted-foreground'>
+                {t(
+                  'Not in the ModelTrace fingerprint bank yet, so it cannot judge them:'
+                )}
+              </span>
+              <ul className='flex flex-wrap gap-x-3 gap-y-1'>
+                {unjudged.map((entry) => (
+                  <li key={entry.model}>
+                    <code className='font-mono text-xs'>{entry.model}</code>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </>
       ) : (
         <span className='text-muted-foreground'>

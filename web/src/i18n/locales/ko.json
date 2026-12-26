@@ -7821,6 +7821,7 @@
     "{{label}} from {{first}} to {{last}}, latest {{value}}": "{{label}}: {{first}}부터 {{last}}까지, 최근 {{value}}",
     "Model check": "모델 점검",
     "Fingerprinted with the open-source ModelTrace every 3 days. Probability each model is Claude on {{date}}:": "3일마다 오픈소스 ModelTrace로 핑거프린팅합니다. {{date}} 기준 각 모델이 Claude일 확률:",
+    "Not in the ModelTrace fingerprint bank yet, so it cannot judge them:": "ModelTrace 지문 라이브러리에 아직 없어 판정할 수 없는 모델:",
     "Every 3 days we fingerprint each Claude model with the open-source ModelTrace and publish the results.": "3일마다 오픈소스 ModelTrace로 각 Claude 모델의 핑거프린트를 확인하고 결과를 공개합니다.",
     "View report": "보고서 보기",
     "Distillation": "증류",
