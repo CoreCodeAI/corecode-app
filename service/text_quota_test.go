@@ -1843,3 +1843,71 @@ func TestPostTextConsumeQuotaChargesNothingForACutOffAnswer(t *testing.T) {
 		})
 	}
 }
+
+// An answer without a word costs nothing, at a token price or a price per
+// request. A request that ran a hosted tool, used output tokens or asked for no
+// output keeps its charge.
+func TestPostTextConsumeQuotaChargesNothingForAnEmptyAnswer(t *testing.T) {
+	truncate(t)
+	const userID, channelID, message = 65, 65, "The answer was empty, so nothing was charged"
+	seedUser(t, userID, 1_000_000)
+	seedChannel(t, channelID)
+	gin.SetMode(gin.TestMode)
+	zero, one := common.GetPointer(uint(0)), common.GetPointer(uint(1))
+	for _, tc := range []struct {
+		name       string
+		request    dto.Request
+		usePrice   bool
+		completion int
+		tool       bool
+		charge     bool
+	}{
+		{name: "empty"},
+		{name: "empty, priced per request", usePrice: true},
+		{name: "empty under a limit", request: &dto.GeneralOpenAIRequest{MaxTokens: one}},
+		{name: "used output tokens", completion: 1, charge: true},
+		{name: "ran a hosted tool", tool: true, charge: true},
+		{name: "chat asked for no output", request: &dto.GeneralOpenAIRequest{MaxTokens: zero}, charge: true},
+		{name: "chat asked for no completion", request: &dto.GeneralOpenAIRequest{MaxCompletionTokens: zero}, charge: true},
+		{name: "Messages asked for no output", request: &dto.ClaudeRequest{MaxTokens: zero}, charge: true},
+		{name: "Gemini asked for no output", request: &dto.GeminiChatRequest{GenerationConfig: dto.GeminiChatGenerationConfig{MaxOutputTokens: zero}}, charge: true},
+		{name: "Responses asked for no output", request: &dto.OpenAIResponsesRequest{MaxOutputTokens: zero}, charge: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx, _ := gin.CreateTestContext(httptest.NewRecorder())
+			ctx.Request = httptest.NewRequest("POST", "/v1/chat/completions", nil)
+			info := &relaycommon.RelayInfo{
+				UserId: userID, OriginModelName: "o1", UsingGroup: "default", StartTime: time.Now(), IsStream: true,
+				RelayFormat: types.RelayFormatOpenAI, ChannelMeta: &relaycommon.ChannelMeta{ChannelId: channelID},
+				PriceData:    hosttypes.PriceData{ModelRatio: 5, CompletionRatio: 5, UsePrice: tc.usePrice, ModelPrice: 0.01, GroupRatioInfo: hosttypes.GroupRatioInfo{GroupRatio: 1}},
+				StreamStatus: relaycommon.NewStreamStatus(), Request: tc.request,
+			}
+			if tc.tool {
+				info.ResponsesUsageInfo = &relaycommon.ResponsesUsageInfo{BuiltInTools: map[string]*relaycommon.BuildInToolInfo{
+					dto.BuildInToolWebSearchPreview: {CallCount: 1},
+				}}
+			}
+			info.StreamStatus.RequireTerminal()
+			info.StreamStatus.MarkEmpty()
+			info.StreamStatus.SetEndReason(relaycommon.StreamEndReasonDone, nil)
+
+			PostTextConsumeQuota(ctx, info, &dto.Usage{PromptTokens: 1000, CompletionTokens: tc.completion, TotalTokens: 1000 + tc.completion}, nil)
+
+			log := getLastLog(t)
+			require.NotNil(t, log)
+			var other map[string]any
+			require.NoError(t, common.UnmarshalJsonStr(log.Other, &other))
+			assert.Equal(t, 1000, log.PromptTokens, "the log keeps the usage the upstream reported")
+			assert.NotContains(t, other, "cut_off")
+			if tc.charge {
+				assert.Positive(t, log.Quota)
+				assert.NotContains(t, log.Content, message)
+				assert.NotContains(t, other, "empty_answer")
+				return
+			}
+			assert.Zero(t, log.Quota)
+			assert.Equal(t, message, log.Content)
+			assert.Equal(t, true, other["empty_answer"])
+		})
+	}
+}

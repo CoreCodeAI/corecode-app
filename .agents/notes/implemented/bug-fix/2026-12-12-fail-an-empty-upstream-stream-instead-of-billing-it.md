@@ -4,6 +4,8 @@ Status: implemented
 
 Superseded in part on 2026-12-26 by [charge nothing for an answer that broke off](2026-12-26-charge-nothing-for-an-answer-that-broke-off.md): a started Responses stream that broke off owes nothing.
 
+Superseded in part on 2026-12-26 by [charge nothing for an empty answer](2026-12-26-charge-nothing-for-an-empty-answer.md): upstream usage without any output is no longer charged, and `inspectStreamChunk` replaces `streamChunkCarriesOutput`.
+
 ## Problem
 
 Channel #21 is an OpenAI-type channel to a third party that serves Gemini models. When its own

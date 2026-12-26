@@ -73,6 +73,7 @@ describe('buildCostCheck', () => {
     const charged = log({ prompt_tokens: 1_000, quota: 3_000 })
     expect(buildCostCheck(free, refusal)).toBeNull()
     expect(buildCostCheck(free, { ...opus, cut_off: true })).toBeNull()
+    expect(buildCostCheck(free, { ...opus, empty_answer: true })).toBeNull()
     expect(buildCostCheck(charged, refusal)?.status).toBe('match')
     expect(buildCostCheck(free, opus)?.status).toBe('adjusted')
   })

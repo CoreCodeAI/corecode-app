@@ -68,8 +68,7 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 	defer service.CloseResponseBodyGracefully(resp)
 
 	accumulator := service.NewResponsesUsageAccumulator(info)
-	metadataOnly := info.IsStream && info.RelayFormat == types.RelayFormatOpenAIResponses &&
-		c.Request != nil && c.Request.URL != nil && c.Request.URL.Path == "/v1/responses"
+	carriesOutput := false
 
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
 
@@ -77,13 +76,14 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 		var streamResponse dto.ResponsesStreamResponse
 		if err := common.UnmarshalJsonStr(data, &streamResponse); err != nil {
 			logger.LogError(c, common.LogText("failed to unmarshal stream response: %s", err.Error()))
+			carriesOutput = true // it cannot be ruled out
 			sr.Error(err)
 			return
 		}
 		if streamResponse.Response != nil {
 			data = string(rewriteSGLangResponsesCreatedAt(info, []byte(data), "response.created_at", streamResponse.Response.CreatedAt))
 		}
-		metadataOnly = metadataOnly && responsesMetadataOnly(&streamResponse, data)
+		carriesOutput = carriesOutput || responsesEventCarriesOutput(&streamResponse, data)
 		accumulator.Observe(&streamResponse, common.StringToByteSlice(data))
 		if err := helper.ResponseChunkData(c, streamResponse, data); err != nil {
 			sr.Stop(err)
@@ -97,48 +97,23 @@ func OaiResponsesStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp
 
 	common.SetContextKey(c, constant.ContextKeyResponseStreamStatus, info.StreamStatus)
 	info.StreamStatus.RequireTerminal()
-	usage := accumulator.Finish()
-	status := info.StreamStatus
-	status.EmptyResponsesPromptShadow = metadataOnly && status.EndReason == relaycommon.StreamEndReasonDone &&
-		status.ResponseOutcome() == "" && !status.HasErrors() && c.Request.Context().Err() == nil &&
-		usage.PromptTokens > 0 && usage.CompletionTokens == 0
-	return usage, nil
+	if !carriesOutput {
+		info.StreamStatus.MarkEmpty()
+	}
+	return accumulator.Finish(), nil
 }
 
-// Only recognize startup metadata and untyped error envelopes. A tool, image,
-// or unrecognized payload can be billable even if no text delta was counted.
-func responsesMetadataOnly(event *dto.ResponsesStreamResponse, data string) bool {
-	switch event.Type {
-	case "response.created", "response.queued", "response.in_progress":
-		if event.Response == nil || event.Response.Usage != nil || len(event.Response.Output) != 0 {
-			return false
-		}
-	case "":
-		if event.Response != nil || !ojson.Get(data, "error").IsObject() {
-			return false
-		}
-	default:
-		return false
-	}
-	for key, value := range ojson.Parse(data).All() {
-		switch key.Str {
-		case "type", "sequence_number", "error", "obfuscation":
-		case "response":
-			// The wire format can carry vendor tool counts and other output
-			// outside the fields decoded by ResponsesStreamResponse.
-			for field := range value.Keys() {
-				switch field.Str {
-				case "id", "object", "created_at", "status", "error", "incomplete_details", "model", "output", "usage",
-					"instructions", "max_output_tokens", "max_tool_calls", "parallel_tool_calls", "previous_response_id",
-					"reasoning", "store", "temperature", "text", "tool_choice", "tools", "top_p", "truncation", "metadata",
-					"user", "background", "service_tier", "prompt_cache_key", "prompt_cache_retention", "safety_identifier", "top_logprobs":
-				default:
-					return false
-				}
-			}
-		default:
-			return false
-		}
+// responsesEventCarriesOutput reports whether a Responses event carries any part
+// of an answer. A status event does so only in its output items, and an untyped
+// error envelope never does. Any other event counts, also one of a type this
+// gateway does not know.
+func responsesEventCarriesOutput(event *dto.ResponsesStreamResponse, data string) bool {
+	switch {
+	case event.Type == "":
+		return !ojson.Get(data, "error").IsObject()
+	case event.Type == "response.created", event.Type == "response.queued", event.Type == "response.in_progress",
+		service.IsResponsesTerminalEvent(event.Type):
+		return event.Response != nil && len(event.Response.Output) > 0
 	}
 	return true
 }

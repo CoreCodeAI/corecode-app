@@ -216,3 +216,39 @@ func TestStreamStatusCutOff(t *testing.T) {
 	}
 	assert.False(t, (*StreamStatus)(nil).CutOff())
 }
+
+func TestStreamStatusEmpty(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		end  StreamEndReason
+		mark func(*StreamStatus)
+		want bool
+	}{
+		{name: "stream said it was done", end: StreamEndReasonDone, want: true},
+		{name: "answer finished", end: StreamEndReasonDone, mark: (*StreamStatus).MarkCompleted, want: true},
+		{name: "answer finished, then the stream closed", end: StreamEndReasonEOF, mark: (*StreamStatus).MarkCompleted, want: true},
+		{name: "answer ended, then the connection failed", end: StreamEndReasonScannerErr, mark: (*StreamStatus).MarkAnswered, want: true},
+		{name: "answer ended, then the upstream went silent", end: StreamEndReasonTimeout, mark: (*StreamStatus).MarkAnswered, want: true},
+		{name: "answer ended, then the relay panicked", end: StreamEndReasonPanic, mark: (*StreamStatus).MarkAnswered, want: true},
+		{name: "client left", end: StreamEndReasonClientGone},
+		{name: "keepalive could not reach the client", end: StreamEndReasonPingFail},
+		{name: "handler stopped the stream", end: StreamEndReasonHandlerStop},
+		{name: "upstream reported a failure", end: StreamEndReasonDone, mark: func(s *StreamStatus) { s.MarkFailed("server_error", "", 0) }},
+		{name: "upstream reported a limit", end: StreamEndReasonDone, mark: func(s *StreamStatus) { s.MarkIncomplete("max_output_tokens") }},
+		{name: "upstream cancelled", end: StreamEndReasonDone, mark: (*StreamStatus).MarkCancelled},
+		{name: "finish reason explains it", end: StreamEndReasonDone, mark: func(s *StreamStatus) { s.MarkWithheld(); s.MarkCompleted() }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := NewStreamStatus()
+			if tc.mark != nil {
+				tc.mark(s)
+			}
+			s.SetEndReason(tc.end, nil)
+			assert.False(t, s.Empty(), "nobody looked at the events")
+			s.MarkEmpty()
+			assert.Equal(t, tc.want, s.Empty())
+		})
+	}
+	assert.False(t, (*StreamStatus)(nil).Empty())
+}

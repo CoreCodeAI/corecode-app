@@ -128,16 +128,17 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	// stream that ends with neither has written nothing to the client and the
 	// request can still be retried on another channel.
 	var heldStreamData []string
-	carriesOutput := false
+	carriesOutput, carriesUsage := false, false
 
 	helper.StreamScannerHandler(c, resp, info, func(data string, sr *helper.StreamResult) {
 		if lastStreamData != "" {
 			heldStreamData = append(heldStreamData, lastStreamData)
 		}
 		if !carriesOutput && len(data) > 0 {
-			carriesOutput = streamChunkCarriesOutput(data)
+			output, reportsUsage := inspectStreamChunk(data)
+			carriesOutput, carriesUsage = output, carriesUsage || reportsUsage
 		}
-		if carriesOutput {
+		if carriesOutput || carriesUsage {
 			for _, held := range heldStreamData {
 				if err := HandleStreamFormat(c, info, held, info.ChannelSetting.ForceFormat, info.ChannelSetting.ThinkingToContent); err != nil {
 					common.SysLog(common.LogText("error handling stream format: %s", err.Error()))
@@ -166,9 +167,12 @@ func OaiStreamHandler(c *gin.Context, info *relaycommon.RelayInfo, resp *http.Re
 	// to bill. Failing the attempt refunds the pre-consumed quota, and the
 	// relay loop may retry because nothing was written. A stream the client
 	// left first still settles: the upstream was cut off, not empty.
-	if !carriesOutput && info.StreamStatus.EndReason != relaycommon.StreamEndReasonClientGone {
+	if !carriesOutput && !carriesUsage && info.StreamStatus.EndReason != relaycommon.StreamEndReasonClientGone {
 		logger.LogWarn(c, common.LogText("upstream stream ended without output or usage: %s, received=%d", info.StreamStatus.Summary(), info.ReceivedResponseCount))
 		return nil, types.NewOpenAIError(errors.New(i18n.T(c, i18n.MsgRelayUpstreamEmptyStream)), types.ErrorCodeEmptyResponse, http.StatusBadGateway)
+	}
+	if !carriesOutput {
+		info.StreamStatus.MarkEmpty()
 	}
 
 	// 处理最后的响应
@@ -237,8 +241,12 @@ func observeStreamChoices(info *relaycommon.RelayInfo, data string, seen map[str
 	}
 	for _, choice := range streamResponse.Choices {
 		if choice.FinishReason != nil && *choice.FinishReason != "" {
-			if *choice.FinishReason == constant.FinishReasonContentFilter {
+			switch *choice.FinishReason {
+			case constant.FinishReasonContentFilter:
 				info.PerformanceBusinessRejection = true
+				info.StreamStatus.MarkWithheld()
+			case constant.FinishReasonLength:
+				info.StreamStatus.MarkWithheld()
 			}
 			info.StreamStatus.MarkCompleted()
 		}

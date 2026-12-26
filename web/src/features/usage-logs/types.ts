@@ -209,6 +209,8 @@ export interface LogOtherData {
   fallback_from?: string
   /** The answer broke off before it was finished, and nothing was charged. */
   cut_off?: boolean
+  /** The answer ended without a word, and nothing was charged. */
+  empty_answer?: boolean
   admin_info?: {
     request_policy?: PolicyEvent[]
     request_plugins?: RequestPluginAdminStep[]

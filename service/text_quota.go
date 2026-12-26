@@ -2,6 +2,7 @@ package service
 
 import (
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -491,13 +492,17 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 	charge := chargeText(ctx, relayInfo, billingUsage)
 	summary, tieredResult, billingUsage := charge.summary, charge.tieredResult, charge.usage
 	cutOff := summary.Quota > 0 && relayInfo.StreamStatus.CutOff()
-	unbilled := cutOff || isUnbilledRefusal(ctx, summary)
+	emptyAnswer := !cutOff && isEmptyAnswer(relayInfo, summary)
+	unbilled := cutOff || emptyAnswer || isUnbilledRefusal(ctx, summary)
 	if unbilled {
 		// The log names no surcharge either.
 		summary.Quota, summary.ToolSurchargeItems, summary.AudioInputPrice = 0, nil, 0
 		reason := "The model declined this request before any output, so nothing was charged"
-		if cutOff {
+		switch {
+		case cutOff:
 			reason = "The answer broke off before it was finished, so nothing was charged"
+		case emptyAnswer:
+			reason = "The answer was empty, so nothing was charged"
 		}
 		extraContent = append(extraContent, common.NewMessage(reason))
 	}
@@ -554,16 +559,15 @@ func PostTextConsumeQuota(ctx *gin.Context, relayInfo *relaycommon.RelayInfo, us
 		other = GenerateTextOtherInfo(ctx, relayInfo, summary.ModelRatio, summary.GroupRatio, summary.CompletionRatio, summary.CacheTokens, summary.CacheRatio, summary.ModelPrice, relayInfo.PriceData.GroupRatioInfo.GroupSpecialRatio)
 	}
 	appendUsageBillingPathForLog(other, common.GetContextKeyBool(ctx, constant.ContextKeyLocalCountTokens), originUsage)
-	if stream := relayInfo.StreamStatus; stream != nil && stream.EmptyResponsesPromptShadow &&
-		summary.Quota > 0 && !summary.FixedPriceBilling && !relayInfo.PriceData.UsePrice && len(summary.ToolSurchargeItems) == 0 {
-		other.SetAdmin("responses_empty_prompt_shadow", true)
-	}
 	if adminRejectReason != "" {
 		other.SetAdmin("reject_reason", adminRejectReason)
 	}
 	appendUpstreamRefusalForLog(ctx, other)
 	if cutOff {
 		other.SetPublic("cut_off", true)
+	}
+	if emptyAnswer {
+		other.SetPublic("empty_answer", true)
 	}
 	if message := appendRefusalFallbackForLog(ctx, relayInfo, other); message != nil {
 		extraContent = append(extraContent, message)
@@ -652,6 +656,30 @@ func isUnbilledRefusal(ctx *gin.Context, summary textQuotaSummary) bool {
 	return summary.Quota > 0 && summary.CompletionTokens == 0 &&
 		common.GetContextKeyBool(ctx, constant.ContextKeyUpstreamRefusal) &&
 		operation_setting.GetRefusalBillingSetting().Unbilled(common.GetContextKeyString(ctx, constant.ContextKeyUpstreamRefusalCategory))
+}
+
+// isEmptyAnswer reports whether this charge is for an answer the upstream ended
+// without a word or a reason. A hosted tool that ran did work, and a request that
+// sets its output limit to zero, as one that only warms the prompt cache does,
+// got what it asked for.
+func isEmptyAnswer(relayInfo *relaycommon.RelayInfo, summary textQuotaSummary) bool {
+	return summary.Quota > 0 && summary.CompletionTokens == 0 && len(summary.ToolSurchargeItems) == 0 &&
+		relayInfo.StreamStatus.Empty() && !asksForNoOutput(relayInfo.Request)
+}
+
+func asksForNoOutput(request dto.Request) bool {
+	var limits []*uint
+	switch r := request.(type) {
+	case *dto.GeneralOpenAIRequest:
+		limits = []*uint{r.MaxTokens, r.MaxCompletionTokens}
+	case *dto.ClaudeRequest:
+		limits = []*uint{r.MaxTokens, r.MaxTokensToSample}
+	case *dto.GeminiChatRequest:
+		limits = []*uint{r.GenerationConfig.MaxOutputTokens}
+	case *dto.OpenAIResponsesRequest:
+		limits = []*uint{r.MaxOutputTokens}
+	}
+	return slices.ContainsFunc(limits, func(limit *uint) bool { return limit != nil && *limit == 0 })
 }
 
 // appendUpstreamRefusalForLog tells the log owner the upstream refused this
