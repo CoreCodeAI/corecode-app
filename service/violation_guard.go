@@ -278,7 +278,12 @@ func violationGuardVerdict(c *gin.Context, info *relaycommon.RelayInfo) (string,
 		// another, and only a refusal makes it switch.
 		if strings.EqualFold(resent.ModelName, info.OriginModelName) && riskOfficialUA.MatchString(c.Request.UserAgent()) {
 			next := fallback.NextModel(info.OriginModelName, info.OriginModelName, resent.Category)
-			if next != "" && clientMayAsk(c, info, next) {
+			// A model this relay does not serve is skipped, because the one
+			// below it may be served.
+			for next != "" && !clientMayAsk(c, info, next) {
+				next = fallback.NextModel(info.OriginModelName, next, resent.Category)
+			}
+			if next != "" {
 				common.SetContextKey(c, constant.ContextKeyRepeatedRefusal, resent.Category)
 			}
 		}

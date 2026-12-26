@@ -119,6 +119,28 @@ func TestRelayLetsClaudeCodeSwitchModelsAfterARefusal(t *testing.T) {
 	}
 }
 
+// The chain of Fable 5.2 starts at Fable 5.1. A relay without that model still
+// serves the ones below it, which is where Claude Code goes.
+func TestRelayLetsClaudeCodeSwitchPastAModelItDoesNotServe(t *testing.T) {
+	r := newSwitchRelay(t)
+	for _, channel := range r.channels {
+		channel.Models = strings.Join([]string{opus55, opus48}, ",")
+	}
+	r.reload()
+	r.refuse[opus55] = "bio"
+	_, calls := r.ask(opus55, true)
+	require.Equal(t, []string{"pool:" + opus55}, calls)
+
+	response, calls := r.ask(opus55, true)
+	assert.Empty(t, calls)
+	refusal, _ := readRefusal(t, response, true)
+	assert.Equal(t, "refusal", refusal.reason)
+
+	response, calls = r.ask(opus48, true)
+	assert.Equal(t, []string{"pool:" + opus48}, calls)
+	assert.Contains(t, response.Body.String(), "ANSWER")
+}
+
 func TestRelayStopsAResendThatCannotBecomeASwitch(t *testing.T) {
 	const resent, blocked = "resending it unchanged would be refused again", "is not forwarded"
 	limitKey := func(c *gin.Context) {
